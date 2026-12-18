@@ -17,6 +17,7 @@ public sealed class PortOwner(Func<int, IReadOnlyList<int>> listeners, Func<int,
 {
     private const string PostgresExecutable = "postgres.exe";
     private const string UnknownProcess = "process ";
+    private const char WindowsSeparator = '\\';
 
     public string? Of(int port)
     {
@@ -26,7 +27,7 @@ public sealed class PortOwner(Func<int, IReadOnlyList<int>> listeners, Func<int,
             return null;
         }
 
-        var programPrefix = Path.TrimEndingDirectorySeparator(programBase) + Path.DirectorySeparatorChar;
+        var programPrefix = programBase.TrimEnd(WindowsSeparator) + WindowsSeparator;
         foreach (var pid in pids)
         {
             var image = imagePathOf(pid);
@@ -35,11 +36,12 @@ public sealed class PortOwner(Func<int, IReadOnlyList<int>> listeners, Func<int,
                 return UnknownProcess + pid.ToString(CultureInfo.InvariantCulture);
             }
 
+            var fileName = image[(image.LastIndexOf(WindowsSeparator) + 1)..];
             var ours = image.StartsWith(programPrefix, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(Path.GetFileName(image), PostgresExecutable, StringComparison.OrdinalIgnoreCase);
+                && string.Equals(fileName, PostgresExecutable, StringComparison.OrdinalIgnoreCase);
             if (!ours)
             {
-                return Path.GetFileName(image);
+                return fileName;
             }
         }
 
