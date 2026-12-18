@@ -1,5 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using Atrium.Tool.Constants;
+
 namespace Atrium.Tool;
 
 /// <summary>
@@ -8,12 +10,11 @@ namespace Atrium.Tool;
 /// <param name="args">Command-line arguments of the tool.</param>
 public static class Program
 {
-    private const int UsageExitCode = 2;
     private const string UsageText = "Usage: atrium <command> [options]";
 
     public static int Main(string[] args)
     {
         Console.Error.WriteLine(UsageText);
-        return UsageExitCode;
+        return (int)AtriumExitCode.Usage;
     }
 }

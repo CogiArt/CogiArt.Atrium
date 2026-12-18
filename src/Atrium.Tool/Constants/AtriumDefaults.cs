@@ -1,0 +1,29 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+namespace Atrium.Tool.Constants;
+
+/// <summary>
+/// Fixed numbers and versions of the Atrium design: ports and search widths, lock wait, backup schedule and retention, Stt idle
+/// unload, registry schema version, PostgreSQL major and the sizes of generated secrets.
+/// </summary>
+public static class AtriumDefaults
+{
+    public const int PostgresFirstPort = 5580;
+    public const int PostgresPortSearchWidth = 50;
+    public const int SpeechFirstPort = 5575;
+    public const int SpeechPortSearchWidth = 5;
+    public const int SignInReservedPort = 5574;
+    public const int LockWaitMinutes = 10;
+    public const int BackupRetentionDays = 14;
+    public const int NightlyStaleHours = 26;
+    public const int NightlyHour = 2;
+    public const int NightlyMinute = 30;
+    public const int NightlyJitterMinutes = 20;
+    public const int SttIdleUnloadSeconds = 300;
+    public const int RegistrySchemaVersion = 1;
+    public const int PostgresMajor = 19;
+    public const string SttFloorVersion = "1.2.0";
+    public const string LoopbackAddress = "127.0.0.1";
+    public const int PasswordBytes = 32;
+    public const int AppKeyBytes = 32;
+}
