@@ -26,7 +26,8 @@ binding; everything marked "PC 2 call" is a builder-level choice made here and m
    Each app can restore its own backup with a button, without an administrator password.
 7. When the last app is removed, Atrium goes too. Your data stays on disk unless you choose to delete it.
 8. Atrium backs up each app separately every night, keeps 14 days, and also backs up before every upgrade.
-9. Backups are encrypted. At the first setup Atrium shows a recovery key once. Print it and keep it safe.
+9. Backups are encrypted. At the first interactive setup Atrium shows a recovery key once. Print it and keep it safe.
+   A silent setup creates no key; then an administrator must create it later, and Atrium warns until then.
 10. With the recovery key you can restore a backup on a new computer. Without it, a backup from a lost computer cannot be opened.
 11. Your existing Distill installations are not moved automatically. There will be a written guide with a test copy and a way back.
 12. A shared sign-in for all apps comes later. Atrium only keeps a place free for it now.
@@ -148,9 +149,12 @@ Builder calls made here (each repeated where it is designed):
 | Lives in | What | Why |
 |---|---|---|
 | **Klacks.Atrium** (this repo) | `atrium` CLI tool (provisioning, `backup` run by the scheduled task), backup file format and crypto (writer), Windows pieces (payload build, ARP entry, Inno include file `Atrium.iss.inc` that app setups `#include`), Linux package/script, Docker image + compose fragment, pins (`pins/postgres.json`, `pins/stt-version`, `pins/stt-commit`), JSON schemas (`schema/atrium.registry.v1.json`, `schema/atrium.backup-index.v1.json`, backup header format) with golden sample files, CI matrix | Elevated code with its own release cadence and a small dependency surface; one place for the rule (D1); public repo so customers can audit what runs as SYSTEM/root |
-| **Klacks.Common** `Klacks.Common.Api/Atrium/` | Runtime client for apps: registry reader (discovery, ports, Stt address, health), own-backups list (the app's backup index), **own-DB restore** (backup reader for the app wrap, maintenance mode, `pg_restore` into its own DB with its own role, §8.8), app-made safety backup, status DTOs; a pinned copy of the two schemas + golden files and a guard test that fails when the copy differs from the pinned Atrium commit | Apps consume one library already; apps must never link provisioning code (it would tempt runtime use of admin paths) |
+| **Klacks.Common** `Klacks.Common.Api/Atrium/` | Runtime client for apps: registry reader (discovery, ports, Stt address, health), own-backups list (the app's backup index), **own-DB restore** (via `Atrium.Backup.Format`, app wrap, maintenance mode, `pg_restore` into its own DB with its own role, §8.8), app-made safety backup, status DTOs; a pinned copy of the two schemas + golden files and a guard test that fails when the copy differs from the pinned Atrium commit | Apps consume one library already; apps must never link provisioning code (it would tempt runtime use of admin paths) |
 
-- The tool does **not** reference Klacks.Common (no app library in elevated code). The contract between both is the schema files only.
+- The tool does **not** reference Klacks.Common (no app library in elevated code). The backup format and crypto are implemented once,
+  in a small package `Atrium.Backup.Format` (reader + writer, no other dependencies) published from Klacks.Atrium; the tool uses it
+  and Klacks.Common consumes it as a pinned package. Golden backup vectors (fixed keys, files) live in Klacks.Atrium and run in the
+  CI of both repos. Besides that package the contract is the schema files.
 - Reading of D1 ("implemented once in Klacks.Common"): with the separate repo the rule is implemented once in Klacks.Atrium and
   consumed through Klacks.Common. Flagged for the owner (O1).
 - Tool: .NET self-contained single file per RID (win-x64, win-arm64, linux-x64, linux-arm64), so it runs before any .NET runtime is
@@ -230,7 +234,8 @@ file contains no secrets, so app service accounts may read it.
               "serviceAccount": "NT SERVICE\\KlacksPennino", "sttClient": "pennino", "models": ["parakeet-tdt-0.6b-v3"],
               "registeredAt": "...", "atriumMinVersion": "1.0.0" } ],
   "retained": [ { "app": "distill", "database": "distill_retained_20261218", "role": "distill", "since": "..." } ],
-  "backup": { "targetDir": "...", "retentionDays": 14, "recoveryKey": { "state": "confirmed", "id": "<fingerprint>" } } }
+  "backup": { "targetDir": "...", "retentionDays": 14, "recoveryKey": { "state": "confirmed", "id": "<fingerprint>",
+              "publicKey": "<base64 X25519 public half>" } } }
 ```
 
 - Readers: Windows `Users` read (ACL), Linux 0644, Docker read-only volume. Writer: only the tool, under the lock.
@@ -252,12 +257,16 @@ Commands (all idempotent, all non-interactive unless stated, all elevated except
 | `unregister-app --app <id> [--delete-data]` | Remove client key line, model needs, registry entry; DB and role per §8.7; removes Atrium when no app is left (D4) |
 | `backup --app <id>|--all [--reason nightly|pre-upgrade|pre-app-update]` | One encrypted dump per app (§8.10) |
 | `restore --app <id> --backup <file> [--recovery-key-prompt]` | Restore into that app only (§8.10); interactive prompt for the recovery key on a new machine |
+| `drop-fallback --major <n>` | Delete an old cluster kept after a major upgrade, only after owner approval (§8.11) |
 | `rotate-recovery-key` | Interactive: new recovery key, re-wrap existing backups (§8.10) |
 | `models add|remove --app <id> --model <m>` | Elevated; change an app's model needs, install or delete models (§8.9) |
 | `status [--public]` | Health of PG/Stt, last nightly run, apps, backups; `--public` = without admin data, any user |
 | `upgrade-postgres --payload <dir>` | Central major upgrade (§8.11) |
 | `remove` | Refused (exit 4, lists apps) while apps are registered; else removes Atrium, keeps data unless `--delete-data` |
 | `dev-provision --app <id>` | Developer machines only (§8.14) |
+
+Further options: `register-app --database <name>` (default = app id; used for the Distill copy, §8.15), `--keyring-dir <dir>`
+(the app's key ring folder, included in its backups), `--app-version <v>`; `ensure --allow-legacy-distill` (below).
 
 - Exit codes: 0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer registry/Atrium present, 6 old Distill
   structure detected, 7 port problem, 8 PostgreSQL or Stt unhealthy, 9 recovery key mismatch, 10 restore verification failed.
@@ -306,10 +315,16 @@ Commands (all idempotent, all non-interactive unless stated, all elevated except
   - Flow: maintenance mode (API refuses requests, connection pool cleared) → app-made safety backup with `pg_dump` as its own role,
     wrapped with the app key and the recovery public key (no machine wrap: the app has no access to the machine key ring) → decrypt
     the chosen backup with the app key, check the plaintext SHA-256 → `pg_restore -f -` to SQL, prefixed with `DROP OWNED BY <role>`,
-    run by `psql --single-transaction` as its own role (all or nothing; a failure leaves the DB as before) → compare the row counts
-    with the counts recorded in the backup header → run the app's migrations if the backup is older → leave maintenance mode.
+    run by `psql --single-transaction` as its own role; the script ends with a check block that compares the row counts with the
+    counts in the backup header and raises an error on a mismatch, so the whole transaction rolls back (all or nothing; a failure
+    leaves the DB as before) → run the app's migrations if the backup is older → leave maintenance mode.
   - The client tools `pg_dump`, `pg_restore`, `psql` come from Atrium's program folder (path in the registry, read and execute for
-    Users).
+    Users), always of the server's major, because `upgrade-postgres` replaces them with the cluster. Docker: the app image carries no
+    PG tools; the app mounts the read-only volume `atrium-pgtools`, filled by `atrium-provision` from the Atrium image on every
+    `ensure`/`upgrade-postgres`, so the major tracks the server there too.
+  - Recovery wrap of app-made safety backups: the app reads the recovery **public** key from the registry
+    (`backup.recoveryKey.publicKey`); when it is missing the safety backup carries the app wrap only (and is marked so). The nightly
+    task prunes `app-made\` with the same 14-day retention.
   - Why this is least privilege: the app key opens only backups of data the app already owns; it adds history, not reach.
 - Restore of a removed or retained app, and restore on a new machine with the recovery key, stay with the elevated tool
   (`atrium restore`), option 2 by hand.
@@ -392,9 +407,11 @@ Commands (all idempotent, all non-interactive unless stated, all elevated except
 
 - Klacks: different names, ports, folders; the tool never acts on a cluster without its marker (§8.6).
 - Old Distill (`KlacksDistillPostgres`, `KlacksDistillStt`, `ProgramData\KlacksDistill`; Linux `/etc/distill`): only the **new
-  Distill** setup checks for it and stops with exit 6 and a link to the move guide. Pennino/Regista setups install side by side
+  Distill** setup checks for it (services or folder present) and stops with exit 6 and a link to the move guide; `atrium ensure
+  --app-hint distill` runs the same detector and returns 6, so the check is implemented once in the tool. Pennino/Regista setups install side by side
   (ports do not overlap). The move guide installs Atrium **beside** the old Distill with
-  `atrium ensure --payload <dir> --allow-legacy-distill` (Atrium itself ignores the old structure; only Distill's setup blocks).
+  `atrium ensure --payload <dir> --allow-legacy-distill`: the flag suppresses the exit 6 of the detector for this run (Pennino and
+  Regista setups never pass `--app-hint distill`, so they never need it).
 - Sign-in slot: registry key `signIn` reserved (absent today), database name `atrium_signin` and role `atrium_signin` reserved, port
   5574 reserved. No design. Risk noted in §11 R9.
 
@@ -429,7 +446,7 @@ the guide covers both. Steps:
 | App reads another app's DB | own role, `REVOKE CONNECT FROM PUBLIC`, hba per DB+role, no shared schema; CI test proves refusal |
 | Local user reads admin folder | ACL SYSTEM/Administrators (root 0700); DPAPI LocalMachine on the backup keys; reparse points refused |
 | App reads another app's backups | per-app folder ACL and per-app backup key (wrap 3); the app key opens only its own backups |
-| Backup theft (disk, NAS) | AES-256-GCM per backup; data key only under machine key ring or recovery public key |
+| Backup theft (disk, NAS) | AES-256-GCM per backup; data key only under the machine key ring, the recovery public key or the app key (wrap 3). Thief with the backup folder **and** that app's secrets opens that app's history: same reach as stealing the app's DB credential, protected by the same ACL |
 | Recovery key loss | machine wrap still works on the same machine; rotate to a new key at once; losing both = loss (stated in setup) |
 | Stolen client key (Stt) | loopback only; client key cannot install models; remove the line via `unregister-app` / re-register |
 | Squatter on Atrium ports | recorded port + owner check by service PID (Distill pattern); exit 7 on mismatch |
