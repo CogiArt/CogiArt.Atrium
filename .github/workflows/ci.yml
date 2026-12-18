@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  build-test:
+    name: build-test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: dotnet build Atrium.slnx -c Release
+      - name: Unit tests
+        run: dotnet test Atrium.slnx -c Release --no-build --filter "TestCategory!=Elevated"
+
+  publish-tool:
+    name: publish-tool (${{ matrix.rid }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+          - rid: win-arm64
+            os: windows-11-arm
+          - rid: linux-x64
+            os: ubuntu-latest
+          - rid: linux-arm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      RID: ${{ matrix.rid }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Publish single file
+        shell: pwsh
+        run: dotnet publish src/Atrium.Tool/Atrium.Tool.csproj -c Release -r $env:RID -o "publish/$env:RID"
+      - name: Record size
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem "publish/$env:RID" | Where-Object { $_.Name -in @('atrium', 'atrium.exe') }
+          $megabytes = [math]::Round($file.Length / 1MB, 1)
+          "atrium single file for $($env:RID): $megabytes MB ($($file.Length) bytes)"
+          "| $($env:RID) | $megabytes MB |" >> $env:GITHUB_STEP_SUMMARY
+      - name: Smoke run (usage exit code 2)
+        shell: pwsh
+        run: |
+          $tool = Get-ChildItem "publish/$env:RID" | Where-Object { $_.Name -in @('atrium', 'atrium.exe') }
+          & $tool.FullName
+          if ($LASTEXITCODE -ne 2) { throw "expected exit code 2, got $LASTEXITCODE" }
+          exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atrium-${{ matrix.rid }}
+          path: publish/${{ matrix.rid }}
+          if-no-files-found: error
+          retention-days: 7
