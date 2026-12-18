@@ -22,24 +22,19 @@ using Microsoft.Extensions.Logging;
 namespace Atrium.Tool.Ensure;
 
 /// <summary>
-/// Builds the real ensure on Windows and runs it with an administrator check first (exit 1 without elevation). Only a Debug build
-/// honours ATRIUM_IT_ROOT, the throwaway data root of the elevated CI tests; release builds always use ProgramData and Program Files.
+/// Builds the real ensure on Windows and runs it with an administrator check first (exit 1 without elevation), on the layout of
+/// <see cref="WindowsLayoutResolver"/>.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public static class WindowsEnsureComposition
 {
-    private const string TestRootVariable = "ATRIUM_IT_ROOT";
-    private const string TestProgramSuffix = "-program";
     private const string MutexName = @"Global\AtriumProvisioning";
 
     public static int Run(EnsureOptions options, SecretRedactor redactor, TextWriter error)
     {
-        if (!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
-        {
-            throw new AtriumToolException(AtriumExitCode.Error, "atrium ensure needs administrator rights; nothing was changed.");
-        }
+        Elevation.Require("atrium ensure");
 
-        var layout = Layout();
+        var layout = WindowsLayoutResolver.Current();
         using var log = new AtriumLog(redactor, [new TextWriterLogSink(error), new FileLogSink(layout.Logs)], TimeProvider.System);
         var services = new WindowsServiceManager();
         var acl = new WindowsAclWriter();
@@ -73,18 +68,6 @@ public static class WindowsEnsureComposition
             Logger<EnsureService>(log));
         ensure.RunAsync(options, CancellationToken.None).GetAwaiter().GetResult();
         return (int)AtriumExitCode.Ok;
-    }
-
-    private static WindowsAtriumLayout Layout()
-    {
-#if DEBUG
-        var testRoot = Environment.GetEnvironmentVariable(TestRootVariable);
-        if (!string.IsNullOrEmpty(testRoot))
-        {
-            return new WindowsAtriumLayout(testRoot, testRoot + TestProgramSuffix);
-        }
-#endif
-        return WindowsAtriumLayout.Production();
     }
 
     private static string? ImagePathOf(int pid)

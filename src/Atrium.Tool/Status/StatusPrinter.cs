@@ -1,0 +1,43 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+namespace Atrium.Tool.Status;
+
+/// <summary>
+/// Writes a status report as compact JSON (for setups and apps) or as a short table for people.
+/// </summary>
+public static class StatusPrinter
+{
+    private const string Never = "never";
+    private const string StaleMark = " (stale)";
+    private const string TimeFormat = "yyyy-MM-dd HH:mm 'UTC'";
+
+    public static string Json(StatusReport report) => JsonSerializer.Serialize(report, StatusJson.Default.StatusReport);
+
+    public static string Table(StatusReport report)
+    {
+        var text = new StringBuilder();
+        var culture = CultureInfo.InvariantCulture;
+        text.AppendLine(culture, $"Atrium      {report.AtriumVersion}");
+        text.AppendLine(culture, $"PostgreSQL  {report.Postgres.Major} on port {report.Postgres.Port}: {Name(report.Postgres.State)}");
+        if (report.Stt is { } stt)
+        {
+            text.AppendLine(culture, $"Speech      {stt.Version} on port {stt.Port}: {Name(stt.State)}");
+        }
+
+        var nightly = report.Nightly.LastSuccess?.UtcDateTime.ToString(TimeFormat, culture) ?? Never;
+        text.AppendLine(culture, $"Nightly     {nightly}{(report.Nightly.Stale ? StaleMark : string.Empty)}");
+        text.AppendLine(culture, $"Recovery    {report.RecoveryKeyState.ToString().ToLowerInvariant()}");
+        foreach (var app in report.Apps)
+        {
+            text.AppendLine(culture, $"App         {app.Id} (database {app.Database})");
+        }
+
+        return text.ToString();
+    }
+
+    private static string Name(ServiceState state) => state.ToString().ToLowerInvariant();
+}

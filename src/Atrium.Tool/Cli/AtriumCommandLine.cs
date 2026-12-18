@@ -3,6 +3,7 @@
 using System.CommandLine;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Ensure;
+using Atrium.Tool.Status;
 
 namespace Atrium.Tool.Cli;
 
@@ -13,9 +14,10 @@ namespace Atrium.Tool.Cli;
 public static class AtriumCommandLine
 {
     private const string EnsureCommand = "ensure";
+    private const string StatusCommand = "status";
     private const string ParentFolder = "..";
 
-    public static int Invoke(string[] args, Func<EnsureOptions, int> ensure, TextWriter error)
+    public static int Invoke(string[] args, AtriumCommands commands, TextWriter error)
     {
         var payload = new Option<string>("--payload") { Description = "Bundled payload folder; the folder above the tool by default." };
         var language = new Option<string?>("--language") { Description = "Setup language (tag or LCID) for the service names." };
@@ -26,14 +28,19 @@ public static class AtriumCommandLine
         {
             payload, language, appHint, allowLegacy, relabel,
         };
-        ensureCommand.SetAction(parsed => ensure(new EnsureOptions(
+        ensureCommand.SetAction(parsed => commands.Ensure(new EnsureOptions(
             parsed.GetValue(payload) ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ParentFolder)),
             parsed.GetValue(language),
             parsed.GetValue(appHint),
             parsed.GetValue(allowLegacy),
             parsed.GetValue(relabel))));
 
-        var root = new RootCommand("Atrium: shared PostgreSQL and speech recognition for the apps on this computer.") { ensureCommand };
+        var publicOnly = new Option<bool>("--public") { Description = "Leave out admin data; for any user." };
+        var json = new Option<bool>("--json") { Description = "Write JSON." };
+        var statusCommand = new Command(StatusCommand, "Show the health of Atrium, its apps and the nightly backup.") { publicOnly, json };
+        statusCommand.SetAction(parsed => commands.Status(new StatusOptions(parsed.GetValue(publicOnly), parsed.GetValue(json))));
+
+        var root = new RootCommand("Atrium: shared PostgreSQL and speech recognition for the apps on this computer.") { ensureCommand, statusCommand };
         var result = root.Parse(args);
         if (result.Errors.Count > 0 || result.CommandResult.Command == root)
         {
@@ -43,6 +50,7 @@ public static class AtriumCommandLine
             }
 
             error.WriteLine("Usage: atrium ensure [--payload <folder>] [--language <tag|lcid>] [--app-hint <app>] [--allow-legacy-distill] [--relabel]");
+            error.WriteLine("       atrium status [--public] [--json]");
             return (int)AtriumExitCode.Usage;
         }
 

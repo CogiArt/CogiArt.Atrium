@@ -113,6 +113,70 @@ public class EnsureElevatedTests
         ForeignServicesUnchanged();
     }
 
+    [Test]
+    [Order(4)]
+    public void Public_status_works_without_elevation_and_full_status_needs_it()
+    {
+        var (publicCode, publicOutput) = AtriumAsBasicUser("status", "--public", "--json");
+        var (fullCode, fullOutput) = AtriumAsBasicUser("status");
+
+        publicCode.ShouldBe(0, publicOutput);
+        var report = JsonNode.Parse(publicOutput)!;
+        report["postgres"]!["state"]!.GetValue<string>().ShouldBe("healthy");
+        report["installId"].ShouldBeNull();
+        publicOutput.ShouldNotContain(_root.Replace("\\", "\\\\", StringComparison.Ordinal), Case.Insensitive);
+        fullCode.ShouldBe((int)AtriumExitCode.Error, fullOutput);
+        fullOutput.ShouldContain("administrator rights");
+    }
+
+    [Test]
+    [Order(5)]
+    public void Elevated_status_shows_install_id()
+    {
+        var (code, output) = Atrium("status", "--json");
+
+        code.ShouldBe(0, output);
+        JsonNode.Parse(output)!["installId"].ShouldNotBeNull();
+    }
+
+    private (int Code, string Output) AtriumAsBasicUser(params string[] args)
+    {
+        var folder = Path.Combine(ElevatedTestGate.Root + "-basic", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var outputFile = Path.Combine(folder, "out.txt");
+        var codeFile = Path.Combine(folder, "code.txt");
+        var tool = Path.Combine(_payload, "tool", "atrium.exe");
+        var script = Path.Combine(folder, "run.cmd");
+        File.WriteAllLines(script,
+        [
+            "@echo off",
+            $"set ATRIUM_IT_ROOT={_root}",
+            $"\"{tool}\" {string.Join(' ', args)} > \"{outputFile}\" 2>&1",
+            $"echo %errorlevel% > \"{codeFile}.tmp\"",
+            $"move /y \"{codeFile}.tmp\" \"{codeFile}\" > nul",
+        ]);
+        var start = new ProcessStartInfo("runas.exe") { UseShellExecute = false };
+        start.ArgumentList.Add("/trustlevel:0x20000");
+        start.ArgumentList.Add($"cmd /c {script}");
+        using (var runas = Process.Start(start)!)
+        {
+            runas.WaitForExit();
+            runas.ExitCode.ShouldBe(0, "runas /trustlevel failed");
+        }
+
+        var deadline = DateTime.UtcNow.AddMinutes(1);
+        while (!File.Exists(codeFile))
+        {
+            DateTime.UtcNow.ShouldBeLessThan(deadline, "the basic-user process did not finish");
+            Thread.Sleep(200);
+        }
+
+        var output = File.ReadAllText(outputFile);
+        var code = int.Parse(File.ReadAllText(codeFile).Trim(), System.Globalization.CultureInfo.InvariantCulture);
+        TestContext.Out.WriteLine($"basic user: atrium {string.Join(' ', args)} -> {code}\n{output}");
+        return (code, output);
+    }
+
     private void ForeignServicesUnchanged()
     {
         foreach (var name in FakeForeignServices)

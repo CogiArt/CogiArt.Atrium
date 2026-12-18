@@ -3,6 +3,7 @@
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Ensure;
+using Atrium.Tool.Status;
 using Shouldly;
 
 namespace Atrium.Tool.Tests.Cli;
@@ -11,12 +12,14 @@ namespace Atrium.Tool.Tests.Cli;
 public class AtriumCommandLineTests
 {
     private EnsureOptions? _received;
+    private StatusOptions? _status;
     private StringWriter _error = null!;
 
     [SetUp]
     public void SetUp()
     {
         _received = null;
+        _status = null;
         _error = new StringWriter();
     }
 
@@ -55,14 +58,34 @@ public class AtriumCommandLineTests
     public void Tool_failures_reach_the_caller_unchanged()
     {
         var failure = Should.Throw<AtriumToolException>(() => AtriumCommandLine.Invoke(
-            ["ensure"], _ => throw new AtriumToolException(AtriumExitCode.PortProblem, "taken"), _error));
+            ["ensure"], new AtriumCommands(_ => throw new AtriumToolException(AtriumExitCode.PortProblem, "taken"), _ => 0), _error));
 
         failure.Code.ShouldBe(AtriumExitCode.PortProblem);
     }
 
-    private int Invoke(params string[] args) => AtriumCommandLine.Invoke(args, options =>
+    [TestCase(new[] { "status" }, false, false)]
+    [TestCase(new[] { "status", "--public" }, true, false)]
+    [TestCase(new[] { "status", "--public", "--json" }, true, true)]
+    public void Status_passes_public_and_json(string[] args, bool publicOnly, bool json)
     {
-        _received = options;
-        return 0;
-    }, _error);
+        Invoke(args).ShouldBe(0);
+
+        _status.ShouldBe(new StatusOptions(publicOnly, json));
+        _received.ShouldBeNull();
+    }
+
+    private int Invoke(params string[] args) => AtriumCommandLine.Invoke(
+        args,
+        new AtriumCommands(
+            options =>
+            {
+                _received = options;
+                return 0;
+            },
+            options =>
+            {
+                _status = options;
+                return 0;
+            }),
+        _error);
 }

@@ -3,6 +3,7 @@
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Ensure;
+using Atrium.Tool.Status;
 using Atrium.Tool.Logging;
 using Microsoft.Extensions.Logging;
 
@@ -16,7 +17,7 @@ namespace Atrium.Tool;
 /// <param name="args">Command-line arguments of the tool.</param>
 public static class Program
 {
-    private const string LinuxNotYetText = "atrium ensure on Linux follows in a later phase; nothing was changed.";
+    private const string LinuxNotYetText = "Atrium on Linux follows in a later phase; nothing was changed.";
     private const string UnhandledErrorText = "Unhandled error; nothing further was done.";
 
     public static int Main(string[] args) => Run(args, Console.Error, Dispatch);
@@ -48,7 +49,12 @@ public static class Program
     }
 
     private static int Dispatch(string[] args, AtriumLog log) =>
-        AtriumCommandLine.Invoke(args, options => Ensure(options, log), Console.Error);
+        AtriumCommandLine.Invoke(args, new AtriumCommands(options => Ensure(options, log), options => Status(options, log)), Console.Error);
+
+    private static int Status(StatusOptions options, AtriumLog log) =>
+        OperatingSystem.IsWindows()
+            ? WindowsStatusComposition.Run(options, log, Console.Out)
+            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
 
     private static int Ensure(EnsureOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
