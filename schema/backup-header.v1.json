@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:atrium:schema:backup-header:v1",
+  "title": "Atrium backup file header (.atrbak), format version 1",
+  "description": "JSON header after the 4-byte length prefix of an .atrbak file. The data key and the certificate key appear only wrapped. Sections follow the header in the listed order, each AES-256-GCM in 1 MiB chunks with the chunk counter in the nonce and a final-chunk flag.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formatVersion", "app", "createdAt", "reason", "postgresVersion", "dumpToolVersion", "chunkSizeBytes", "dataKey", "sections"],
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "app": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,29}$" },
+    "instance": { "type": ["string", "null"] },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "reason": { "enum": ["nightly", "pre-upgrade", "pre-app-update", "pre-delete", "pre-restore", "app-made"] },
+    "postgresVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "dumpToolVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "chunkSizeBytes": { "const": 1048576 },
+    "dataKey": {
+      "description": "The random data key of the dump, counts and keyring sections, wrapped by machine key, recovery public key and per-app key.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["wraps"],
+      "properties": { "wraps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/wrap" } } }
+    },
+    "certificateKey": {
+      "description": "Own key of the certificate section; never wrapped by the per-app key (F3).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["wraps"],
+      "properties": {
+        "wraps": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "allOf": [{ "$ref": "#/$defs/wrap" }, { "properties": { "kind": { "enum": ["machine", "recovery"] } } }] }
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "key", "plaintextBytes", "plaintextSha256"],
+        "properties": {
+          "kind": { "enum": ["dump", "counts", "keyring", "certificate"] },
+          "key": { "enum": ["data", "certificate"] },
+          "plaintextBytes": { "type": "integer", "minimum": 0 },
+          "plaintextSha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "base64": { "type": "string", "pattern": "^[A-Za-z0-9+/]+={0,2}$" },
+    "wrap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "keyId", "wrappedKey"],
+      "properties": {
+        "kind": { "enum": ["machine", "recovery", "app"] },
+        "keyId": { "type": "string", "minLength": 1 },
+        "ephemeralPublicKey": { "$ref": "#/$defs/base64" },
+        "wrappedKey": { "$ref": "#/$defs/base64" }
+      },
+      "if": { "properties": { "kind": { "const": "recovery" } } },
+      "then": { "required": ["ephemeralPublicKey"] },
+      "else": { "not": { "required": ["ephemeralPublicKey"] } }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "atriumVersion": "1.0.0",
+  "installId": "0b5e8c41-9d2a-4f63-8e17-c3a9f0d2b456",
+  "postgres": {
+    "major": 19,
+    "version": "19.0",
+    "port": 5580,
+    "dataDir": "C:\\ProgramData\\Atrium\\pgdata\\19",
+    "binDir": "C:\\Program Files\\Atrium\\versions\\1.0.0\\pgsql\\bin",
+    "fallbackClusters": []
+  },
+  "stt": null,
+  "apps": [],
+  "retained": [],
+  "backup": {
+    "targetDir": "C:\\ProgramData\\Atrium\\backups",
+    "retentionDays": 14,
+    "recoveryKey": { "state": "missing" }
+  }
+}

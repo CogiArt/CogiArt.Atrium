@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:atrium:schema:backup-index:v1",
+  "title": "Atrium backup index (backups/<app>/index.json), schema version 1",
+  "description": "List of one app's backup files, written by the atrium tool, readable by the app. Holds no key material.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "app", "backups"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "app": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,29}$" },
+    "backups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "createdAt", "reason", "sizeBytes", "verifyState", "wraps"],
+        "properties": {
+          "file": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,29}-[0-9]{8}-[0-9]{6}-[a-z-]+\\.atrbak$" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "reason": { "enum": ["nightly", "pre-upgrade", "pre-app-update", "pre-delete", "pre-restore", "app-made"] },
+          "sizeBytes": { "type": "integer", "minimum": 0 },
+          "verifyState": { "enum": ["unverified", "verified", "failed"] },
+          "wraps": {
+            "type": "array",
+            "uniqueItems": true,
+            "minItems": 1,
+            "items": { "enum": ["machine", "recovery", "app"] }
+          }
+        }
+      }
+    }
+  }
+}

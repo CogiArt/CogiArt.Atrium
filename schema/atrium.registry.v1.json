@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:atrium:schema:registry:v1",
+  "title": "Atrium registry (atrium.json), schema version 1",
+  "description": "Registration store and discovery file written only by the atrium tool under the provisioning lock. Holds no secrets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "atriumVersion", "installId", "postgres", "stt", "apps", "retained", "backup"],
+  "not": { "required": ["signIn"] },
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "atriumVersion": { "$ref": "#/$defs/version" },
+    "installId": { "type": "string", "format": "uuid" },
+    "removed": { "type": "boolean", "default": false },
+    "postgres": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major", "version", "port", "dataDir", "fallbackClusters"],
+      "properties": {
+        "major": { "type": "integer", "minimum": 19 },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+        "port": { "$ref": "#/$defs/port" },
+        "dataDir": { "type": "string", "minLength": 1 },
+        "binDir": { "type": "string", "minLength": 1 },
+        "fallbackClusters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["major", "dataDir"],
+            "properties": {
+              "major": { "type": "integer", "minimum": 19 },
+              "dataDir": { "type": "string", "minLength": 1 },
+              "since": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        "pendingMajor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["major", "appsBelow"],
+          "properties": {
+            "major": { "type": "integer", "minimum": 20 },
+            "appsBelow": { "type": "array", "items": { "$ref": "#/$defs/identifier" } }
+          }
+        }
+      }
+    },
+    "stt": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "port", "url"],
+          "properties": {
+            "version": { "$ref": "#/$defs/version" },
+            "port": { "$ref": "#/$defs/port" },
+            "url": { "type": "string", "pattern": "^http://127\\.0\\.0\\.1:[0-9]+/$" }
+          }
+        }
+      ]
+    },
+    "apps": { "type": "array", "items": { "$ref": "#/$defs/app" } },
+    "retained": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["app", "database", "role", "since"],
+        "properties": {
+          "app": { "$ref": "#/$defs/identifier" },
+          "database": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,62}$" },
+          "role": { "$ref": "#/$defs/identifier" },
+          "since": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["targetDir", "retentionDays", "recoveryKey"],
+      "properties": {
+        "targetDir": { "type": "string", "minLength": 1 },
+        "retentionDays": { "type": "integer", "minimum": 1 },
+        "lastNightlySuccess": { "type": "string", "format": "date-time" },
+        "recoveryKey": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": {
+            "state": { "enum": ["missing", "confirmed"] },
+            "id": { "type": "string", "minLength": 1 },
+            "publicKey": { "type": "string", "pattern": "^[A-Za-z0-9+/]+={0,2}$" }
+          },
+          "if": { "properties": { "state": { "const": "confirmed" } } },
+          "then": { "required": ["id", "publicKey"] },
+          "else": { "not": { "anyOf": [{ "required": ["id"] }, { "required": ["publicKey"] }] } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "port": { "type": "integer", "minimum": 1024, "maximum": 65535 },
+    "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,29}$" },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "instance", "appVersion", "database", "role", "serviceName", "serviceAccount", "sttClient", "models",
+        "registeredAt", "atriumMinVersion"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "instance": { "type": ["string", "null"] },
+        "appVersion": { "$ref": "#/$defs/version" },
+        "database": { "$ref": "#/$defs/identifier" },
+        "role": { "$ref": "#/$defs/identifier" },
+        "serviceName": { "type": "string", "minLength": 1 },
+        "serviceAccount": { "type": "string", "minLength": 1 },
+        "sttClient": { "$ref": "#/$defs/identifier" },
+        "models": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "registeredAt": { "type": "string", "format": "date-time" },
+        "atriumMinVersion": { "$ref": "#/$defs/version" },
+        "keyringDir": { "type": "string", "minLength": 1 },
+        "keyringCertFile": { "type": "string", "minLength": 1 },
+        "keyringCertPasswordFile": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

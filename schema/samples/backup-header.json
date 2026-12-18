@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "app": "distill",
+  "instance": null,
+  "createdAt": "2026-12-18T02:41:07+01:00",
+  "reason": "nightly",
+  "postgresVersion": "19.0",
+  "dumpToolVersion": "19.0",
+  "chunkSizeBytes": 1048576,
+  "dataKey": {
+    "wraps": [
+      { "kind": "machine", "keyId": "machine-2026-12-18", "wrappedKey": "c2FtcGxlIHdyYXBwZWQga2V5IG1hY2hpbmU=" },
+      {
+        "kind": "recovery",
+        "keyId": "QX4M-7KPA-2B9C",
+        "ephemeralPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEZXBoZW1lcmFsIHB1YmxpYyBrZXkgc2FtcGxl",
+        "wrappedKey": "c2FtcGxlIHdyYXBwZWQga2V5IHJlY292ZXJ5"
+      },
+      { "kind": "app", "keyId": "distill", "wrappedKey": "c2FtcGxlIHdyYXBwZWQga2V5IGFwcA==" }
+    ]
+  },
+  "certificateKey": {
+    "wraps": [
+      { "kind": "machine", "keyId": "machine-2026-12-18", "wrappedKey": "c2FtcGxlIGNlcnQga2V5IG1hY2hpbmU=" },
+      {
+        "kind": "recovery",
+        "keyId": "QX4M-7KPA-2B9C",
+        "ephemeralPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY2VydGlmaWNhdGUgZXBoZW1lcmFsIGtleQ==",
+        "wrappedKey": "c2FtcGxlIGNlcnQga2V5IHJlY292ZXJ5"
+      }
+    ]
+  },
+  "sections": [
+    { "kind": "dump", "key": "data", "plaintextBytes": 7340032, "plaintextSha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" },
+    { "kind": "counts", "key": "data", "plaintextBytes": 412, "plaintextSha256": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752" },
+    { "kind": "keyring", "key": "data", "plaintextBytes": 20480, "plaintextSha256": "fd61a03af4f77d870fc21e05e7e80678095c92d808cfb3b5c279ee04c74aca13" },
+    { "kind": "certificate", "key": "certificate", "plaintextBytes": 4096, "plaintextSha256": "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3" }
+  ]
+}

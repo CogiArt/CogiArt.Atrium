@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "app": "pennino",
+  "backups": [
+    {
+      "file": "pennino-20261218-024107-nightly.atrbak",
+      "createdAt": "2026-12-18T02:41:07+01:00",
+      "reason": "nightly",
+      "sizeBytes": 1834221,
+      "verifyState": "verified",
+      "wraps": ["machine", "recovery", "app"]
+    },
+    {
+      "file": "pennino-20261218-140210-app-made.atrbak",
+      "createdAt": "2026-12-18T14:02:10+01:00",
+      "reason": "app-made",
+      "sizeBytes": 1835002,
+      "verifyState": "unverified",
+      "wraps": ["app", "recovery"]
+    }
+  ]
+}
