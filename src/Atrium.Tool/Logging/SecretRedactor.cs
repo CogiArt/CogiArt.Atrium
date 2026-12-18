@@ -47,9 +47,9 @@ public sealed partial class SecretRedactor
         return UriPassword().Replace(result, match => match.Groups[PrefixGroup].Value + Mask);
     }
 
-    [GeneratedRegex("""(?<key>[A-Za-z0-9_.-]*(?:password|passwd|pwd|psw)"?)(?<separator>\s*[=:]\s*)(?:"(?:[^"\\]|\\.|"")*"?|'(?:[^']|'')*'?|[^;\r\n]*)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""(?<key>(?:password|passwd|pwd|psw)["'\\]*)(?<separator>\s*[=:]\s*)(?:"(?:[^"\\]|\\.|"")*"?|'(?:[^']|'')*'?|[^;\r\n]*)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PasswordAssignment();
 
-    [GeneratedRegex("""(?<prefix>[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]*:)\S*(?=@[^@/\s]*(?:[/?#]|\s|$))""", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""(?<![A-Za-z0-9+.-])(?<prefix>[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]*:)\S*(?=@[^@/\s]*(?:[/?#]|\s|$))""", RegexOptions.CultureInvariant)]
     private static partial Regex UriPassword();
 }

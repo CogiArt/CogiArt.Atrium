@@ -95,4 +95,39 @@ public class AtriumLogTests
         lines.Length.ShouldBe(2);
         lines[1].ShouldStartWith(" ");
     }
+
+    [TestCase("\u2028")]
+    [TestCase("\u2029")]
+    [TestCase("\u0085")]
+    [TestCase("\v")]
+    [TestCase("\f")]
+    public void Unicode_and_vertical_line_breaks_cannot_forge_a_new_entry(string lineBreak)
+    {
+        _log.CreateLogger("Test").LogInformation("name {Value}", "x" + lineBreak + "2026-12-18 Error Forged: injected");
+
+        var line = _sink.Records.Single().ToLine();
+        line.ShouldNotContain(lineBreak);
+        line.Split('\n').Length.ShouldBe(2);
+        line.Split('\n')[1].ShouldStartWith(" ");
+    }
+
+    [Test]
+    public void Escape_sequences_are_not_written_to_the_terminal_or_journal()
+    {
+        _log.CreateLogger("Test").LogInformation("name {Value}", "\u001b[31mred\u001b[0m");
+
+        _sink.Records.Single().ToLine().ShouldNotContain("\u001b");
+    }
+
+    [Test]
+    public void Disposed_writer_does_not_break_the_caller()
+    {
+        var writer = new StringWriter();
+        writer.Dispose();
+        using var log = new AtriumLog(_redactor, [new TextWriterLogSink(writer), _sink], new FixedTimeProvider(Now, TimeZoneInfo.Utc));
+
+        Should.NotThrow(() => log.CreateLogger("Test").LogError("after dispose"));
+
+        _sink.Records.Single().Message.ShouldBe("after dispose");
+    }
 }

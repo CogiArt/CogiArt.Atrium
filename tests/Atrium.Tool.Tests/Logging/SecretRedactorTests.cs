@@ -9,6 +9,7 @@ namespace Atrium.Tool.Tests.Logging;
 public class SecretRedactorTests
 {
     private const string Secret = "Zm9vYmFyLXNlY3JldC12YWx1ZS0zMi1ieXRlcy14eXo";
+    private const int LongRunLength = 40_000;
 
     private SecretRedactor _redactor = null!;
 
@@ -54,6 +55,8 @@ public class SecretRedactorTests
     [TestCase("{\"password\":\"hunter2\",\"database\":\"pennino\"}")]
     [TestCase("app_password: hunter2")]
     [TestCase("postgres://pennino:hunter2@127.0.0.1:5580/pennino")]
+    [TestCase("{'password': 'hunter2', 'database': 'pennino'}")]
+    [TestCase("{\"body\":\"{\\\"Password\\\":\\\"hunter2\\\"}\"}")]
     public void Password_in_free_text_is_masked_even_when_not_registered(string text)
     {
         var redacted = _redactor.Redact(text);
@@ -90,5 +93,17 @@ public class SecretRedactorTests
     {
         _redactor.Redact("Host=h;Password=" + value + ";Database=pennino")
             .ShouldBe("Host=h;Password=" + SecretRedactor.Mask + ";Database=pennino");
+    }
+
+    [Test]
+    public void Long_runs_without_a_password_are_redacted_in_linear_time()
+    {
+        var text = new string('A', LongRunLength) + " " + new string('a', LongRunLength) + " Password=hunter2";
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var redacted = _redactor.Redact(text);
+
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        redacted.ShouldNotContain("hunter2");
     }
 }

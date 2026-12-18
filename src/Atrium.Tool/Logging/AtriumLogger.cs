@@ -6,7 +6,7 @@ namespace Atrium.Tool.Logging;
 
 /// <summary>
 /// Logger that formats an entry, appends exception details, redacts secrets and hands the result to every sink; a sink that fails
-/// with an I/O or access error is skipped so logging never breaks the command or the other sinks.
+/// with an I/O, access or disposed-writer error is skipped so logging never breaks the command or the other sinks.
 /// </summary>
 /// <param name="category">Category written with each entry.</param>
 /// <param name="redactor">Shared redactor holding all registered secrets.</param>
@@ -45,7 +45,7 @@ public sealed class AtriumLogger(
             {
                 sink.Write(record);
             }
-            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ObjectDisposedException)
             {
             }
         }
