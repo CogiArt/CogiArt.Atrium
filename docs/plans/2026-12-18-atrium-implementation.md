@@ -1,0 +1,685 @@
+# Atrium Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
+> superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Build Atrium, the shared PostgreSQL + Klacks.Stt + nightly-backup base for Distill, Pennino and Regista, as the `atrium`
+provisioning tool, the `Atrium.Backup.Format` package and thin per-platform installers, exactly as the FINAL spec describes.
+
+**Architecture:** One .NET 10 solution in Klacks.Atrium: a self-contained single-file CLI `atrium` (elevated provisioning, backup,
+restore, upgrade), a dependency-light library `Atrium.Backup.Format` (backup file reader/writer + crypto, consumed by the tool and
+by Klacks.Common), a tiny elevated Windows helper `atrium-keyhelper.exe`, platform scripts (Inno include, Linux `install.sh`,
+compose fragment) and pinned payloads. Apps never link the tool; they consume the registry file and the format package through
+Klacks.Common (`Klacks.Common.Api/Atrium/`).
+
+**Tech Stack:** .NET 10 (SDK 10.0.404 on PC 2), C# latest, `System.CommandLine` 2.x, NUnit 4 + Shouldly + NSubstitute (same as
+Klacks.Common), `Npgsql` (tool only), `BouncyCastle.Cryptography` (X25519 only, see PC2-16), PostgreSQL 19 (EDB win-x64 zip,
+Klacks.Api arm64 engine release, PGDG on Linux), Klacks.Stt ≥ 1.2.0, Inno Setup 6 (apps' setups), systemd, Docker compose.
+
+**Spec:** `docs/specs/2026-12-18-atrium-design.md` (FINAL, owner-approved 2026-12-18; base `0976ad9` + keyhelper URL conditions
+added in the same commit as this plan). Executors read both. Section references below (§x.y) point into the spec.
+
+**Depth of this plan (deliberate):** P0-P2 carry exact files, signatures and test assertions. P3-P10 carry files, test names,
+done-criteria and decisions, but no signatures beyond those the earlier phases fix; each of those phases starts with a short
+"refine" step in which the implementer writes the missing signatures into this file (commit `docs(plan): refine Px`) before the
+first red test. Writing all of it now would make the plan longer than the code and would freeze guesses about PG/Stt behaviour that
+P1-P2 will measure.
+
+## Global Constraints
+
+Every task implicitly includes these. Values are copied from the spec.
+
+- Every `.cs` file starts with `// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only`, a blank line, then an
+  English `/// <summary>` (what the file does) + `<param>` for key parameters. No UTF-8 BOM. Exempt from the summary: enum files,
+  signature-only interfaces, test files, property-only records.
+- One top-level type per file, file name = type name (`Name{T}.cs` for generics). No code comments. No magic strings or numbers
+  (constants in `src/Atrium.Tool/Constants/`, `src/Atrium.Backup.Format/Constants/`); 0, 1, -1 allowed.
+- All texts, messages, logs, docs in English except localised service display names (§8.2a).
+- Names never contain "Klacks". Technical names never change: `AtriumPostgres`, `AtriumSpeech`, `atrium-postgres`, `atrium-speech`,
+  task `\Atrium\Nightly backup`, units `atrium-backup.timer`/`.service`, `atrium-restore@<app>.path`.
+- Ports: `AtriumPostgres` first **5580**, search **50** (5580-5629), 127.0.0.1 only on Windows; `AtriumSpeech` first **5575**,
+  search **5** (5575-5579), 127.0.0.1 only; reserved sign-in port **5574**; port recorded once, never re-searched.
+- Exit codes: 0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer registry/Atrium present, 6 old Distill
+  structure detected, 7 port problem, 8 PostgreSQL or Stt unhealthy, 9 recovery key mismatch, 10 restore verification failed.
+- Lock: mutex `Global\Atrium.Provisioning` + `C:\ProgramData\Atrium\atrium.lock` (`FileShare.None`); Linux `flock`
+  `/run/lock/atrium.lock`; wait **10 minutes**, then exit 3.
+- Registry: `atrium.json`, `schemaVersion` **1**, atomic write via `atrium.json.partial` → rename, previous kept as `atrium.json.bak`;
+  higher `schemaVersion` → exit 5, no write. No secrets in it.
+- Roles: app role `NOSUPERUSER NOCREATEDB NOCREATEROLE`, owner only of its DB, `REVOKE CONNECT ON DATABASE <db> FROM PUBLIC`;
+  `pg_hba.conf` only `host <db> <role> 127.0.0.1/32 scram-sha-256` lines (+ `atrium_admin`, `atrium_backup`), never `all`.
+  Backup role `atrium_backup` `NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS`, member of `pg_read_all_data`.
+- Reserved names: DB/role `atrium_signin`, `atrium_admin`, `atrium_backup`; registry key `signIn` (absent).
+- Backups: AES-256-GCM, **1 MiB** chunks, chunk counter in nonce, final-chunk flag; header = 4-byte length + JSON; three wraps
+  (machine / recovery public key X25519+HKDF+AES-GCM / per-app key); retention **14 days**; nightly **02:30 ± 20 min** local;
+  stale warning after **26 hours**; file `<app>-<yyyyMMdd-HHmmss>-<reason>.atrbak`.
+- Recovery key: X25519 pair, private half shown once as 24 base32 groups incl. a checksum group, never stored; typing back the last
+  group required. Keyhelper URL conditions (§8.10, owner 2026-12-18): no behaviour-changing parameters, show/create only after UAC,
+  never writes the key to clipboard/file/log, second instance only focuses the first.
+- Stt: floor **1.2.0**, `Stt__IdleUnloadSeconds=300`, both models installed by every setup: `parakeet-tdt-0.6b-v3-int8` and
+  `ribbon-1-int8` (ids as in Klacks.Common `Speech/Settings/SpeechModelIds.cs`).
+- PG: major **19**, pins copied from Distill `deploy/windows/postgres.json` (EDB `postgresql-19.0-1-windows-x64-binaries.zip`
+  sha256 `bc397f1e…01ff`; arm64 `klacks-postgres-19.0-win-arm64.zip` from Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2`
+  sha256 `ea24e397…d4de`). Never downgrade PG, Stt or Atrium.
+- Never touch a cluster without `atrium-cluster.json` marker; never touch `KlacksPostgres`, `KlacksStt`, `KlacksDistill*`,
+  `KlacksPennino*`. Never log secrets; connection strings logged without password.
+- Git: work on `main` in Klacks.Atrium (no branches, no tags without owner go), small commits per task.
+
+## Builder calls added by this plan
+
+| # | Call | Reason |
+|---|---|---|
+| PC2-16 | X25519 via `BouncyCastle.Cryptography` (pinned) inside `Atrium.Backup.Format`; AES-GCM, HKDF, SHA-256 from the BCL | .NET 10 BCL has no X25519 (checked: `System.Security.Cryptography.xml` of ref pack 10.0.15 has no X25519 type; CNG `curve25519` is Windows-only). Deviation from the spec's "no other dependencies": one managed, MIT-licensed dependency, no native code. Alternative (BCL ECDH P-256) would change the spec's key type; not taken. **Owner can veto.** |
+| PC2-17 | `Atrium.Backup.Format` is published as a NuGet package to GitHub Packages of HeribertG, version = Atrium version; Klacks.Common pins the exact version + the package's SHA-512 in `packages.lock.json` | Spec says "pinned package". Publishing needs a tag → only after an owner go; until then Klacks.Common consumes the CI artifact from a local feed folder. |
+| PC2-18 | Keyhelper started while `recoveryKey.state = "confirmed"`: shows "A recovery key already exists (fingerprint …)" and the admin command `atrium rotate-recovery-key`, creates nothing | Spec silent; a web link must never rotate a key. **Owner to confirm**. |
+| PC2-19 | Test stack NUnit 4 + Shouldly + NSubstitute; solution file `Atrium.slnx`; central package versions | Same as Klacks.Common, so guards and habits carry over. |
+| PC2-20 | Elevated integration tests are opt-in (`[Category("Elevated")]`, env `ATRIUM_IT=1`); default `dotnet test` runs only unit tests | PC 2 has little RAM; CI runs the elevated set on fresh runners. |
+
+## Test tiers (every task names one or more)
+
+- **U** unit, runs on PC 2 (`dotnet test --filter TestCategory!=Elevated`).
+- **E** elevated Windows x64 integration, runs on PC 2 in an admin shell with `ATRIUM_IT=1` (creates real services; clean up with
+  `atrium remove --delete-data` + `scripts/dev/Reset-AtriumTestMachine.ps1`), and in CI `windows-latest`.
+- **A** Windows arm64: CI `windows-11-arm`; manual reproduction only on PC 1 (HOERBIPC is ARM64). PC 2 cannot test it.
+- **L** Linux: CI `ubuntu-latest`; manual reproduction on the Hostinger runner via PC 1. PC 2 cannot test it.
+- **D** Docker: CI `ubuntu-latest` with compose; manual reproduction via PC 1 / Hostinger. PC 2 cannot test it (no Docker, low RAM).
+
+## Review markers
+
+- **[SEC]** = security-reviewer + clean-architecture-reviewer before the task's commit (crypto, ACL, credentials, hba, URL scheme,
+  restore). **[ARCH]** = clean-architecture-reviewer only. Reviewer is never the author agent.
+
+## Review Focus
+
+1. `--app <id>` (and `--database`) becomes a DB name, role name, folder name and secrets file name: `"Pennino"`, `"a;drop"`,
+   `"..\\x"`, `"postgres"`, `"atrium_backup"`, `"template1"`, 64 chars → exit 2, nothing created. Owner: Task 1.6 (`AppId`).
+2. `atrium.json` truncated/corrupt after a power loss → read falls back to `atrium.json.bak` and logs a warning; both corrupt → exit 1,
+   no write, message names both files. Owner: Task 1.2.
+3. Payload with a wrong SHA-256 or a truncated zip → exit 1 **before** any service is stopped or file replaced. Owner: Task 1.8.
+4. Disk full while writing a backup `.partial` → `.partial` deleted, `index.json` unchanged, older backups untouched, exit 1.
+   Owner: Task 4.4.
+5. `--secrets-out` pointing to a reparse point, to a folder writable by `Users`, or into another app's secrets → exit 1, nothing
+   written. Owner: Task 2.4.
+
+---
+
+## Phase overview
+
+| Phase | Content | Spec W | Size | First useful cut |
+|---|---|---|---|---|
+| P0 | Repo scaffolding, guards, constants, CI skeleton | (W10 start) | S-M (~3 d) | builds + guards green |
+| P1 | Registry, locking, ports, payload, `ensure` + `status` on Windows | W1, W2 | L (~2 wk) | Atrium PG runs on a Windows PC |
+| P2 | `register-app`/`unregister-app`/`remove`, retained DBs, secrets out, refcount, `dev-provision` | W3 | M (~1 wk) | **an app can get a DB → first useful cut** |
+| P3 | AtriumSpeech (both models, client keys, model needs) | W4 | M (~1 wk) | apps get speech |
+| P4 | Backup format package, nightly task, tool restore, recovery key, keyhelper, rotation | W5, W6 | L (~3 wk) | backups + recovery |
+| P5 | Linux native (Debian/Ubuntu script, cluster `19/atrium`, peer auth, units) | W8 | M (~1 wk) | Linux parity |
+| P6 | Docker image + compose fragment + provision/backup/restore jobs | W9 | M (~1 wk) | Docker parity |
+| P7 | Klacks.Common runtime client + Speech Atrium mode + app-side restore (**Klacks.Common changes**) | W11, W7 | M+M (~2 wk) | apps consume Atrium |
+| P8 | PG major upgrade + F1 release list + rehearsal | W12 | L (~1.5 wk) | future majors |
+| P9 | Manual Distill move guide + rehearsal on a copy + old-structure detector | W13 | M (~4 d) | Distill can move |
+| P10 | First consumer: Pennino (Atrium deliverables + PC 1 hand-off) | W14 | M (~1 wk, + PC 1 work) | first real app |
+| – | W10 CI matrix grows per phase (no separate phase); W15 signing is **outside** this plan (shared signing package with Distill P6) | W10, W15 | – | – |
+
+Order: P0 → P1 → P2 → (P3 ∥ P4 start: Task 4.1-4.3 need only P0) → P4 → (P5 ∥ P6 ∥ P7) → P8, P9, P10.
+P7's runtime-client tasks (W11) depend only on the schemas from Task 1.1 and can start right after P1 on another session;
+P7's app-side restore (W7) needs P4. P10 needs P2, P3, P4, P7 (and P5/P6 only for Pennino's non-Windows flavours).
+
+## External dependencies
+
+| Dependency | Needed by | Who | State (checked 2026-12-18) |
+|---|---|---|---|
+| Klacks.Stt `Stt__ApiKeyFile` (admin key from a file) | Task 3.2 on Windows | Klacks.Stt change, PC 1 | **missing**: `SttOptions.cs` on main has `ApiKey`, `ClientKeyFile`, no `ApiKeyFile` → small Stt package (S) |
+| Klacks.Stt `GET /version` | Task 3.4 verification | Klacks.Stt change, PC 1 | **missing** (routes: health, models, install, transcriptions, speech); Atrium records the version itself meanwhile |
+| Klacks.Stt tag ≥ v1.2.0 | P3 | – | exists (`v1.2.0`) |
+| Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2` | P1 arm64 payload | – | exists; never delete (R5/O7) |
+| Klacks.Common `Atrium/` client, Speech Atrium mode, app-side restore | P7 | Klacks.Common, PC 2 builds lib | not started |
+| Pennino installer calls Atrium (Inno `#include`), Distill installer old-structure stop | P10, P9 | **PC 1** (app installers are PC 1's) | Pennino installer does not exist yet |
+| Signing of `atrium.exe` / `atrium-keyhelper.exe` | release | shared signing package (W15) | open, outside this plan |
+
+---
+
+## P0 Repo scaffolding (size S-M)
+
+### File structure (locked here)
+
+```
+Atrium.slnx
+Directory.Build.props            net10.0, Nullable, ImplicitUsings, LangVersion latest, TreatWarningsAsErrors, Deterministic
+Directory.Packages.props         central versions
+global.json                      sdk 10.0.404, rollForward latestFeature
+.gitattributes / .gitignore / .editorconfig
+src/Atrium.Tool/                 exe "atrium"; folders: Cli/ Constants/ Registry/ Locking/ Paths/ Ports/ Payload/ Postgres/ Speech/ Apps/ Backup/ Platform/Windows/ Platform/Linux/ Status/ Upgrade/
+src/Atrium.Backup.Format/        package; Constants/ Crypto/ Header/ Stream/ RecoveryKey/ Index/
+src/Atrium.KeyHelper/            (P4) net10.0-windows WinForms exe "atrium-keyhelper"
+tests/Atrium.Tool.Tests/
+tests/Atrium.Backup.Format.Tests/
+tests/Atrium.Architecture.Tests/ guards over src/**
+schema/atrium.registry.v1.json, schema/atrium.backup-index.v1.json, schema/backup-header.v1.json, schema/samples/*.json
+pins/postgres.json, pins/stt-version, pins/stt-commit, pins/major-<n>-min-apps.json (P8)
+resources/display-names.json
+installer/windows/Atrium.iss.inc (P10), installer/linux/install.sh (P5), docker/ (P6)
+scripts/Save-AtriumPayload.ps1 (P1), scripts/dev/Reset-AtriumTestMachine.ps1 (P1)
+.github/workflows/ci.yml
+```
+
+### Task 0.1: Solution, projects, build props — size S, tier U, [ARCH]
+
+**Files:** create everything in the tree above except `src/Atrium.KeyHelper/`, `installer/`, `docker/`, `schema/`, `pins/`.
+`src/Atrium.Tool/Atrium.Tool.csproj`: `OutputType Exe`, `AssemblyName atrium`, `RuntimeIdentifiers win-x64;win-arm64;linux-x64;linux-arm64`,
+`PublishSingleFile true`, `SelfContained true`, `InvariantGlobalization true`, references `Atrium.Backup.Format`, `System.CommandLine`, `Npgsql`.
+`src/Atrium.Backup.Format/Atrium.Backup.Format.csproj`: `IsPackable true`, `PackageId Atrium.Backup.Format`, license `AGPL-3.0-only`,
+references only `BouncyCastle.Cryptography` (PC2-16). `src/Atrium.Tool/Program.cs` = entry that returns exit 2 with usage text.
+
+- [ ] Step 1: `dotnet new` the projects, wire `Atrium.slnx`, central versions (NUnit 4.3.2, NUnit3TestAdapter 5.0.0,
+  Microsoft.NET.Test.Sdk 17.14.0, Shouldly 4.3.0, NSubstitute 5.3.0, NUnit.Analyzers 4.7.0 — same as Klacks.Common).
+- [ ] Step 2: Test `ProgramTests.No_arguments_returns_usage_exit_code`: `Program.Main([])` returns `2`.
+- [ ] Step 3: Run `dotnet test Atrium.slnx` → FAIL, implement, → PASS.
+- [ ] Step 4: Commit `chore: solution scaffolding`.
+
+**Done:** `dotnet build Atrium.slnx -c Release` 0 warnings; `dotnet test` green.
+
+### Task 0.2: Architecture guards — size S, tier U, [ARCH]
+
+**Files:** `tests/Atrium.Architecture.Tests/{RepositoryPaths,CopyrightHeaderGuardTests,CodeShapeRules,CodeShapeGuardTests,ProductNameGuardTests}.cs`
+— modelled on Klacks.Common `Klacks.Common.Api.Tests/Architecture/` (same regexes for top-level types and numeric literals).
+
+- [ ] Step 1: Tests (each scans `src/**/*.cs`, excluding `obj/`, `bin/`):
+  - `Every_source_file_starts_with_the_copyright_header` — line 1 byte-equal to the header, no BOM.
+  - `Every_source_file_declares_one_top_level_type_named_like_the_file`.
+  - `Source_has_no_magic_numbers` — literal other than 0/1/-1 outside `const`/`static readonly`/attributes/enums fails.
+  - `Source_has_no_comments_except_xml_doc_and_header` — `//` lines other than line 1 and `///` fail.
+  - `No_name_contains_Klacks` — no type, namespace, service or file name in `src/` contains `Klacks` (string constants that name
+    foreign Klacks services for the detector live only in `Constants/ForeignServiceNames.cs`, which is allowlisted by exact path).
+  - `Missing_header_fails` (self-test with a temp file fixture, so the guard is proven to bite).
+- [ ] Step 2: Run → green on the scaffold (the scaffold files already have headers); break one file locally → red → revert.
+- [ ] Step 3: Commit `test: architecture guards`.
+
+### Task 0.3: Constants, exit codes, error type — size S, tier U
+
+**Files:** `src/Atrium.Tool/Constants/{AtriumExitCode,AtriumDefaults,AtriumNames,AtriumPaths,ForeignServiceNames,ReservedNames}.cs`,
+`src/Atrium.Tool/Cli/AtriumToolException.cs`, `tests/Atrium.Tool.Tests/Constants/ExitCodeTests.cs`.
+
+**Interfaces (produces):**
+```csharp
+public enum AtriumExitCode { Ok = 0, Error = 1, Usage = 2, LockTimeout = 3, AppsRegistered = 4, NewerAtrium = 5,
+    LegacyDistill = 6, PortProblem = 7, Unhealthy = 8, RecoveryKeyMismatch = 9, RestoreVerificationFailed = 10 }
+public sealed class AtriumToolException(AtriumExitCode code, string message) : Exception(message) { public AtriumExitCode Code { get; } = code; }
+public static class AtriumDefaults { PostgresFirstPort = 5580; PostgresPortSearchWidth = 50; SpeechFirstPort = 5575;
+    SpeechPortSearchWidth = 5; SignInReservedPort = 5574; LockWaitMinutes = 10; BackupRetentionDays = 14; NightlyStaleHours = 26;
+    NightlyHour = 2; NightlyMinute = 30; NightlyJitterMinutes = 20; SttIdleUnloadSeconds = 300; RegistrySchemaVersion = 1;
+    PostgresMajor = 19; SttFloorVersion = "1.2.0"; LoopbackAddress = "127.0.0.1"; PasswordBytes = 32; AppKeyBytes = 32 }
+public static class AtriumNames { PostgresService = "AtriumPostgres"; SpeechService = "AtriumSpeech"; ProvisioningMutex =
+    "Global\\Atrium.Provisioning"; KeyHelperMutex = "Global\\Atrium.KeyHelper"; NightlyTaskPath = "\\Atrium\\"; NightlyTaskName =
+    "Nightly backup"; EventSource = "Atrium"; AdminRole = "atrium_admin"; BackupRole = "atrium_backup"; ArpKey = "Atrium";
+    UrlScheme = "atrium-keyhelper"; ClusterMarkerFile = "atrium-cluster.json"; RegistryFile = "atrium.json"; ... }
+public static class ReservedNames { IReadOnlySet<string> Identifiers = { "atrium_signin", "atrium_admin", "atrium_backup",
+    "postgres", "public", "template0", "template1" }; IdentifierPrefixes = { "pg_", "atrium" } }
+```
+- [ ] Step 1: Test `Exit_codes_match_spec` asserts each numeric value above (table-driven, 11 cases).
+- [ ] Step 2: Red → implement → green. Commit `feat: constants and exit codes`.
+
+### Task 0.4: CI skeleton — size S, tier CI
+
+**Files:** `.github/workflows/ci.yml`: jobs `build-test` (matrix `windows-latest`, `ubuntu-latest`, `windows-11-arm`): checkout,
+`setup-dotnet` from `global.json`, `dotnet build -c Release`, `dotnet test --filter TestCategory!=Elevated`; job `publish-tool`
+(matrix 4 RIDs, `dotnet publish src/Atrium.Tool -r <rid> -c Release`, upload artifact, prints size). Elevated/Linux/Docker jobs are
+added by the phases that need them.
+
+- [ ] Step 1: Push, `gh run watch` → green on all three OS. Record the single-file size per RID in the run summary (spec §8.1 guessed
+  60-80 MB, not verified).
+- [ ] Step 2: Commit `ci: build and unit test matrix`.
+
+**Done P0:** CI green on 3 OS; guards bite; tool prints usage.
+
+---
+
+## P1 Registry, locking, ports, payload, `ensure`/`status` on Windows (W1, W2; size L)
+
+### Task 1.1: Schemas + golden samples — size S, tier U, [ARCH]
+
+**Files:** `schema/atrium.registry.v1.json` (JSON Schema 2020-12 of §8.5 incl. `instance` (nullable), `retained`, `backup.recoveryKey.state`
+enum `missing|confirmed`, `postgres.pendingMajor` (optional object `{major, appsBelow[]}`), `removed` (bool), no `signIn` property defined
+but `signIn` name reserved via `"not": {"required": ["signIn"]}` until designed), `schema/atrium.backup-index.v1.json`,
+`schema/backup-header.v1.json`, `schema/samples/registry-full.json`, `registry-empty.json`, `backup-index.json`, `backup-header.json`.
+`tests/Atrium.Tool.Tests/Schema/SchemaSampleTests.cs` (uses `JsonSchema.Net` in tests only).
+
+- [ ] Test `Every_sample_validates_against_its_schema`; `Registry_with_unknown_top_level_key_is_rejected`;
+  `Registry_sample_from_spec_section_8_5_validates` (the spec block with placeholders filled).
+- [ ] Red → write schemas → green. Commit `feat(schema): registry, backup index and header v1`.
+
+### Task 1.2: Registry model + store (atomic write, .bak fallback) — size M, tier U, [ARCH]
+
+**Files:** `src/Atrium.Tool/Registry/{AtriumRegistry,PostgresSection,SttSection,AppEntry,RetainedEntry,BackupSection,RecoveryKeyInfo,
+PendingMajor,IRegistryStore,RegistryStore,RegistryJson}.cs`; `tests/Atrium.Tool.Tests/Registry/RegistryStoreTests.cs`.
+
+**Interfaces (produces):**
+```csharp
+public sealed record AtriumRegistry(int SchemaVersion, string AtriumVersion, Guid InstallId, PostgresSection Postgres,
+    SttSection? Stt, IReadOnlyList<AppEntry> Apps, IReadOnlyList<RetainedEntry> Retained, BackupSection Backup, bool Removed);
+public sealed record AppEntry(string Id, string? Instance, string AppVersion, string Database, string Role, string ServiceName,
+    string ServiceAccount, string SttClient, IReadOnlyList<string> Models, DateTimeOffset RegisteredAt, string AtriumMinVersion,
+    string? KeyringDir);
+public interface IRegistryStore { AtriumRegistry? Read(); void Write(AtriumRegistry registry); }
+public sealed class RegistryStore(string directory, ILogger<RegistryStore> logger) : IRegistryStore
+```
+Serialization via `System.Text.Json` source generator (`RegistryJson : JsonSerializerContext`), camelCase, as in the spec sample.
+
+- [ ] Tests:
+  - `Read_returns_null_when_no_file_exists`
+  - `Write_then_read_round_trips_full_sample` (load `schema/samples/registry-full.json`, write, read, `ShouldBeEquivalentTo`)
+  - `Write_keeps_previous_version_as_bak` (`atrium.json.bak` content == previous file)
+  - `Write_leaves_no_partial_file`
+  - `Read_falls_back_to_bak_when_main_file_is_truncated` (Review Focus 2; logger received a warning)
+  - `Read_throws_error_exit_1_when_main_and_bak_are_corrupt` (`AtriumToolException.Code == AtriumExitCode.Error`, message names both paths)
+  - `Write_refuses_when_file_on_disk_has_higher_schema_version` (`Code == NewerAtrium`, file unchanged)
+  - `Written_json_contains_no_property_named_password_or_key_material` (scan for `password`, `secret`; `publicKey` allowed)
+- [ ] Red → implement (write `.partial`, `FileStream.Flush(true)`, `File.Replace(partial, main, bak)`; first write = `File.Move`) → green.
+- [ ] Commit `feat(registry): store with atomic write and bak fallback`.
+
+### Task 1.3: Provisioning lock — size S, tier U (+E for cross-process), [ARCH]
+
+**Files:** `src/Atrium.Tool/Locking/{IProvisioningLock,WindowsProvisioningLock,LinuxProvisioningLock}.cs`; tests `Locking/ProvisioningLockTests.cs`.
+
+**Interfaces:** `IDisposable Acquire(TimeSpan wait)`; throws `AtriumToolException(LockTimeout)` after `wait`. Windows: named mutex
+(handles `AbandonedMutexException` as acquired) **and** `FileStream(lockPath, OpenOrCreate, ReadWrite, FileShare.None)`. Linux: `flock`
+via `FileStream` with `FileShare.None` on `/run/lock/atrium.lock` (verify in P5 that .NET maps it to `flock`; else P/Invoke).
+
+- [ ] Tests (lock name/path injected so tests use a unique name): `Second_acquire_times_out_with_exit_3` (wait 200 ms);
+  `Release_lets_second_acquire_succeed`; `Abandoned_mutex_counts_as_acquired`;
+  `[Category("Elevated")] Two_processes_run_one_after_the_other` (spawns `atrium dev-lock-probe` twice — hidden test command compiled
+  only in `DEBUG`).
+- [ ] Commit `feat(locking): provisioning lock`.
+
+### Task 1.4: Safe paths (reparse refusal, ACL helpers) — size M, tier U+E, **[SEC]**
+
+**Files:** `src/Atrium.Tool/Paths/{PathGuard,IAclWriter,WindowsAclWriter,AtriumLayout,WindowsAtriumLayout}.cs`; tests `Paths/PathGuardTests.cs`,
+`Paths/WindowsAclWriterTests.cs`.
+
+**Interfaces:**
+```csharp
+public static class PathGuard { public static void EnsureNoReparsePoint(string path); }   // walks every existing ancestor; exit 1
+public interface IAclWriter { void SetExclusive(string path, AclSpec spec); }             // protected DACL, no inheritance
+public sealed record AclSpec(IReadOnlyList<string> FullControlSids, IReadOnlyList<string> ModifySids, IReadOnlyList<string> ReadSids);
+public sealed class WindowsAtriumLayout : AtriumLayout  // Root=C:\ProgramData\Atrium, ProgramRoot=C:\Program Files\Atrium\versions\<v>, Admin, PgData(major), Backups(app), Logs, SttModels, RegistryFile, LockFile
+```
+- [ ] Tests: `Junction_in_ancestor_is_refused` (creates junction in temp, exit 1); `Symlink_file_is_refused`; `Plain_path_passes`;
+  `[Elevated] Admin_folder_acl_is_system_and_administrators_only` (reads back DACL: exactly S-1-5-18, S-1-5-32-544, protected);
+  `[Elevated] Registry_file_is_readable_by_users` (S-1-5-32-545 read).
+- [ ] Commit `feat(paths): reparse refusal and exclusive ACLs`.
+
+### Task 1.5: Port allocation — size S, tier U, [ARCH]
+
+**Files:** `src/Atrium.Tool/Ports/{IPortProbe,TcpPortProbe,PortAllocator,ListenerOwnerLookup}.cs`; tests `Ports/PortAllocatorTests.cs`.
+
+**Interfaces:** `int PortAllocator.Allocate(int first, int width, IPortProbe probe)` → first free, else `AtriumToolException(PortProblem)`;
+`int PortAllocator.Keep(int recorded, IPortProbe probe, Func<int,string?> ownerOf, string expectedService)` → recorded port, or exit 7
+naming the foreign listener (spec §8.3, PID → service name check as Distill's `Test-DistillPortFree`). `TcpPortProbe.IsFree`: no listener
+on 127.0.0.1 **and** `TcpListener` can bind (covers Hyper-V excluded ranges).
+
+- [ ] Tests: `Allocates_first_free_port_in_window` (probe says 5580, 5581 busy → 5582); `Window_exhausted_exits_7`;
+  `Recorded_port_is_kept_even_if_lower_port_is_free`; `Recorded_port_held_by_foreign_process_exits_7_with_name`;
+  `Recorded_port_held_by_AtriumPostgres_is_ok`; `Never_returns_5574_or_Klacks_ports` (probe all free, window starting below → still
+  only 5580-5629).
+- [ ] Commit `feat(ports): allocation and recorded-port check`.
+
+### Task 1.6: App id / identifier validation — size S, tier U, **[SEC]**
+
+**Files:** `src/Atrium.Tool/Apps/AppId.cs`, `Apps/DatabaseName.cs`; tests `Apps/AppIdTests.cs`.
+
+**Interfaces:** `AppId AppId.Parse(string raw)` (record struct, `Value`), rule `^[a-z][a-z0-9_]{1,30}$`, not in `ReservedNames`,
+no reserved prefix; else `AtriumToolException(Usage)`. `DatabaseName.Parse` same rule, max 63 bytes incl. `_retained_yyyymmdd`
+and `_prerestore_<ts>` suffixes (so base max 30). All SQL built with `NpgsqlCommand` parameters where possible and
+quoted identifiers (`"` doubled) where not — never string interpolation of raw input.
+
+- [ ] Tests (Review Focus 1), `[TestCase]` each → exit 2: `"Pennino"`, `"a;drop"`, `"..\\x"`, `"a b"`, `""`, `"postgres"`,
+  `"atrium_backup"`, `"atriumx"`, `"pg_x"`, `"template1"`, 31-char id. Accepted: `"pennino"`, `"distill"`, `"distill_copy"`, `"regista"`.
+- [ ] Commit `feat(apps): identifier validation`.
+
+### Task 1.7: Pins + payload script — size M, tier U + manual, [ARCH]
+
+**Files:** `pins/postgres.json` (copy of Distill `deploy/windows/postgres.json`, `origin` text adapted, same urls/sha256/root),
+`src/Atrium.Tool/Payload/{PostgresPins,PayloadManifest,PayloadVersion}.cs`, `scripts/Save-AtriumPayload.ps1 -Rid win-x64|win-arm64 -Out <dir>`
+(downloads PG zip, verifies sha256, extracts `root`, publishes the tool single-file, writes `payload.json` = {atriumVersion, rid, postgres
+{major, version, sha256}, stt {version} (P3), files[] with sha256}). Tests `Payload/PostgresPinsTests.cs`, `Payload/PayloadVersionTests.cs`.
+
+- [ ] Tests: `Pins_file_parses_and_has_both_windows_rids`; `Pins_match_known_digests` (the two sha256 values above, guards against an
+  accidental edit); `Payload_version_compare_newer_equal_older` (`1.0.10 > 1.0.9`, equal, older).
+- [ ] Manual: `pwsh scripts/Save-AtriumPayload.ps1 -Rid win-x64 -Out C:\Repos\_atrium-payload\x64` on PC 2 → `payload.json` exists,
+  PG `bin\postgres.exe` present. (arm64 payload: CI `windows-11-arm` only.)
+- [ ] Commit `feat(payload): PG pins and payload builder`.
+
+### Task 1.8: Payload verification before any change — size S, tier U, **[SEC]**
+
+**Files:** `src/Atrium.Tool/Payload/PayloadVerifier.cs`; tests `Payload/PayloadVerifierTests.cs`.
+
+**Interfaces:** `PayloadManifest PayloadVerifier.Verify(string payloadDir, string expectedRid)` — every file's sha256 vs `payload.json`,
+RID match (PE machine type for `.exe/.dll` like Distill's `Assert-PeMachine.ps1`), no reparse points; throws exit 1.
+
+- [ ] Tests (Review Focus 3): `Hash_mismatch_exits_1`; `Missing_file_exits_1`; `Extra_unlisted_executable_exits_1`;
+  `Wrong_rid_exits_1`; `Valid_payload_returns_manifest`.
+- [ ] Commit `feat(payload): verification`.
+
+### Task 1.9: Windows service + cluster init — size L, tier U+E, **[SEC]**
+
+**Files:** `src/Atrium.Tool/Platform/Windows/{IServiceManager,WindowsServiceManager,ScmNative}.cs`,
+`src/Atrium.Tool/Postgres/{ClusterInitializer,ClusterMarker,PgHbaWriter,PostgresConf,PasswordGenerator,IPostgresAdmin,NpgsqlPostgresAdmin,PostgresHealth}.cs`;
+tests `Postgres/PgHbaWriterTests.cs`, `Postgres/ClusterMarkerTests.cs`, `Postgres/PasswordGeneratorTests.cs`,
+`Platform/Windows/EnsureClusterIntegrationTests.cs` [Elevated].
+
+**Interfaces:**
+```csharp
+public interface IServiceManager { bool Exists(string name); void CreateOrUpdate(ServiceSpec spec); void Start(string name, TimeSpan timeout);
+    void Stop(string name, TimeSpan timeout); void Delete(string name); int? ProcessId(string name); }
+public sealed record ServiceSpec(string Name, string DisplayName, string Description, string BinaryPathWithArgs, string Account);
+public sealed class ClusterInitializer { ClusterMarker InitializeIfMissing(AtriumLayout layout, int port, Guid installId); }
+public sealed record ClusterMarker(Guid InstallId, int Major, DateTimeOffset CreatedAt);  // atrium-cluster.json
+public static class PgHbaWriter { string Render(IEnumerable<HbaEntry> entries); }        // only "host <db> <role> 127.0.0.1/32 scram-sha-256"
+public interface IPostgresAdmin { Task ExecuteAsync(string sql, CancellationToken ct); ... }  // admin conn from admin\pg-superuser
+```
+Cluster init: `initdb -U atrium_admin --pwfile=<acl'd temp> -E UTF8 --locale-provider=icu --icu-locale=und -A scram-sha-256`
+(temp folder ACL SYSTEM/Admins, deleted in `finally`); `postgresql.conf`: `listen_addresses = '127.0.0.1'`, `port`, `password_encryption
+= scram-sha-256`; service `AtriumPostgres` as `NT AUTHORITY\NetworkService` (data dir ACL: NetworkService modify); marker written last.
+Refuse (exit 1) any `pgdata\19` that exists without a marker carrying this `installId`.
+
+- [ ] Tests U: `Hba_contains_no_all_lines`; `Hba_lines_are_loopback_scram_only`; `Marker_with_other_install_id_is_refused`;
+  `Password_has_32_random_bytes_base64url`; `Admin_password_never_appears_in_log` (logger sink scan).
+- [ ] Tests E: `Ensure_on_clean_machine_creates_running_cluster_on_5580` (health `SELECT 1` as `atrium_admin`);
+  `Ensure_twice_is_idempotent` (same port, same installId, cluster untouched — mtime of `PG_VERSION`);
+  `Fake_KlacksPostgres_service_and_folder_untouched` (Klacks coexistence leg, spec §10: dummy service `KlacksPostgres` listening on 5439,
+  dummy `KlacksStt` on 5091 → both still exist and listen afterwards).
+- [ ] Commit `feat(postgres): Windows cluster init and service`.
+
+### Task 1.10: `ensure` command (versions, ARP entry, display names, legacy detector) — size L, tier U+E, **[SEC]**
+
+**Files:** `src/Atrium.Tool/Cli/{CommandLineBuilder,EnsureCommand}.cs`, `src/Atrium.Tool/Ensure/{EnsureService,EnsureOptions,EnsureOutcome}.cs`,
+`src/Atrium.Tool/Platform/Windows/{ArpEntryWriter,EventLogSource}.cs`, `src/Atrium.Tool/Legacy/LegacyDistillDetector.cs`,
+`src/Atrium.Tool/Localization/{DisplayNameTable,DisplayNames}.cs`, `resources/display-names.json` (de, en, fr, it as §8.2a, embedded resource).
+
+**Interfaces:**
+```csharp
+public sealed record EnsureOptions(string PayloadDir, string? Language, string? AppHint, bool AllowLegacyDistill);
+public enum EnsureOutcome { Installed, Updated, Repaired, KeptNewer }
+public sealed class EnsureService { Task<EnsureOutcome> RunAsync(EnsureOptions options, CancellationToken ct); }
+public sealed class LegacyDistillDetector { bool IsPresent(); }  // KlacksDistillPostgres/KlacksDistillStt service or ProgramData\KlacksDistill (Linux: /etc/distill)
+public sealed class DisplayNameTable { DisplayNames For(string? languageTagOrLcid); }  // fallback en; Inno passes LCID or tag
+```
+Flow: lock → verify payload (1.8) → read registry → compare version (newer: update; equal: repair; older: exit 0, stdout
+`kept newer Atrium <v>`, **no change**) → legacy detector only when `--app-hint distill` and not `--allow-legacy-distill` → exit 6 →
+copy program files to `versions\<v>` → cluster (1.9) → port (1.5) → `atrium_backup` role (`BYPASSRLS`, `pg_read_all_data`; P4
+uses it) → ARP `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Atrium` (`DisplayName "Atrium"`, `DisplayVersion`, `Publisher`
+as the apps, `NoModify=1`, `NoRepair=1`, `UninstallString "<path>\atrium.exe" remove`) → event source `Atrium` → registry write.
+Display names set only at first install or when `--language` passed on a repair. Registry `removed: true` + marker present → re-use cluster.
+
+- [ ] Tests U (with fakes for SCM, registry, ARP): `Older_payload_changes_nothing_and_exits_0_with_note`; `Equal_payload_repairs`;
+  `Newer_payload_updates_and_keeps_port`; `Unknown_language_falls_back_to_en`; `Second_app_language_does_not_rename_services`;
+  `Distill_hint_with_legacy_present_exits_6`; `Allow_legacy_flag_suppresses_exit_6`; `Pennino_without_hint_never_runs_detector`;
+  `Removed_registry_with_marker_reuses_cluster`; `Display_names_table_has_de_en_fr_it_for_both_services`.
+- [ ] Tests E: `Ensure_writes_arp_entry_with_no_modify_no_repair`; `Ensure_sets_german_display_names_when_language_de`
+  ("Atrium Datenbank"); `Legacy_distill_leg_installs_beside` (dummy `KlacksDistillPostgres` service + `--allow-legacy-distill` → both run).
+- [ ] Commit `feat(ensure): Windows ensure with ARP, display names, legacy detector`.
+
+### Task 1.11: `status` / `status --public` — size S, tier U+E, [ARCH]
+
+**Files:** `src/Atrium.Tool/Status/{StatusService,StatusReport,StatusPrinter}.cs`, `Cli/StatusCommand.cs`.
+
+**Interfaces:** `StatusReport` = { atriumVersion, postgres {state, port, major, pendingMajor}, stt {state, port, version} (P3),
+apps[] {id, database, lastBackup, backupState}, nightly {lastSuccess, stale (> 26 h)}, recoveryKeyState }. `--public` omits admin-only
+data (admin folder paths, `installId`) and needs no elevation; output JSON with `--json`, else a short table. Exit 8 when PG unhealthy.
+
+- [ ] Tests: `Public_status_contains_no_admin_paths`; `Stale_after_26_hours`; `Unhealthy_postgres_exits_8`.
+- [ ] E: run non-elevated `atrium status --public` after Task 1.10 → exit 0.
+- [ ] Commit `feat(status): status and public status`.
+
+### Task 1.12: CI elevated Windows leg + dev reset script — size S, tier CI
+
+**Files:** `.github/workflows/ci.yml` job `windows-elevated` (`windows-latest` runners run as admin): build payload, `dotnet test
+--filter TestCategory=Elevated` with `ATRIUM_IT=1`; same job on `windows-11-arm` (arm64 payload). `scripts/dev/Reset-AtriumTestMachine.ps1`
+(stops/deletes `AtriumPostgres`/`AtriumSpeech`, ARP key, `\Atrium\` task, `C:\ProgramData\Atrium`, `C:\Program Files\Atrium`; refuses
+unless env `ATRIUM_IT=1`; never touches `Klacks*`).
+
+**Done P1:** on PC 2 (admin shell) `atrium ensure --payload C:\Repos\_atrium-payload\x64 --language de` creates `AtriumPostgres`
+on 5580, ARP entry "Atrium", registry valid against schema; second run = repair; older payload = no change; CI x64 and arm64 elevated green.
+
+---
+
+## P2 Apps: register, unregister, remove, retained, dev-provision (W3; size M) — first useful cut
+
+### Task 2.1: Role + DB provisioning — size M, tier U+E, **[SEC]**
+
+**Files:** `src/Atrium.Tool/Apps/{AppProvisioner,AppSqlBuilder,AppCredentials}.cs`; tests `Apps/AppSqlBuilderTests.cs`,
+`Apps/AppIsolationIntegrationTests.cs` [Elevated].
+
+**Interfaces:** `AppCredentials AppProvisioner.CreateAsync(AppId app, DatabaseName db, CancellationToken ct)` →
+`CREATE ROLE <r> LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD <generated>`, `CREATE DATABASE <db> OWNER <r>`,
+`REVOKE CONNECT ON DATABASE <db> FROM PUBLIC`, `GRANT CONNECT ON DATABASE <db> TO <r>, atrium_backup`; hba line added + `pg_reload_conf()`.
+Idempotent: existing role → password reset only when `--rotate-password` (else keeps; secrets must still exist, otherwise reset).
+`AppSqlBuilder` returns statements with quoted identifiers.
+
+- [ ] Tests U: `Sql_quotes_identifiers`; `Sql_contains_revoke_connect_from_public`; `Sql_never_grants_superuser_or_createdb`.
+- [ ] Tests E (spec §10): `App_A_cannot_connect_to_B_database` (Npgsql as A on B → `28000`/`42501`); `Public_has_no_connect`
+  (`has_database_privilege('public', 'b', 'CONNECT') = false`); `Role_flags_are_restricted` (`pg_roles`).
+- [ ] Commit `feat(apps): role and database provisioning`.
+
+### Task 2.2: App key escrow + per-app folders — size S, tier U+E, **[SEC]**
+
+**Files:** `src/Atrium.Tool/Apps/{AppKeyStore,IDataProtector,DpapiMachineProtector,FileModeProtector}.cs`.
+`AppKeyStore.GetOrCreate(AppId)` → 32 random bytes, stored `admin\app-keys\<app>.key` protected with DPAPI LocalMachine (Windows),
+0600 (Linux). Backup folders `backups\<app>\` (SYSTEM/Admins full, service account read) and `backups\<app>\app-made\` (service account modify).
+
+- [ ] Tests: `Same_key_returned_on_second_call`; `Key_file_is_dpapi_protected` (raw bytes ≠ key); E: ACL read-back of both folders.
+- [ ] Commit `feat(apps): app key escrow and backup folders`.
+
+### Task 2.3: Secrets out — size M, tier U+E, **[SEC]**
+
+**Files:** `src/Atrium.Tool/Apps/{SecretsWriter,WindowsKeyPerFileSecretsWriter,SecretNames}.cs`.
+Keys (file names, key-per-file): `ConnectionStrings__Default`, `Speech__ApiKey`, `Speech__LocalSttUrl` (P3 fills), `Atrium__BackupKey`,
+`Atrium__RegistryPath`. Folder ACL: SYSTEM, Administrators full, service SID read only. Write via `.partial` + rename per file.
+
+- [ ] Tests (Review Focus 5): `Reparse_point_target_exits_1`; `Folder_writable_by_users_exits_1` (pre-existing folder with `Users:Modify`);
+  `Folder_belonging_to_other_registered_app_exits_1`; `Connection_string_contains_port_from_registry`; E: `Secrets_readable_by_service_sid_only`.
+- [ ] Commit `feat(apps): secrets out`.
+
+### Task 2.4: `register-app` command — size M, tier U+E, **[SEC]**
+
+**Files:** `src/Atrium.Tool/Cli/RegisterAppCommand.cs`, `src/Atrium.Tool/Apps/RegisterAppService.cs`, `RegisterAppOptions.cs`.
+Options exactly as §8.6: `--app --service-account --service-name --secrets-out [--models] [--database] [--keyring-dir] [--keyring-cert]
+[--keyring-cert-password] [--app-version]`. Flow under lock: validate → retained DB of this app present → re-attach (rename back,
+`LOGIN`, new password, same app key) → else 2.1 → 2.2 → 2.3 → (P3 hook: client key + models) → registry entry (refcount +1).
+Re-register of a registered app = repair (no second entry).
+
+- [ ] Tests: `Second_register_is_repair_not_duplicate`; `Reattach_restores_retained_db_and_same_app_key`;
+  `Concurrent_register_both_succeed_registry_valid` [Elevated] (two processes, spec §10).
+- [ ] Commit `feat(apps): register-app`.
+
+### Task 2.5: `unregister-app`, retained DBs, `remove`, last-app removal — size M, tier U+E, **[SEC]**
+
+**Files:** `Cli/{UnregisterAppCommand,RemoveCommand}.cs`, `Apps/{UnregisterAppService,RetainService}.cs`, `Ensure/RemoveService.cs`.
+Keep data (default) → rename `<db>_retained_<yyyymmdd>`, `ALTER ROLE NOLOGIN`, drop hba line, move to `retained`. `--delete-data` →
+(P4 hook: final backup `pre-delete`) → `DROP DATABASE`, `DROP ROLE`. Last app → services, program files, ARP entry, nightly task gone;
+`pgdata`, `backups`, `stt-models`, admin folder, `atrium.json` (`removed: true`) kept unless `--delete-data`. `remove` with apps → exit 4
+listing apps (Windows: also `MessageBox` when started from ARP, i.e. no console attached).
+
+- [ ] Tests (spec §10): `Uninstall_A_keep_data_moves_to_retained_refcount_1`; `Retained_entries_do_not_count`;
+  `Uninstall_last_app_removes_services_and_arp_keeps_data`; `Remove_with_apps_exits_4_and_lists_them`;
+  `Delete_data_drops_db_and_role`; E: full sequence A, B, uninstall A, uninstall B, reinstall A → re-attach.
+- [ ] Commit `feat(apps): unregister, retained DBs and remove`.
+
+### Task 2.6: `dev-provision` — size S, tier U, **[SEC]**
+
+**Files:** `Cli/DevProvisionCommand.cs`, `Apps/DevProvisionService.cs`. `--app --target "Host=…;Port=…"`, password only from env
+`ATRIUM_DEV_PG_ADMIN` (argument containing `Password=` → exit 2); refuses a server whose data dir has an Atrium marker (`SHOW data_directory`
++ file check when local; when remote, refuses if a database `atrium_*` role exists) → exit 1; writes `dotnet user-secrets` for the app's
+project path `--project <csproj>`; never touches `atrium.json`/admin folder. Not in the default payload path (separate `tools\dev\` folder).
+
+- [ ] Tests: `Password_in_target_argument_exits_2`; `Atrium_marked_cluster_is_refused`; `Registry_untouched`.
+- [ ] Commit `feat(dev): dev-provision`.
+
+**Done P2 (first useful cut):** On PC 2: `atrium ensure` + `atrium register-app --app pennino …` gives a working DB connection from the
+secrets folder; A/B isolation proven in CI x64 + arm64; uninstall/refcount sequence green. Hand-off note to PC 1: Pennino can start its
+installer against P2 (DB only, no speech/backup yet).
+
+---
+
+## P3 AtriumSpeech (W4; size M)
+
+Refine step first (signatures into this file). Tasks:
+
+- **3.1 Stt payload** (S, U+manual): `pins/stt-version` = `1.2.0`, `pins/stt-commit` = commit of tag `v1.2.0`; `Save-AtriumPayload.ps1`
+  builds Klacks.Stt at that commit for the RID (as Distill builds it) and records it in `payload.json`. Test `Stt_pin_is_at_least_floor`.
+- **3.2 Admin key + service** (M, U+E, **[SEC]**): admin key in `admin\stt-admin-key`, never in the service's registry environment.
+  **Blocked on Klacks.Stt `Stt__ApiKeyFile` (missing on main, PC 1 change, size S)**; until it exists the task is done only to the
+  point "service runs with client keys, admin key unset, models installed by the tool by starting Stt temporarily in a child process
+  with the key in its process environment" — decide in the refine step whether that interim is acceptable or wait. Service
+  `AtriumSpeech`, virtual account `NT SERVICE\AtriumSpeech`, port 5575 (1.5), `Stt__IdleUnloadSeconds=300`, `Stt__ModelDirectory` =
+  `stt-models`, `Stt__ClientKeyFile`. Tests: `Admin_key_not_in_service_environment` (E, reads `HKLM\...\Services\AtriumSpeech\Environment`),
+  `Speech_port_window_5575_to_5579`.
+- **3.3 Client keys** (S, U, **[SEC]**): file lines `"<app> <sha256-hex>"`, rendered atomically, ACL read only for `NT SERVICE\AtriumSpeech`
+  + admins (0400 on Linux); plain key only into the app's secrets (`Speech__ApiKey`), `Speech__LocalSttUrl` from registry. Tests:
+  `Client_key_file_has_one_line_per_app`, `Unregister_removes_line`, `Plain_key_not_in_client_key_file`.
+- **3.4 Models + version record** (M, U+E): both models `parakeet-tdt-0.6b-v3-int8` and `ribbon-1-int8` at every `register-app` (O9);
+  model needs per app in registry; `atrium models add|remove --app --model` (elevated); a model is deleted only when no app needs it;
+  archive version checked before deleting (§8.9, R7). Registry `stt.version` written after install. Tests:
+  `Model_kept_while_other_app_needs_it`, `Remove_deletes_unneeded_model`, `Older_archive_version_not_deleted_before_new_installed`;
+  E: transcription with app client key works, install with client key → 401/403.
+- **Done P3:** E2E on PC 2: register app → `POST /transcriptions` with the app key returns text; model install with that key refused.
+
+## P4 Backups, restore, recovery key, keyhelper (W5, W6; size L)
+
+Refine step first. Tasks 4.1-4.3 depend only on P0 and may run in parallel with P2/P3.
+
+- **4.1 `Atrium.Backup.Format`: chunked AEAD stream** (M, U, **[SEC]**): `AtrbakWriter`/`AtrbakReader`, AES-256-GCM, 1 MiB chunks,
+  nonce = 4-byte random prefix + 8-byte chunk counter (builder call, §9), final-chunk flag bound as associated data, header 4-byte
+  length + JSON. Tests: `Round_trip_1_byte_1MiB_exact_10MiB_plus_1`, `Truncated_file_fails_final_flag_check`, `Reordered_chunks_fail`,
+  `Flipped_bit_fails`, `Header_any_size_round_trips`.
+- **4.2 Wraps + recovery key** (M, U, **[SEC]**): wrap 1 machine key ring (key id), wrap 2 X25519 + HKDF-SHA256 + AES-GCM to the recovery
+  public key (fingerprint = first 16 bytes SHA-256 of public key, base32), wrap 3 per-app key; separate sections: row counts (data key),
+  key ring folder (data key), F3 certificate section (own data key, wraps 1+2 only, never 3). Recovery key text: 24 base32 groups incl.
+  checksum group (alphabet RFC 4648 without padding; checksum = builder call in refine step). Tests: `Any_single_wrap_opens_body`,
+  `App_key_cannot_open_certificate_section`, `Recovery_text_round_trip`, `Typo_in_recovery_text_fails_checksum_exit_9`.
+- **4.3 Golden vectors** (S, U): `tests/golden/*.atrbak` with fixed keys, committed; tests read them (both here and later in Klacks.Common,
+  P7). `Golden_vectors_decrypt_with_each_wrap`. Package build (`dotnet pack`) in CI as artifact (PC2-17; no publish without owner go).
+- **4.4 `atrium backup`** (L, U+E, **[SEC]**): `REPEATABLE READ` + `pg_export_snapshot()`, row counts in that transaction, `pg_dump -Fc
+  --snapshot=<id>` as `atrium_backup` piped into the writer; large-object count vs `pg_largeobject_metadata`; `.partial` → rename;
+  `index.json` update; retention (14 days nightly, `pre-*` kept 14 days after next successful nightly); reasons `nightly|pre-upgrade|
+  pre-app-update|pre-delete|pre-restore`. Tests: `Rls_table_and_large_object_backed_up` (E), `Concurrent_writes_counts_match_dump` (E),
+  `Disk_full_leaves_no_partial_and_index_unchanged` (Review Focus 4; inject `IOException` with HResult disk-full), `Retention_prunes_only_expired`,
+  `Log_contains_no_key_material`.
+- **4.5 Nightly task** (S, E): Task Scheduler `\Atrium\Nightly backup`, SYSTEM, 02:30 + random 0-40 min offset applied as
+  `RandomDelay PT40M` from 02:10 (= 02:30 ± 20 min), `StartWhenAvailable`, runs `atrium backup --all`. Test (E): task exists with those
+  settings; `status` shows last run.
+- **4.6 Tool restore** (M, U+E, **[SEC]**): same machine (wrap 1), new machine `--recovery-key-prompt` (wrap 2), into `<db>_restore`,
+  `pg_restore --no-owner --role=<approle>`, verify (checksum, row counts, migration table present) → swap by rename, old kept as
+  `<db>_prerestore_<ts>`; exit 10 on verify failure (DB unchanged), exit 9 on wrong recovery key. Tests (spec §10): `New_machine_restore_with_recovery_key`
+  (CI: second fresh job downloads only the `.atrbak` artifact), `Corrupt_dump_leaves_db_unchanged_exit_10`.
+- **4.7 Recovery key at interactive setup + rotation** (M, U+E, **[SEC]**): `ensure --recovery-key interactive|defer` (Inno passes
+  `defer` when silent); `rotate-recovery-key` re-wraps wrap 2 for every backup whose wrap 1 opens, lists cases (a)-(d) of §8.10. Tests:
+  `Silent_setup_sets_state_missing`, `Rotation_then_restore_with_new_key`, `Old_key_opens_unrotated_copy`, `Backup_without_machine_key_listed_not_rewrapped`.
+- **4.8 `atrium-keyhelper.exe` + URL scheme** (M, U+E, **[SEC]**): `src/Atrium.KeyHelper` (WinForms, manifest `requireAdministrator`),
+  `ensure` registers `HKLM\SOFTWARE\Classes\atrium-keyhelper` (`URL Protocol`, command `"<path>\atrium-keyhelper.exe"` **without** `%1`).
+  Owner conditions (spec §8.10) as tests: `Url_parameters_are_ignored` (arguments `atrium-keyhelper:?key=x&path=C:\x&cmd=rotate` +
+  extra args → same state machine as no args), `Not_elevated_shows_and_creates_nothing` (token check first), `Clipboard_unchanged_after_create`
+  (E, UI automation), `No_new_file_and_no_key_in_log` (file system diff of `%TEMP%`, ProgramData, logs; log has fingerprint only),
+  `Second_instance_only_focuses_first` (mutex `Global\Atrium.KeyHelper`; no second key in registry), `Confirmed_state_creates_nothing`
+  (PC2-18). Printing via a print dialog the user opens is allowed. No start-menu entry.
+- **Done P4:** CI: nightly run, same-machine restore, new-machine restore, rotation, RLS + large object, keyhelper tests on x64 and arm64.
+
+## P5 Linux native (W8; size M) — tiers L only (PC 2 cannot test; CI `ubuntu-latest`, manual via PC 1 on Hostinger)
+
+- **5.1** `installer/linux/install.sh` (Debian/Ubuntu with `postgresql-common` only; else exit 1 with message), installs PGDG
+  `postgresql-19`, tool to `/usr/lib/atrium/atrium` + link `/usr/local/sbin/atrium`, calls `atrium ensure`. `shellcheck` in CI.
+- **5.2** `LinuxPlatform`: `pg_createcluster 19 atrium --start-conf manual -p 5580`, own unit `atrium-postgres.service`, socket + 127.0.0.1,
+  peer auth via `pg_ident.conf` (app OS user → role, root → `atrium_backup`/`postgres`), `/etc/atrium` 0755, `atrium.json` 0644,
+  `/etc/atrium/admin` 0700 / files 0600, `flock` lock verified. Tests L: `Main_cluster_untouched` (a `19/main` exists before and after),
+  `App_cannot_connect_to_other_db`, `Secrets_env_file_0640_root_appgroup`.
+- **5.3** `atrium-speech.service` (user `atrium-speech`), `atrium-backup.timer` (`Persistent=true`, `OnCalendar=*-*-* 02:10`, `RandomizedDelaySec=40m`),
+  cron fallback when no systemd. Unit `Description=` from `LANG`.
+- **5.4** CI job `linux` running the spec §10 cases (A/B, uninstall, backup/restore, new-machine restore).
+- **Done P5:** CI `linux` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
+
+## P6 Docker (W9; size M) — tier D only
+
+- **6.1** `docker/Dockerfile` image `atrium` (tool + PG 19 client tools; speech runs from the Klacks.Stt image pinned by
+  `pins/stt-version`, not from this image); `docker/compose.atrium.yaml` fragment: `atrium-postgres` (`POSTGRES_PASSWORD_FILE`), `atrium-speech`, one-shot
+  `atrium-backup` (profile `backup`), one-shot `atrium-provision` (profile `provision`), one-shot `atrium-restore`; secrets `atrium-admin`,
+  `atrium-backup`, `atrium-speech-admin`; volumes per §8.2; no published ports.
+- **6.2** Host units shipped with the bundle: `atrium-backup.timer` → `docker compose run --rm atrium-backup`, `atrium-restore@<app>.path`
+  watching the app's request volume → `atrium-restore --app <app>`.
+- **6.3** CI job `docker`: app compose `include:`s the fragment, init job `register-app` with `service_completed_successfully`;
+  tests: isolation, backup, restore job **without** `atrium-admin` mounted (spec §10), registry volume read-only in the app.
+- **Done P6:** CI `docker` green.
+
+## P7 Klacks.Common runtime client (W11, W7; size M + M) — **Klacks.Common changes, not this repo**
+
+Listed here for ordering; executed in Klacks.Common (PC 2 builds the library), with its own plan refinement there.
+
+- **7.1** `Klacks.Common.Api/Atrium/AtriumRegistryReader` (discovery: PG address, Stt URL, health, backup state, `pendingMajor`,
+  `recoveryKey.state`), DTOs, pinned copy of `schema/*.json` + samples, guard test `Atrium_schema_copy_matches_pinned_commit` (fails when
+  the copy differs from the Atrium commit named in `Atrium/ATRIUM_PIN`). Depends on Task 1.1 only.
+- **7.2** Speech in Atrium mode: no `InstallKey`, model list = installed models only, URL from registry (no 5095 default). Tests in Common.
+- **7.3** App notices: recovery key missing (button → keyhelper / documented command per platform), nightly stale (> 26 h), pending major.
+- **7.4** App-side restore (W7, **[SEC]**, R8): maintenance mode → safety backup (app wrap + recovery public key) → decrypt with
+  `Atrium__BackupKey` via `Atrium.Backup.Format` package (PC2-17) → `pg_restore -f -` with `DROP OWNED BY <role>` prefix → `psql
+  --single-transaction` → row-count check block → migrations → leave maintenance. Tests: broken dump leaves DB unchanged; golden vectors
+  from Task 4.3 decrypt in Common's CI; cannot read another app's backup folder.
+- **Done P7:** Common CI green incl. golden vectors; security review of 7.4 done.
+
+## P8 PostgreSQL major upgrade (W12; size L)
+
+- **8.1** `pins/major-<n>-min-apps.json` format + schema; `AppEntry.AppVersion` updated by `register-app --app-version`. Tests:
+  `All_apps_meet_minimum_runs`, `One_app_below_postpones_with_pendingMajor_never_error` (exit 0, registry lists apps below),
+  `Retained_dbs_not_checked`.
+- **8.2** `upgrade-postgres --payload` steps 1-7 of §8.11 (pre-upgrade backups, `pg_dumpall --roles-only`, new cluster on temp port,
+  dump/restore per app, verify, switch to recorded port, old cluster → `fallbackClusters`, disabled). Any failure before step 6 → new
+  cluster deleted, old untouched. `drop-fallback --major <n>` (asks for confirmation, refuses current major).
+- **8.3** Rehearsal 19 → 19 test cluster (until PG 20 exists) with fault injection at step 5 → old cluster unchanged and serving (spec §10).
+  CI x64, arm64, Linux.
+- **Release list (F1)**: every Atrium release that ships a new major adds `pins/major-<n>-min-apps.json`; the release checklist in
+  `docs/release.md` (written in this task) requires all three apps' CI to have passed on the new major for one release (Q2).
+
+## P9 Manual Distill move (W13; size M)
+
+- **9.1** `docs/guides/distill-move-to-atrium.md`: the eight steps of §8.15 as copy-paste commands for the native Ubuntu server, plus the
+  Windows test-machine variant; rollback section; "data written after switchover is lost" warning before step 5.
+- **9.2** Rehearsal on a **copy** (never the live server): Hostinger runner via PC 1 with a Distill install from `server-setup.sh` and
+  demo data; run all steps incl. rollback; record timings and row counts in the guide. PC 2 cannot run it.
+- **9.3** Distill setup stop on old structure: Distill installer calls `atrium ensure --app-hint distill` and maps exit 6 to the hint
+  page → **Distill change, PC 1**; this plan delivers only the detector (Task 1.10) and the guide link.
+
+## P10 First consumer: Pennino (W14; size M + PC 1 work)
+
+**Recommendation: Pennino first.** Its Windows installer does not exist yet (GAPS), so it is built against Atrium from day one instead
+of being rebuilt, and live Distill installations stay untouched until the move guide (P9) has been rehearsed. Distill second, Regista third.
+
+- **10.1** (Atrium) `installer/windows/Atrium.iss.inc`: Inno include with `[Files]` for the payload per RID, `[Run]` `atrium ensure
+  --payload … --language {language} --recovery-key {interactive|defer}` then `register-app … --models parakeet-tdt-0.6b-v3-int8,ribbon-1-int8`,
+  `[UninstallRun]` `unregister-app` with the "delete data?" page (default No), recovery-key wizard page (show once, type last group back,
+  "as sensitive as a master password"), exit-code → message mapping (3, 4, 5, 6, 7, 8). Test: a sample `.iss` in CI compiled with ISCC
+  (`windows-latest`) + silent install/uninstall of a dummy app service.
+- **10.2** (Atrium) Release artifact `atrium-payload-<rid>.zip` + `Atrium.iss.inc` from CI (no tag without owner go).
+- **10.3** (PC 1, Pennino repo) Pennino installer `#include`s `Atrium.iss.inc`, service account `NT SERVICE\KlacksPennino`, reads
+  secrets key-per-file; Pennino uses Klacks.Common Atrium mode (P7). **Not done by PC 2**; hand-off note lists inputs.
+- **Done P10:** Pennino installs on a clean Windows x64 VM/CI runner, dictates through AtriumSpeech, nightly backup present, app-side
+  restore works, uninstall removes Atrium.
+
+---
+
+## Spec coverage (self-review)
+
+| Spec | Task |
+|---|---|
+| §8.1 split, single-file per RID | 0.1, 0.4 |
+| §8.2/8.2a names, display names | 0.3, 1.10 |
+| §8.3 ports | 1.5 |
+| §8.4 admin folder, initdb pwfile, hba, reparse | 1.4, 1.9 |
+| §8.5 registry, lock, atomic write | 1.1-1.3 |
+| §8.6 commands, exit codes, secrets out, logs, marker | 0.3, 1.9-1.11, 2.3-2.6, 3.4, 4.4-4.7, 8.2 |
+| §8.7 refcount, retained, re-attach | 2.4, 2.5 |
+| §8.8 nightly task, app-side restore, Docker restore job | 4.5, 7.4, 6.2 |
+| §8.9 speech | 3.1-3.4 |
+| §8.10 format, wraps, F2, F3, keyhelper conditions, rotation, tool restore | 4.1-4.8 |
+| §8.11 major upgrade, F1 | 8.1-8.3 |
+| §8.12 thin installers | 10.1, 5.1, 6.1 |
+| §8.13 coexistence, legacy detector, sign-in reservation | 1.9, 1.10, 0.3, 1.1 |
+| §8.14 dev command | 2.6 |
+| §8.15 Distill move | 9.1-9.3 |
+| §10 tests | named per task (E/A/L/D tiers) |
+| W15 signing | outside this plan |

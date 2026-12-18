@@ -408,6 +408,17 @@ Further options: `register-app --database <name>` (default = app id; used for th
   typing back the last group) and does nothing else; no start-menu entry; the only visible Atrium window. Linux/server: the app shows
   the documented root command `sudo atrium rotate-recovery-key`. Docker: the app shows `docker compose run --rm atrium-provision
   rotate-recovery-key`.
+- Conditions for the `atrium-keyhelper:` URL scheme (owner, accepted 2026-12-18), binding for `atrium-keyhelper.exe` however it
+  is started:
+  1. The URL carries **no parameter that changes behaviour**: no key, no path, no command. Everything after the scheme name
+     (path, query, fragment, extra command-line arguments) is ignored; a launch with any URL behaves exactly like the bare
+     `atrium-keyhelper:`.
+  2. The helper only ever **shows or creates** the recovery key, and only **after UAC** (elevated process; without elevation it
+     shows and creates nothing and exits).
+  3. The helper **never writes the key by itself** to the clipboard, a file or a log. Printing or writing it down is the user's own
+     action (a print dialog the user starts is allowed); logs record only "recovery key created" with the fingerprint.
+  4. A **second instance** while one is open does nothing except bring the first window to the front (named mutex
+     `Global\Atrium.KeyHelper`), so a web page that triggers the URL repeatedly cannot create a second key.
 - Rotation / re-issue: new pair; for each backup whose wrap 1 the machine key ring can open, write wrap 2 for the new public key
   (rewrite of the file via `.partial` + rename; the encrypted body is unchanged). Limits: (a) copies already on a NAS or disk keep the
   old wrap and still need the **old** key; (b) backups whose machine key is gone (restored from another machine, machine key ring
@@ -512,6 +523,7 @@ company-server compose variant is not covered (no live installation of it).
 | Recovery key loss | machine wrap still works on the same machine; rotate to a new key at once; losing both = loss (stated in setup) |
 | Stolen client key (Stt) | loopback only; client key cannot install models; remove the line via `unregister-app` / re-register |
 | Squatter on Atrium ports | recorded port + owner check by service PID (Distill pattern); exit 7 on mismatch |
+| A web page triggers `atrium-keyhelper:` (repeatedly, with crafted parameters) | URL parameters ignored, browser prompt + UAC before anything, no key in clipboard/file/log, single instance (§8.10, owner 2026-12-18) |
 | Stolen session with the later sign-in | out of scope now; R9 |
 
 ### 8.17 RAM and disk
@@ -543,6 +555,10 @@ each app; the maintenance-mode UI during a restore.
 - Docker restore job via the path unit, without the admin secret mounted.
 - Klacks coexistence leg: a fake `KlacksPostgres`/`KlacksStt` on 5439/5091 untouched afterwards.
 - Old Distill leg: services named `KlacksDistill*` present → Atrium installs beside; a Distill-like test setup exits 6.
+- Keyhelper URL scheme (owner conditions 2026-12-18): a launch with `atrium-keyhelper:?key=x&path=C:\x&cmd=rotate` (and with extra
+  command-line arguments) behaves exactly like the bare URL; a non-elevated start shows and creates nothing; after creating a key the
+  clipboard is unchanged, no new file outside the registry/backups exists and the log holds no key material (only the fingerprint);
+  a second launch while the first window is open creates no second key and only focuses the first window.
 
 ## 11. Risks
 
