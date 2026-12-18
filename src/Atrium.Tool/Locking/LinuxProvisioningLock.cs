@@ -1,0 +1,12 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+namespace Atrium.Tool.Locking;
+
+/// <summary>
+/// Provisioning lock on Linux and in Docker: an exclusive lock on one file (/run/lock/atrium.lock, or a file in the registry volume).
+/// </summary>
+/// <param name="lockFilePath">Lock file; created if missing.</param>
+public sealed class LinuxProvisioningLock(string lockFilePath) : IProvisioningLock
+{
+    public IDisposable Acquire(TimeSpan wait) => LockFileHandle.Open(lockFilePath, DateTime.UtcNow + wait, wait);
+}
