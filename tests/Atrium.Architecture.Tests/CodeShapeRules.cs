@@ -6,7 +6,8 @@ namespace Atrium.Architecture.Tests;
 
 /// <summary>
 /// Source rules of <see cref="CodeShapeGuardTests"/>: the top-level types a file declares, the lines holding a numeric literal other
-/// than 0 and 1 outside a <c>const</c>, <c>static readonly</c> or attribute (enum files skipped), and the lines holding a comment
+/// than 0 and 1 outside a <c>const</c>, <c>static readonly</c> or the argument list of an attribute (enum files skipped), whether a file
+/// declares a block namespace (whose indented types the type scan would miss), and the lines holding a comment
 /// other than the header on line 1 and XML documentation. Strings, characters and comments are blanked first, keeping line breaks.
 /// </summary>
 internal static partial class CodeShapeRules
@@ -40,13 +41,17 @@ internal static partial class CodeShapeRules
             return [];
         }
 
-        var exempt = ExemptRanges(code, ConstantKeyword(), ';').Concat(ExemptRanges(code, AttributeStart(), ']')).ToList();
+        var exempt = ExemptRanges(code, ConstantKeyword(), ';')
+            .Concat(ExemptRanges(code, AttributeStart(), ']').SelectMany(range => ParenthesizedRanges(code, range)))
+            .ToList();
         return NumericLiteral().Matches(code)
             .Where(match => !IsZeroOrOne(match.Value) && !exempt.Any(range => match.Index >= range.Start && match.Index < range.End))
             .Select(match => LineOf(code, match.Index))
             .Distinct()
             .ToList();
     }
+
+    internal static bool UsesBlockNamespace(string source) => BlockNamespace().IsMatch(Blanked(source));
 
     internal static IReadOnlyList<int> CommentLines(string source) =>
         NonCode().Matches(source)
@@ -87,6 +92,23 @@ internal static partial class CodeShapeRules
         return ranges;
     }
 
+    private static IEnumerable<(int Start, int End)> ParenthesizedRanges(string code, (int Start, int End) attribute)
+    {
+        var depth = 0;
+        var start = 0;
+        for (var index = attribute.Start; index < attribute.End; index++)
+        {
+            if (code[index] == '(' && depth++ == 0)
+            {
+                start = index;
+            }
+            else if (code[index] == ')' && --depth == 0)
+            {
+                yield return (start, index);
+            }
+        }
+    }
+
     private static bool IsZeroOrOne(string literal)
     {
         var digits = literal.Replace("_", string.Empty, StringComparison.Ordinal);
@@ -113,6 +135,9 @@ internal static partial class CodeShapeRules
 
     [GeneratedRegex(@"^(?:public |internal |file )?(?:sealed |static |abstract |partial |readonly )*enum\s+\w+", RegexOptions.Multiline)]
     private static partial Regex EnumDeclaration();
+
+    [GeneratedRegex(@"^[ \t]*namespace\s+[\w.]+\s*\{", RegexOptions.Multiline)]
+    private static partial Regex BlockNamespace();
 
     [GeneratedRegex(@"\bconst\b|\bstatic\s+readonly\b")]
     private static partial Regex ConstantKeyword();

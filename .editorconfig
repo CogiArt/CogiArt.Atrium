@@ -17,3 +17,6 @@ indent_size = 2
 [*.{ps1,iss}]
 end_of_line = crlf
 indent_size = 4
+
+[*.cs]
+dotnet_diagnostic.IDE0161.severity = warning

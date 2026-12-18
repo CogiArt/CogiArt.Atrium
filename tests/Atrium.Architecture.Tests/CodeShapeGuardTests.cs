@@ -135,4 +135,40 @@ public class CodeShapeGuardTests
 
         CodeShapeRules.CommentLines(source).ShouldBeEmpty();
     }
+
+    [Test]
+    public void Literal_in_a_collection_line_that_looks_like_an_attribute_is_a_magic_number()
+    {
+        const string source = "public static class A\n{\n    public static int[] B() =>\n    [Foo, 42];\n    private const int Foo = 7;\n}\n";
+
+        CodeShapeRules.MagicNumberLines(source).ShouldBe([4]);
+    }
+
+    [Test]
+    public void Literal_in_an_attribute_argument_list_is_exempt()
+    {
+        const string source = "public static class A\n{\n    [Test, Timeout(42)]\n    public static void B() { }\n}\n";
+
+        CodeShapeRules.MagicNumberLines(source).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Block_namespace_is_reported()
+    {
+        const string source = "namespace A\n{\n    public sealed class First\n    {\n    }\n}\n";
+
+        CodeShapeRules.UsesBlockNamespace(source).ShouldBeTrue();
+        CodeShapeRules.UsesBlockNamespace("namespace A;\n\npublic sealed class First\n{\n}\n").ShouldBeFalse();
+    }
+
+    [Test]
+    public void Every_source_file_uses_a_file_scoped_namespace()
+    {
+        var offenders = RepositoryPaths.AllSourceFiles()
+            .Where(path => CodeShapeRules.UsesBlockNamespace(File.ReadAllText(path)))
+            .Select(RepositoryPaths.Relative)
+            .ToList();
+
+        offenders.ShouldBeEmpty();
+    }
 }

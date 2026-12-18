@@ -17,6 +17,8 @@ public sealed class AtriumLog(
     TimeProvider timeProvider,
     LogLevel minimumLevel = LogLevel.Information) : ILoggerProvider
 {
+    public SecretRedactor Redactor => redactor;
+
     public ILogger CreateLogger(string categoryName) => new AtriumLogger(categoryName, redactor, sinks, timeProvider, minimumLevel);
 
     public void Dispose()
