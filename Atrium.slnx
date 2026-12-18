@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Atrium.Backup.Format/Atrium.Backup.Format.csproj" />
+    <Project Path="src/Atrium.Tool/Atrium.Tool.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Atrium.Architecture.Tests/Atrium.Architecture.Tests.csproj" />
+    <Project Path="tests/Atrium.Backup.Format.Tests/Atrium.Backup.Format.Tests.csproj" />
+    <Project Path="tests/Atrium.Tool.Tests/Atrium.Tool.Tests.csproj" />
+  </Folder>
+</Solution>

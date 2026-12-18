@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Atrium.Backup.Format</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <PackageId>Atrium.Backup.Format</PackageId>
+    <Description>Reader and writer of Atrium backup files (.atrbak) with their encryption. No dependencies besides the .NET base library.</Description>
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/HeribertG/Klacks.Atrium</RepositoryUrl>
+  </PropertyGroup>
+
+</Project>
