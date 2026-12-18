@@ -2,13 +2,16 @@
 
 using System.Globalization;
 using System.Text;
+using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
+using Atrium.Tool.Paths;
 
 namespace Atrium.Tool.Logging;
 
 /// <summary>
 /// Appends each entry as one line to atrium-&lt;yyyy-MM-dd&gt;.log in the given folder, the date taken from the entry's local time;
-/// the file is shared for writing with other atrium processes and created owner-only (0600) on Linux.
+/// the file is shared for writing with other atrium processes and created owner-only (0600) on Linux. A log folder or file that is
+/// (or lies below) a junction or symbolic link is refused with an I/O error, which the logger skips.
 /// </summary>
 /// <param name="directory">Existing log folder, created with its ACL by the Atrium layout.</param>
 public sealed class FileLogSink(string directory) : ILogSink
@@ -30,10 +33,20 @@ public sealed class FileLogSink(string directory) : ILogSink
             options.UnixCreateMode = OwnerOnly;
         }
 
+        var path = Path.Combine(directory, FileNameFor(record.Timestamp));
+        try
+        {
+            PathGuard.EnsureNoReparsePoint(path);
+        }
+        catch (AtriumToolException refused)
+        {
+            throw new IOException(refused.Message, refused);
+        }
+
         var bytes = Utf8WithoutBom.GetBytes(record.ToLine() + Environment.NewLine);
         lock (_gate)
         {
-            using var stream = new FileStream(Path.Combine(directory, FileNameFor(record.Timestamp)), options);
+            using var stream = new FileStream(path, options);
             stream.Write(bytes);
         }
     }
