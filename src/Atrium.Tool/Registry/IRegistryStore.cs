@@ -4,6 +4,8 @@ namespace Atrium.Tool.Registry;
 
 public interface IRegistryStore
 {
+    bool LastReadFromBackup { get; }
+
     AtriumRegistry? Read();
 
     void Write(AtriumRegistry registry);

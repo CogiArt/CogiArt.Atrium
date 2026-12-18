@@ -9,61 +9,86 @@ using Atrium.Tool.Constants;
 namespace Atrium.Tool.Paths;
 
 /// <summary>
-/// Creates a folder with, or resets an existing folder to, exactly the given protected access list (no inherited entries). Refuses
-/// (exit 1) a reparse point anywhere in the path and an existing folder owned by an account other than SYSTEM, Administrators,
-/// TrustedInstaller or the running account, because a folder pre-created by an ordinary user may hide links or hard links inside.
+/// Creates a folder with, or resets an existing folder or file to, exactly the given protected access list (no inherited entries).
+/// Refuses (exit 1) a reparse point anywhere in the path, a missing parent folder, and a folder owned by an account outside the
+/// trusted owners (by default SYSTEM, Administrators, TrustedInstaller), because a folder pre-created by an ordinary user may hide
+/// links inside. The owner is checked after creation as well, so a folder planted between the existence check and the creation is
+/// refused too.
 /// </summary>
+/// <param name="trustedOwners">Owners an existing folder may have; tests add the running account.</param>
 [SupportedOSPlatform("windows")]
-public sealed class WindowsAclWriter : IAclWriter
+public sealed class WindowsAclWriter(IReadOnlyList<string>? trustedOwners = null) : IAclWriter
 {
     private const InheritanceFlags Inherited = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+
+    private readonly IReadOnlyList<string> _trustedOwners =
+        trustedOwners ?? [WellKnownSids.LocalSystem, WellKnownSids.Administrators, WellKnownSids.TrustedInstaller];
 
     public void SetExclusive(string path, AclSpec spec)
     {
         PathGuard.EnsureNoReparsePoint(path);
+        var directory = new DirectoryInfo(Path.GetFullPath(path));
+        if (directory.Parent is not { Exists: true })
+        {
+            throw new AtriumToolException(AtriumExitCode.Error, $"The parent folder of '{directory.FullName}' does not exist; nothing was changed.");
+        }
+
         var security = new DirectorySecurity();
+        Fill(security, spec, Inherited);
+        foreach (var sid in spec.ListSids ?? [])
+        {
+            security.AddAccessRule(new FileSystemAccessRule(
+                new SecurityIdentifier(sid), FileSystemRights.ReadAndExecute, InheritanceFlags.None, PropagationFlags.None, AccessControlType.Allow));
+        }
+
+        if (!directory.Exists)
+        {
+            directory.Create(security);
+        }
+
+        EnsureTrustedOwner(directory.FullName, directory.GetAccessControl(AccessControlSections.Owner));
+        directory.SetAccessControl(security);
+        PathGuard.EnsureNoReparsePoint(path);
+    }
+
+    public void SetExclusiveFile(string path, AclSpec spec)
+    {
+        PathGuard.EnsureNoReparsePoint(path);
+        var file = new FileInfo(path);
+        var security = new FileSecurity();
+        Fill(security, spec, InheritanceFlags.None);
+        file.SetAccessControl(security);
+    }
+
+    private static void Fill(FileSystemSecurity security, AclSpec spec, InheritanceFlags inheritance)
+    {
         security.SetAccessRuleProtection(true, false);
         if (spec.OwnerSid is not null)
         {
             security.SetOwner(new SecurityIdentifier(spec.OwnerSid));
         }
 
-        AddRules(security, spec.FullControlSids, FileSystemRights.FullControl);
-        AddRules(security, spec.ModifySids, FileSystemRights.Modify);
-        AddRules(security, spec.ReadSids, FileSystemRights.ReadAndExecute);
-
-        var directory = new DirectoryInfo(path);
-        if (directory.Exists)
-        {
-            EnsureTrustedOwner(directory);
-            directory.SetAccessControl(security);
-        }
-        else
-        {
-            directory.Create(security);
-        }
-
-        PathGuard.EnsureNoReparsePoint(path);
+        AddRules(security, spec.FullControlSids, FileSystemRights.FullControl, inheritance);
+        AddRules(security, spec.ModifySids, FileSystemRights.Modify, inheritance);
+        AddRules(security, spec.ReadSids, FileSystemRights.ReadAndExecute, inheritance);
     }
 
-    private static void AddRules(DirectorySecurity security, IEnumerable<string> sids, FileSystemRights rights)
+    private static void AddRules(FileSystemSecurity security, IEnumerable<string> sids, FileSystemRights rights, InheritanceFlags inheritance)
     {
         foreach (var sid in sids)
         {
-            security.AddAccessRule(new FileSystemAccessRule(
-                new SecurityIdentifier(sid), rights, Inherited, PropagationFlags.None, AccessControlType.Allow));
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid), rights, inheritance, PropagationFlags.None, AccessControlType.Allow));
         }
     }
 
-    private static void EnsureTrustedOwner(DirectoryInfo directory)
+    private void EnsureTrustedOwner(string path, FileSystemSecurity current)
     {
-        var owner = directory.GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier))?.Value;
-        var trusted = new[] { WellKnownSids.LocalSystem, WellKnownSids.Administrators, WellKnownSids.TrustedInstaller, WindowsIdentity.GetCurrent().User?.Value };
-        if (owner is null || !trusted.Contains(owner, StringComparer.OrdinalIgnoreCase))
+        var owner = current.GetOwner(typeof(SecurityIdentifier))?.Value;
+        if (owner is null || !_trustedOwners.Contains(owner, StringComparer.OrdinalIgnoreCase))
         {
             throw new AtriumToolException(
                 AtriumExitCode.Error,
-                $"'{directory.FullName}' already exists and belongs to {owner ?? "nobody"}, not to an administrator; nothing was changed.");
+                $"'{path}' belongs to {owner ?? "nobody"}, not to an administrator; it may have been planted. Nothing was changed.");
         }
     }
 }

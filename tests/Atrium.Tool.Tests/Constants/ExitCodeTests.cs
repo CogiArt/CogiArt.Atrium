@@ -45,9 +45,8 @@ public class ExitCodeTests
     [Test]
     public void Reserved_identifiers_cover_sign_in_admin_backup_and_postgres_defaults()
     {
-        ReservedNames.Identifiers.ShouldBe(
-            ["atrium_signin", "atrium_admin", "atrium_backup", "postgres", "public", "template0", "template1"],
-            ignoreOrder: true);
+        new[] { "atrium_signin", "atrium_admin", "atrium_backup", "postgres", "public", "template0", "template1", "all", "none", "nul" }
+            .ShouldBeSubsetOf(ReservedNames.Identifiers);
         ReservedNames.IdentifierPrefixes.ShouldBe(["pg_", "atrium"], ignoreOrder: true);
     }
 

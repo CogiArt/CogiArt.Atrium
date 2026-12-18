@@ -157,6 +157,139 @@ public class RegistryStoreTests
             .ShouldBeSubsetOf(["publicKey", "recoveryKey", "keyringDir", "keyringCertFile", "keyringCertPasswordFile"]);
     }
 
+    [TestCase("\"2\"")]
+    [TestCase("null")]
+    [TestCase("1.5")]
+    public void Non_integer_schema_version_falls_back_to_bak(string version)
+    {
+        _store.Write(Sample());
+        _store.Write(Sample());
+        File.WriteAllText(MainFile, File.ReadAllText(MainFile).Replace("\"schemaVersion\": 1", "\"schemaVersion\": " + version));
+
+        _store.Read().ShouldNotBeNull();
+        _store.LastReadFromBackup.ShouldBeTrue();
+    }
+
+    [Test]
+    public void Main_missing_with_bak_present_reads_bak()
+    {
+        _store.Write(Sample());
+        _store.Write(Sample() with { AtriumVersion = "1.0.1" });
+        File.Delete(MainFile);
+
+        _store.Read()!.AtriumVersion.ShouldBe("1.0.0");
+        _store.LastReadFromBackup.ShouldBeTrue();
+    }
+
+    [Test]
+    public void Normal_read_is_not_from_backup()
+    {
+        _store.Write(Sample());
+
+        _store.Read();
+
+        _store.LastReadFromBackup.ShouldBeFalse();
+    }
+
+    [Test]
+    public void Stale_partial_file_is_replaced()
+    {
+        File.WriteAllText(Path.Combine(_directory, AtriumNames.RegistryPartialFile), "stale");
+
+        _store.Write(Sample());
+
+        _store.Read()!.AtriumVersion.ShouldBe("1.0.0");
+        File.Exists(Path.Combine(_directory, AtriumNames.RegistryPartialFile)).ShouldBeFalse();
+    }
+
+    [Test]
+    public void Write_over_a_corrupt_main_keeps_the_good_bak_and_moves_the_corrupt_file_aside()
+    {
+        _store.Write(Sample());
+        _store.Write(Sample() with { AtriumVersion = "1.0.1" });
+        var goodBak = File.ReadAllText(BakFile);
+        File.WriteAllText(MainFile, "{ corrupt");
+
+        _store.Write(Sample() with { AtriumVersion = "1.0.2" });
+
+        File.ReadAllText(BakFile).ShouldBe(goodBak);
+        _store.Read()!.AtriumVersion.ShouldBe("1.0.2");
+        Directory.EnumerateFiles(_directory, AtriumNames.RegistryFile + ".corrupt-*").ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public void Write_refuses_when_bak_has_higher_schema_version()
+    {
+        File.WriteAllText(MainFile, "{ corrupt");
+        File.WriteAllText(BakFile, "{\"schemaVersion\": 2}");
+
+        Should.Throw<AtriumToolException>(() => _store.Write(Sample())).Code.ShouldBe(AtriumExitCode.NewerAtrium);
+        File.ReadAllText(BakFile).ShouldBe("{\"schemaVersion\": 2}");
+    }
+
+    [TestCase("id", "..\\x")]
+    [TestCase("database", "Pennino")]
+    [TestCase("role", "all")]
+    [TestCase("sttClient", "a;b")]
+    public void Registry_with_an_invalid_app_name_is_treated_as_corrupt(string property, string value)
+    {
+        var node = JsonNode.Parse(File.ReadAllText(SchemaFiles.SamplePath(SchemaFiles.RegistryFull)))!;
+        node["apps"]![0]![property] = value;
+        File.WriteAllText(MainFile, node.ToJsonString());
+
+        Should.Throw<AtriumToolException>(() => _store.Read()).Code.ShouldBe(AtriumExitCode.Error);
+    }
+
+    [TestCase("port", 80)]
+    [TestCase("port", 70000)]
+    public void Registry_with_an_invalid_port_is_treated_as_corrupt(string property, int value)
+    {
+        var node = JsonNode.Parse(File.ReadAllText(SchemaFiles.SamplePath(SchemaFiles.RegistryFull)))!;
+        node["postgres"]![property] = value;
+        File.WriteAllText(MainFile, node.ToJsonString());
+
+        Should.Throw<AtriumToolException>(() => _store.Read()).Code.ShouldBe(AtriumExitCode.Error);
+    }
+
+    [Test]
+    public void Registry_with_a_relative_data_dir_is_treated_as_corrupt()
+    {
+        var node = JsonNode.Parse(File.ReadAllText(SchemaFiles.SamplePath(SchemaFiles.RegistryFull)))!;
+        node["postgres"]!["dataDir"] = "pgdata";
+        File.WriteAllText(MainFile, node.ToJsonString());
+
+        Should.Throw<AtriumToolException>(() => _store.Read()).Code.ShouldBe(AtriumExitCode.Error);
+    }
+
+    [Test]
+    public void Write_calls_the_file_hook_on_the_main_file()
+    {
+        var hooked = new List<string>();
+        var store = new RegistryStore(_directory, _log.For<RegistryStore>(), hooked.Add);
+
+        store.Write(Sample());
+
+        hooked.ShouldBe([MainFile]);
+    }
+
+    [Test]
+    public void Partial_file_that_is_a_symbolic_link_is_refused()
+    {
+        var target = Path.Combine(_directory, "elsewhere.txt");
+        File.WriteAllText(target, "keep");
+        try
+        {
+            File.CreateSymbolicLink(Path.Combine(_directory, AtriumNames.RegistryPartialFile), target);
+        }
+        catch (Exception failure) when (failure is UnauthorizedAccessException or IOException)
+        {
+            Assert.Ignore("This account may not create symbolic links.");
+        }
+
+        Should.Throw<AtriumToolException>(() => _store.Write(Sample())).Code.ShouldBe(AtriumExitCode.Error);
+        File.ReadAllText(target).ShouldBe("keep");
+    }
+
     private static AtriumRegistry Sample() => RegistryJson.Parse(File.ReadAllText(SchemaFiles.SamplePath(SchemaFiles.RegistryEmpty)));
 
     private static IEnumerable<string> PropertyNames(JsonNode node) => node switch

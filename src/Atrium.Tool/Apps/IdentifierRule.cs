@@ -30,6 +30,12 @@ internal static partial class IdentifierRule
             throw Refuse(raw, what, "starts with a reserved prefix");
         }
 
+        if (ReservedNames.IdentifierInfixes.Any(infix => raw.Contains(infix, StringComparison.Ordinal))
+            || ReservedNames.IdentifierSuffixes.Any(suffix => raw.EndsWith(suffix, StringComparison.Ordinal)))
+        {
+            throw Refuse(raw, what, "looks like a name Atrium derives for retained or restored databases");
+        }
+
         return raw;
     }
 

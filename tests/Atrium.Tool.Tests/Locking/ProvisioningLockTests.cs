@@ -83,6 +83,7 @@ public class ProvisioningLockTests
         {
             var mutex = new Mutex(false, _mutexName);
             mutex.WaitOne();
+            GC.KeepAlive(mutex);
         });
         owner.Start();
         owner.Join();
@@ -98,6 +99,33 @@ public class ProvisioningLockTests
 
         Should.Throw<AtriumToolException>(() => new LinuxProvisioningLock(LockFile).Acquire(ShortWait))
             .Code.ShouldBe(AtriumExitCode.LockTimeout);
+    }
+
+    [Test]
+    public void Missing_folder_fails_at_once_and_not_as_a_lock_timeout()
+    {
+        var missing = Path.Combine(_directory, "missing", AtriumPaths.LockFile);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var failure = Should.Throw<Exception>(() => new LinuxProvisioningLock(missing).Acquire(LongWait));
+
+        (failure is AtriumToolException { Code: AtriumExitCode.LockTimeout }).ShouldBeFalse();
+        watch.Elapsed.ShouldBeLessThan(LongWait);
+    }
+
+    [Test]
+    public void Negative_wait_is_refused()
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => Create().Acquire(TimeSpan.FromSeconds(-5)));
+    }
+
+    [Test]
+    public void Disposing_twice_is_harmless()
+    {
+        var held = Create().Acquire(LongWait);
+        held.Dispose();
+
+        Should.NotThrow(held.Dispose);
     }
 
     private WindowsProvisioningLock Create() => new(_mutexName, LockFile);

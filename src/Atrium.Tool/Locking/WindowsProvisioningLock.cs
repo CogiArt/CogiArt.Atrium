@@ -13,6 +13,7 @@ public sealed class WindowsProvisioningLock(string mutexName, string lockFilePat
 {
     public IDisposable Acquire(TimeSpan wait)
     {
+        LockFileHandle.Validate(wait);
         var deadline = DateTime.UtcNow + wait;
         var holder = new MutexHolder(mutexName);
         if (!holder.Acquire(wait))
@@ -34,8 +35,15 @@ public sealed class WindowsProvisioningLock(string mutexName, string lockFilePat
 
     private sealed class Held(MutexHolder holder, FileStream file) : IDisposable
     {
+        private int _disposed;
+
         public void Dispose()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            {
+                return;
+            }
+
             file.Dispose();
             holder.Dispose();
         }

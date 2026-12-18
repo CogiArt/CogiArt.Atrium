@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Atrium.Tool.Apps;
 using Atrium.Tool.Constants;
@@ -8,13 +9,17 @@ namespace Atrium.Tool.Paths;
 
 /// <summary>
 /// Windows layout: data below C:\ProgramData\Atrium, program files below C:\Program Files\Atrium\versions\&lt;v&gt;, and the
-/// protected access lists of the data root (Users may read atrium.json) and of the admin folder (SYSTEM and Administrators only).
+/// protected access lists of the data root (Users may only list it; nothing below inherits that), of atrium.json (Users read) and of
+/// the admin folder (SYSTEM and Administrators only).
 /// </summary>
 /// <param name="dataRoot">Absolute data root; production uses ProgramData\Atrium, CI a throwaway folder of the run.</param>
 /// <param name="programFilesRoot">Absolute program root; production uses Program Files\Atrium.</param>
 public sealed partial class WindowsAtriumLayout : AtriumLayout
 {
     public static readonly AclSpec RootAcl = new(
+        [WellKnownSids.LocalSystem, WellKnownSids.Administrators], [], [], WellKnownSids.Administrators, [WellKnownSids.Users]);
+
+    public static readonly AclSpec RegistryFileAcl = new(
         [WellKnownSids.LocalSystem, WellKnownSids.Administrators], [], [WellKnownSids.Users], WellKnownSids.Administrators);
 
     public static readonly AclSpec AdminAcl = new(
@@ -53,7 +58,7 @@ public sealed partial class WindowsAtriumLayout : AtriumLayout
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AtriumPaths.RootFolder));
 
     public override string PgData(int major) =>
-        Path.Combine(_data, AtriumPaths.PgDataFolder, major.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Path.Combine(_data, AtriumPaths.PgDataFolder, major.ToString(CultureInfo.InvariantCulture));
 
     public override string Backups(AppId app) => Path.Combine(BackupsRoot, app.Value);
 

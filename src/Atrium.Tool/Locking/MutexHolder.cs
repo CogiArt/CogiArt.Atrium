@@ -11,6 +11,7 @@ internal sealed class MutexHolder(string name) : IDisposable
     private readonly ManualResetEventSlim _release = new(false);
     private readonly TaskCompletionSource<bool> _acquired = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Thread? _thread;
+    private int _disposed;
 
     internal bool Acquire(TimeSpan wait)
     {
@@ -35,6 +36,11 @@ internal sealed class MutexHolder(string name) : IDisposable
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+        {
+            return;
+        }
+
         _release.Set();
         _thread?.Join();
         _release.Dispose();
@@ -62,6 +68,11 @@ internal sealed class MutexHolder(string name) : IDisposable
         catch (AbandonedMutexException)
         {
             owned = true;
+        }
+        catch (Exception failure)
+        {
+            _acquired.SetException(failure);
+            return;
         }
 
         _acquired.SetResult(owned);

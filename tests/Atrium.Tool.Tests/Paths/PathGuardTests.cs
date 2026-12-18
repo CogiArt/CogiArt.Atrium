@@ -91,6 +91,15 @@ public class PathGuardTests
             .Code.ShouldBe(AtriumExitCode.Error);
     }
 
+    [TestCase("\\\\server\\share\\atrium.json")]
+    [TestCase("\\\\?\\C:\\ProgramData\\atrium.json")]
+    [TestCase("\\\\.\\pipe\\atrium")]
+    [Platform("Win")]
+    public void Network_and_device_paths_are_refused(string path)
+    {
+        Should.Throw<AtriumToolException>(() => PathGuard.EnsureNoReparsePoint(path)).Code.ShouldBe(AtriumExitCode.Error);
+    }
+
     private static void CreateOrIgnore(Action create)
     {
         try

@@ -8,5 +8,9 @@ namespace Atrium.Tool.Locking;
 /// <param name="lockFilePath">Lock file; created if missing.</param>
 public sealed class LinuxProvisioningLock(string lockFilePath) : IProvisioningLock
 {
-    public IDisposable Acquire(TimeSpan wait) => LockFileHandle.Open(lockFilePath, DateTime.UtcNow + wait, wait);
+    public IDisposable Acquire(TimeSpan wait)
+    {
+        LockFileHandle.Validate(wait);
+        return LockFileHandle.Open(lockFilePath, DateTime.UtcNow + wait, wait);
+    }
 }

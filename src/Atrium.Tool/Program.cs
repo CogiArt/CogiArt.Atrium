@@ -9,7 +9,8 @@ namespace Atrium.Tool;
 
 /// <summary>
 /// Entry point of the atrium provisioning tool: runs the command and turns every failure into an exit code, a tool failure into its
-/// own code and any other error into exit 1, both written through the redacting logger so no secret reaches standard error.
+/// own code and any other error into exit 1, both written through the redacting logger so no secret reaches standard error; an
+/// unhandled error on another thread is logged the same way before the runtime ends the process.
 /// </summary>
 /// <param name="args">Command-line arguments of the tool.</param>
 public static class Program
@@ -23,6 +24,8 @@ public static class Program
     {
         using var log = new AtriumLog(new SecretRedactor(), [new TextWriterLogSink(error)], TimeProvider.System);
         var logger = log.CreateLogger(typeof(Program).FullName!);
+        UnhandledExceptionEventHandler onUnhandled = (_, e) => logger.LogCritical(e.ExceptionObject as Exception, UnhandledErrorText);
+        AppDomain.CurrentDomain.UnhandledException += onUnhandled;
         try
         {
             return dispatch(args, log);
@@ -36,6 +39,10 @@ public static class Program
         {
             logger.LogCritical(failure, UnhandledErrorText);
             return (int)AtriumExitCode.Error;
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.UnhandledException -= onUnhandled;
         }
     }
 

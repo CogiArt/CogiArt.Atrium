@@ -118,7 +118,11 @@
         "serviceName": { "type": "string", "minLength": 1 },
         "serviceAccount": { "type": "string", "minLength": 1 },
         "sttClient": { "$ref": "#/$defs/identifier" },
-        "models": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "models": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$", "not": { "pattern": "\\.\\." } }
+        },
         "registeredAt": { "type": "string", "format": "date-time" },
         "atriumMinVersion": { "$ref": "#/$defs/version" },
         "keyringDir": { "type": "string", "minLength": 1 },

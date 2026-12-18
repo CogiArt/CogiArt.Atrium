@@ -6,8 +6,8 @@ using Atrium.Tool.Constants;
 namespace Atrium.Tool.Locking;
 
 /// <summary>
-/// Opens the provisioning lock file exclusively (FileShare.None; on Linux .NET takes an flock), retrying until the deadline and
-/// then failing with the lock-timeout exit code.
+/// Opens the provisioning lock file exclusively (FileShare.None; on Linux .NET takes an flock), retrying while another holder has it
+/// until the deadline and then failing with the lock-timeout exit code; a missing folder or path error fails at once.
 /// </summary>
 internal static class LockFileHandle
 {
@@ -21,16 +21,27 @@ internal static class LockFileHandle
             {
                 return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException) when (DateTime.UtcNow < deadlineUtc)
+            catch (IOException failure) when (IsHeldByAnother(failure) && DateTime.UtcNow < deadlineUtc)
             {
                 Thread.Sleep(PollInterval);
             }
-            catch (IOException)
+            catch (IOException failure) when (IsHeldByAnother(failure))
             {
                 throw Timeout(path, wait);
             }
         }
     }
+
+    internal static void Validate(TimeSpan wait)
+    {
+        if (wait < TimeSpan.Zero || wait.TotalMilliseconds > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(wait), wait, "The lock wait must be between zero and int.MaxValue milliseconds.");
+        }
+    }
+
+    private static bool IsHeldByAnother(IOException failure) =>
+        failure is not (DirectoryNotFoundException or FileNotFoundException or PathTooLongException or DriveNotFoundException);
 
     internal static AtriumToolException Timeout(string what, TimeSpan wait) =>
         new(AtriumExitCode.LockTimeout, $"Another Atrium provisioning holds {what}; gave up after {wait}.");
