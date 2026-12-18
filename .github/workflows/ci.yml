@@ -88,3 +88,90 @@ jobs:
           path: publish/${{ matrix.rid }}
           if-no-files-found: error
           retention-days: 7
+
+  windows-elevated:
+    name: windows-elevated (${{ matrix.rid }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+          - rid: win-arm64
+            os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      RID: ${{ matrix.rid }}
+      ATRIUM_IT: "1"
+    steps:
+      - name: Throwaway paths of this run
+        shell: pwsh
+        run: |
+          "ATRIUM_IT_ROOT=$env:RUNNER_TEMP\atrium-it-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_ENV
+          "ATRIUM_IT_PAYLOAD=$env:RUNNER_TEMP\atrium-payload-$env:RID" >> $env:GITHUB_ENV
+          "PG_ZIP=$env:RUNNER_TEMP\pg-cache\postgres-$env:RID.zip" >> $env:GITHUB_ENV
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Check runner is elevated
+        shell: pwsh
+        run: |
+          $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+          if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'This job needs an elevated runner.' }
+          "Elevated: yes; throwaway root: $env:ATRIUM_IT_ROOT"
+      - name: Cache PostgreSQL zip
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}\pg-cache
+          key: pg-zip-${{ matrix.rid }}-${{ hashFiles('pins/postgres.json') }}
+      - name: Download PostgreSQL zip (cache miss)
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath $env:PG_ZIP) { 'cached'; exit 0 }
+          $pin = (Get-Content -Raw pins/postgres.json | ConvertFrom-Json).PSObject.Properties[$env:RID].Value
+          New-Item -ItemType Directory -Force -Path (Split-Path $env:PG_ZIP) | Out-Null
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -UseBasicParsing -Uri $pin.url -OutFile $env:PG_ZIP
+      - name: Build payload
+        shell: pwsh
+        run: pwsh scripts/Save-AtriumPayload.ps1 -Rid $env:RID -Out $env:ATRIUM_IT_PAYLOAD -PostgresZip $env:PG_ZIP -WorkDirectory "$env:RUNNER_TEMP\payload-work" -Configuration Debug
+      - name: Payload smoke check
+        shell: pwsh
+        run: |
+          foreach ($file in 'payload.json', 'tool\atrium.exe', 'pgsql\bin\postgres.exe', 'pgsql\bin\initdb.exe', 'pgsql\bin\pg_ctl.exe') {
+            if (-not (Test-Path -LiteralPath (Join-Path $env:ATRIUM_IT_PAYLOAD $file))) { throw "$file missing in the payload" }
+          }
+          & (Join-Path $env:ATRIUM_IT_PAYLOAD 'pgsql\bin\postgres.exe') --version
+          if ($LASTEXITCODE -ne 0) { throw "postgres.exe --version failed with $LASTEXITCODE" }
+          (Get-Item (Join-Path $env:ATRIUM_IT_PAYLOAD 'tool\atrium.exe')).Length
+      - name: Build
+        run: dotnet build Atrium.slnx -c Debug
+      - name: Elevated tests
+        run: dotnet test Atrium.slnx -c Debug --no-build --filter "TestCategory=Elevated" --logger "console;verbosity=normal"
+      - name: Collect logs
+        if: failure()
+        shell: pwsh
+        run: |
+          $collect = Join-Path $env:RUNNER_TEMP 'atrium-logs'
+          New-Item -ItemType Directory -Force -Path $collect | Out-Null
+          if (Test-Path -LiteralPath $env:ATRIUM_IT_ROOT) {
+            Get-ChildItem -LiteralPath $env:ATRIUM_IT_ROOT -Recurse -File -Include *.log, *.json, *.conf -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -notmatch '\\admin\\' } |
+              ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $collect ($_.FullName.Substring($env:ATRIUM_IT_ROOT.Length + 1) -replace '[\\/]', '_')) }
+          }
+          Get-Service -Name 'Atrium*' -ErrorAction SilentlyContinue | Format-Table -AutoSize | Out-String | Set-Content (Join-Path $collect 'services.txt')
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: elevated-logs-${{ matrix.rid }}
+          path: ${{ runner.temp }}\atrium-logs
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Clean up
+        if: always()
+        shell: pwsh
+        run: pwsh scripts/dev/Reset-AtriumTestMachine.ps1 -DataRoot $env:ATRIUM_IT_ROOT -ProgramRoot "$env:ATRIUM_IT_ROOT-program"
