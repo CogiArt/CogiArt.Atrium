@@ -13,7 +13,7 @@ compose fragment) and pinned payloads. Apps never link the tool; they consume th
 Klacks.Common (`Klacks.Common.Api/Atrium/`).
 
 **Tech Stack:** .NET 10 (SDK 10.0.404 on PC 2), C# latest, `System.CommandLine` 2.x, NUnit 4 + Shouldly + NSubstitute (same as
-Klacks.Common), `Npgsql` (tool only), `BouncyCastle.Cryptography` (X25519 only, see PC2-16), PostgreSQL 19 (EDB win-x64 zip,
+Klacks.Common), `Npgsql` (tool only), crypto only from the .NET BCL (ECDH P-256, HKDF, AES-GCM; PC2-16), PostgreSQL 19 (EDB win-x64 zip,
 Klacks.Api arm64 engine release, PGDG on Linux), Klacks.Stt ≥ 1.2.0, Inno Setup 6 (apps' setups), systemd, Docker compose.
 
 **Spec:** `docs/specs/2026-12-18-atrium-design.md` (FINAL, owner-approved 2026-12-18; base `0976ad9` + keyhelper URL conditions
@@ -50,14 +50,13 @@ Every task implicitly includes these. Values are copied from the spec.
   Backup role `atrium_backup` `NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS`, member of `pg_read_all_data`.
 - Reserved names: DB/role `atrium_signin`, `atrium_admin`, `atrium_backup`; registry key `signIn` (absent).
 - Backups: AES-256-GCM, **1 MiB** chunks, chunk counter in nonce, final-chunk flag; header = 4-byte length + JSON; three wraps
-  (machine / recovery public key X25519+HKDF+AES-GCM / per-app key); retention **14 days**; nightly **02:30 ± 20 min** local;
+  (machine / recovery public key ECDH P-256+HKDF-SHA256+AES-256-GCM / per-app key); retention **14 days**; nightly **02:30 ± 20 min** local;
   stale warning after **26 hours**; file `<app>-<yyyyMMdd-HHmmss>-<reason>.atrbak`.
-- Recovery key: X25519 pair, private half shown once as 24 base32 groups incl. a checksum group, never stored; typing back the last
+- Recovery key: ECDH P-256 pair (PC2-16), private half shown once as 24 base32 groups incl. a checksum group, never stored; typing back the last
   group required. Keyhelper URL conditions (§8.10, owner 2026-12-18): no behaviour-changing parameters, show/create only after UAC,
   never writes the key to clipboard/file/log, second instance only focuses the first.
 - Stt: floor **1.2.0**, `Stt__IdleUnloadSeconds=300`, both models installed by every setup: `parakeet-tdt-0.6b-v3-int8` and
-  `ribbon-1-int8` (ids as in Klacks.Common `Speech/Settings/SpeechModelIds.cs`; the spec's registry sample shows `parakeet-tdt-0.6b-v3`
-  without `-int8` — the library ids win, the sample is illustrative).
+  `ribbon-1-int8` (ids as in Klacks.Common `Speech/Settings/SpeechModelIds.cs`; spec §8.5 sample fixed 2026-12-18, PC2-21).
 - PG: major **19**, pins copied from Distill `deploy/windows/postgres.json` (EDB `postgresql-19.0-1-windows-x64-binaries.zip`
   sha256 `bc397f1e…01ff`; arm64 `klacks-postgres-19.0-win-arm64.zip` from Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2`
   sha256 `ea24e397…d4de`). Never downgrade PG, Stt or Atrium.
@@ -69,9 +68,10 @@ Every task implicitly includes these. Values are copied from the spec.
 
 | # | Call | Reason |
 |---|---|---|
-| PC2-16 | X25519 via `BouncyCastle.Cryptography` (pinned) inside `Atrium.Backup.Format`; AES-GCM, HKDF, SHA-256 from the BCL | .NET 10 BCL has no X25519 type (checked: `System.Security.Cryptography.xml` of ref pack 10.0.15 contains no "X25519"); a named curve `curve25519` through `ECDiffieHellman` may work on Windows CNG but not portably [not verified]. Deviation from the spec's "no other dependencies": one managed dependency (bc-csharp licence MIT, checked via GitHub API), no native code. Alternative (BCL ECDH P-256) would change the spec's key type; not taken. **Owner can veto.** |
+| PC2-16 | **Revised 2026-12-18: no BouncyCastle.** Recovery key = ECDH P-256 pair; wrap 2 = ephemeral ECDH P-256 (`System.Security.Cryptography.ECDiffieHellman`) + HKDF-SHA256 + AES-256-GCM, all from the BCL; `Atrium.Backup.Format` has no package reference | The .NET 10 BCL has no X25519 type; P-256 is portable in the BCL on Windows, Linux and arm64, so the spec's "no other dependencies" holds. Recorded in the spec's PC 2 table. |
 | PC2-17 | Klacks.Common consumes `Atrium.Backup.Format` as a `.nupkg` committed to a local feed folder in Klacks.Common (`packages/`, `nuget.config` source), exact version + SHA-512 pinned in `packages.lock.json`; the `.nupkg` comes from a green Atrium CI run on a named commit | Spec says "pinned package". GitHub Packages NuGet feeds require a token even for public packages [not verified, check before changing this call], which would burden Common's CI and outside builders; nuget.org publishing is an owner decision. A local feed needs no tag and no token. |
-| PC2-18 | Keyhelper started while `recoveryKey.state = "confirmed"`: shows "A recovery key already exists (fingerprint …)" and the admin command `atrium rotate-recovery-key`, creates nothing | Spec silent; a web link must never rotate a key. **Owner to confirm**. |
+| PC2-18 | Keyhelper started while `recoveryKey.state = "confirmed"`: shows "A recovery key already exists (fingerprint …)" and the admin command `atrium rotate-recovery-key`, creates nothing | A web link must never rotate a key. **Decided 2026-12-18** (recorded in the spec's PC 2 table). |
+| PC2-21 | Model ids `parakeet-tdt-0.6b-v3-int8` and `ribbon-1-int8`; spec §8.5 sample fixed | 2026-12-18, recorded in the spec. |
 | PC2-19 | Test stack NUnit 4 + Shouldly + NSubstitute; solution file `Atrium.slnx`; central package versions | Same as Klacks.Common, so guards and habits carry over. |
 | PC2-20 | Elevated integration tests are opt-in (`[Category("Elevated")]`, env `ATRIUM_IT=1`); default `dotnet test` runs only unit tests | PC 2 has little RAM; CI runs the elevated set on fresh runners. |
 
@@ -180,7 +180,7 @@ scripts/Save-AtriumPayload.ps1 (P1), scripts/dev/Reset-AtriumTestMachine.ps1 (P1
 `src/Atrium.Tool/Atrium.Tool.csproj`: `OutputType Exe`, `AssemblyName atrium`, `RuntimeIdentifiers win-x64;win-arm64;linux-x64;linux-arm64`,
 `PublishSingleFile true`, `SelfContained true`, `InvariantGlobalization true`, references `Atrium.Backup.Format`, `System.CommandLine`, `Npgsql`.
 `src/Atrium.Backup.Format/Atrium.Backup.Format.csproj`: `IsPackable true`, `PackageId Atrium.Backup.Format`, license `AGPL-3.0-only`,
-references only `BouncyCastle.Cryptography` (PC2-16). `src/Atrium.Tool/Program.cs` = entry that returns exit 2 with usage text.
+no package references (PC2-16, BCL crypto only). `src/Atrium.Tool/Program.cs` = entry that returns exit 2 with usage text.
 
 - [ ] Step 1: `dotnet new` the projects, wire `Atrium.slnx`, central versions (NUnit 4.3.2, NUnit3TestAdapter 5.0.0,
   Microsoft.NET.Test.Sdk 17.14.0, Shouldly 4.3.0, NSubstitute 5.3.0, NUnit.Analyzers 4.7.0 — same as Klacks.Common).
@@ -577,7 +577,7 @@ Refine step first. Tasks 4.1-4.3 depend only on P0 and may run in parallel with 
   nonce = 4-byte random prefix + 8-byte chunk counter (builder call, §9), final-chunk flag bound as associated data, header 4-byte
   length + JSON. Tests: `Round_trip_1_byte_1MiB_exact_10MiB_plus_1`, `Truncated_file_fails_final_flag_check`, `Reordered_chunks_fail`,
   `Flipped_bit_fails`, `Header_any_size_round_trips`.
-- **4.2 Wraps + recovery key** (M, U, **[SEC]**): wrap 1 machine key ring (key id), wrap 2 X25519 + HKDF-SHA256 + AES-GCM to the recovery
+- **4.2 Wraps + recovery key** (M, U, **[SEC]**): wrap 1 machine key ring (key id), wrap 2 ephemeral ECDH P-256 + HKDF-SHA256 + AES-256-GCM (BCL, PC2-16) to the recovery
   public key (fingerprint = first 16 bytes SHA-256 of public key, base32), wrap 3 per-app key; separate sections: row counts (data key),
   key ring folder (data key), F3 certificate section (own data key, wraps 1+2 only, never 3). Recovery key text: 24 base32 groups incl.
   checksum group (alphabet RFC 4648 without padding; checksum = builder call in refine step). Tests: `Any_single_wrap_opens_body`,

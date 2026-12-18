@@ -152,6 +152,9 @@ Builder calls made here (each repeated where it is designed):
 | PC2-14 | Linux scope = Debian/Ubuntu with `postgresql-common` (the owner's live server is Ubuntu 26.04, `DL:server-setup.sh:4` [read]) | 8.6 |
 | PC2-15 | Docker restore runs in a one-shot `atrium-restore` job with the app's own credentials, triggered by a host path unit | 8.8 |
 | PC2-13 | Technical names `AtriumPostgres`/`AtriumSpeech`; localised display names set once in the setup language | 8.2a |
+| PC2-16 | (2026-12-18) No BouncyCastle and no other dependency in `Atrium.Backup.Format`: the recovery key pair is **ECDH P-256**, wrap 2 = ephemeral ECDH P-256 (`System.Security.Cryptography.ECDiffieHellman`) + HKDF-SHA256 + AES-256-GCM, all from the .NET BCL. Replaces the earlier X25519 plan (the BCL has no X25519 type); the package keeps "no other dependencies" | 8.10 |
+| PC2-18 | (2026-12-18, decided) `atrium-keyhelper.exe` started while a recovery key exists (`recoveryKey.state = "confirmed"`) creates nothing, shows that a key exists (fingerprint) and names the admin command `atrium rotate-recovery-key`; a URL never rotates a key | 8.10 |
+| PC2-21 | (2026-12-18) Speech model ids are `parakeet-tdt-0.6b-v3-int8` and `ribbon-1-int8` (as Klacks.Common `Speech/Settings/SpeechModelIds.cs`); the §8.5 sample uses them | 8.5, 8.9 |
 
 ## 8. Design
 
@@ -242,11 +245,11 @@ file contains no secrets, so app service accounts may read it.
   "postgres": { "major": 19, "version": "19.0", "port": 5580, "dataDir": "...", "fallbackClusters": [] },
   "stt": { "version": "1.2.0", "port": 5575, "url": "http://127.0.0.1:5575/" },
   "apps": [ { "id": "pennino", "instance": null, "appVersion": "1.4.0", "database": "pennino", "role": "pennino", "serviceName": "KlacksPennino",
-              "serviceAccount": "NT SERVICE\\KlacksPennino", "sttClient": "pennino", "models": ["parakeet-tdt-0.6b-v3"],
+              "serviceAccount": "NT SERVICE\\KlacksPennino", "sttClient": "pennino", "models": ["parakeet-tdt-0.6b-v3-int8", "ribbon-1-int8"],
               "registeredAt": "...", "atriumMinVersion": "1.0.0" } ],
   "retained": [ { "app": "distill", "database": "distill_retained_20261218", "role": "distill", "since": "..." } ],
   "backup": { "targetDir": "...", "retentionDays": 14, "recoveryKey": { "state": "confirmed", "id": "<fingerprint>",
-              "publicKey": "<base64 X25519 public half>" } } }
+              "publicKey": "<base64 ECDH P-256 public half>" } } }
 ```
 
 - Readers: Windows `Users` read (ACL), Linux 0644, Docker read-only volume. Writer: only the tool, under the lock.
@@ -377,7 +380,7 @@ Further options: `register-app --database <name>` (default = app id; used for th
 - File: `backups\<app>\<app>-<yyyyMMdd-HHmmss>-<reason>.atrbak` = header + `pg_dump -Fc` stream encrypted with a random 256-bit
   data key (AES-256-GCM in 1 MiB chunks, chunk counter in the nonce, final-chunk flag). Header (4-byte length + JSON, any size) holds:
   format version, app, PG version, dump tool version, SHA-256 of the plaintext, **wrap 1** = data key under the machine key ring
-  (key id), **wrap 2** = data key encrypted to the recovery **public** key (X25519 + HKDF + AES-GCM, key fingerprint), **wrap 3**
+  (key id), **wrap 2** = data key encrypted to the recovery **public** key (ECDH P-256 + HKDF-SHA256 + AES-256-GCM from the .NET BCL, key fingerprint; PC2-16), **wrap 3**
   = data key under the per-app backup key (§8.8). Row counts per table go into a separate encrypted section (same data key), so
   their number never limits the header. Same snapshot: the job opens a `REPEATABLE READ` transaction, calls `pg_export_snapshot()`,
   counts rows in that transaction, runs `pg_dump --snapshot=<id>` while it stays open; counts and dump therefore match even under
@@ -396,7 +399,7 @@ Further options: `register-app --database <name>` (default = app id; used for th
 - Schedule: nightly at 02:30 local time ± 20 min random; also before PG upgrade, before `--delete-data`, before a restore, and when
   an app installer passes `--reason pre-app-update` (apps whose update changes the DB call `atrium backup --app <id>` first).
 - Target: `backup.targetDir` (default `ProgramData\Atrium\backups` / `/var/lib/atrium/backups`); customers copy it elsewhere.
-- **Recovery key**: an X25519 key pair; the private half is shown once as 24 groups of base32 (with a checksum group), never stored.
+- **Recovery key**: an ECDH P-256 key pair (PC2-16); the private half is shown once as 24 groups of base32 (with a checksum group), never stored.
   On disk only the public half and its fingerprint. Interactive setups (Inno wizard page, Linux interactive) show it and require
   typing the last group back. **Unattended setups (silent Inno, store flavour, non-interactive Linux, compose) do not create it**:
   backups are then wrapped by the machine key ring only, the registry says `recoveryKey.state = "missing"`, apps show a warning, and
@@ -422,7 +425,7 @@ Further options: `register-app --database <name>` (default = app id; used for th
     `Global\Atrium.KeyHelper`; a non-elevated start exits without showing anything; a print dialog that the user opens
     themselves counts as the user's own action, not as the helper writing the key; logs record only "recovery key created" with
     the fingerprint; started while the key state is `confirmed`, the helper creates nothing and names the admin command
-    `atrium rotate-recovery-key` (open for owner confirmation, plan PC2-18).
+    `atrium rotate-recovery-key` (PC2-18, decided 2026-12-18).
 - Rotation / re-issue: new pair; for each backup whose wrap 1 the machine key ring can open, write wrap 2 for the new public key
   (rewrite of the file via `.partial` + rename; the encrypted body is unchanged). Limits: (a) copies already on a NAS or disk keep the
   old wrap and still need the **old** key; (b) backups whose machine key is gone (restored from another machine, machine key ring
