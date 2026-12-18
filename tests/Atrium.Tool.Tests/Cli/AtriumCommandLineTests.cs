@@ -74,6 +74,21 @@ public class AtriumCommandLineTests
         _received.ShouldBeNull();
     }
 
+    [Test]
+    public void Debug_lock_probe_is_hidden_and_passes_its_options()
+    {
+        (int Hold, string Record)? received = null;
+        var commands = new AtriumCommands(_ => 0, _ => 0, (hold, record) =>
+        {
+            received = (hold, record);
+            return 0;
+        });
+
+        AtriumCommandLine.Invoke(["dev-lock-probe", "--hold-ms", "1500", "--record", "r.txt"], commands, _error).ShouldBe(0);
+
+        received.ShouldBe((1500, "r.txt"));
+    }
+
     private int Invoke(params string[] args) => AtriumCommandLine.Invoke(
         args,
         new AtriumCommands(

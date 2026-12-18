@@ -69,10 +69,7 @@ public sealed class EnsureService(
                 "An old Distill installation with its own database is present. Follow the manual move guide; nothing was changed.");
         }
 
-        if (!Directory.Exists(layout.Root))
-        {
-            platform.Acl.SetExclusive(layout.Root, WindowsAtriumLayout.RootAcl);
-        }
+        platform.Acl.SetExclusive(layout.Root, WindowsAtriumLayout.RootAcl);
 
         using var held = provisioningLock.Acquire(TimeSpan.FromMinutes(AtriumDefaults.LockWaitMinutes));
         var registry = store.Read();
@@ -88,7 +85,8 @@ public sealed class EnsureService(
             : payloadVersion > PayloadVersion.Parse(active.AtriumVersion) ? EnsureOutcome.Updated
             : EnsureOutcome.Repaired;
         var pending = registry is null ? PendingInstall.Read(layout) : null;
-        var recordedPort = registry?.Postgres.Port ?? pending?.Port;
+        var clusterExists = File.Exists(Path.Combine(layout.PgData(AtriumDefaults.PostgresMajor), AtriumNames.ClusterMarkerFile));
+        var recordedPort = registry?.Postgres.Port ?? (clusterExists ? pending?.Port : null);
         var port = recordedPort is { } recorded
             ? PortAllocator.Keep(recorded, platform.PortProbe, platform.PortOwner, AtriumNames.PostgresService)
             : PortAllocator.Allocate(AtriumDefaults.PostgresFirstPort, AtriumDefaults.PostgresPortSearchWidth, platform.PortProbe);
@@ -126,7 +124,6 @@ public sealed class EnsureService(
 
     private void PrepareFolders()
     {
-        platform.Acl.SetExclusive(layout.Root, WindowsAtriumLayout.RootAcl);
         foreach (var folder in new[] { layout.Admin, layout.Logs, layout.BackupsRoot, layout.PgDataRoot })
         {
             platform.Acl.SetExclusive(folder, WindowsAtriumLayout.AdminAcl);

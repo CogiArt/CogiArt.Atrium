@@ -29,7 +29,6 @@ namespace Atrium.Tool.Ensure;
 [SupportedOSPlatform("windows")]
 public static class WindowsEnsureComposition
 {
-    private const string MutexName = @"Global\AtriumProvisioning";
     private const string CommandName = "atrium ensure";
 
     public static int Run(EnsureOptions options, SecretRedactor redactor, TextWriter error)
@@ -62,7 +61,7 @@ public static class WindowsEnsureComposition
             platform,
             cluster,
             (port, password) => new NpgsqlPostgresAdmin(port, password),
-            new WindowsProvisioningLock(MutexName, layout.LockFile),
+            new WindowsProvisioningLock(WindowsLockProbe.MutexName, layout.LockFile),
             new RegistryStore(layout.Root, Logger<RegistryStore>(log)),
             DisplayNameTable.Load(),
             redactor,

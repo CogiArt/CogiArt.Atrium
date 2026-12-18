@@ -10,6 +10,8 @@ public sealed class FakeAclWriter : IAclWriter
 
     public Action<string>? OnSetExclusive { get; set; }
 
+    public Func<string, bool> Untrusted { get; set; } = _ => false;
+
     public List<string> Events { get; } = [];
 
     public void LabelHighIntegrity(string path, bool noReadUp) => Events.Add((noReadUp ? "label-nwnr " : "label-nw ") + path);
@@ -19,6 +21,11 @@ public sealed class FakeAclWriter : IAclWriter
     public void SetExclusive(string path, AclSpec spec)
     {
         PathGuard.EnsureNoReparsePoint(path);
+        if (Directory.Exists(path) && Untrusted(path))
+        {
+            throw new Atrium.Tool.Cli.AtriumToolException(Atrium.Tool.Constants.AtriumExitCode.Error, $"'{path}' belongs to an untrusted owner.");
+        }
+
         Directory.CreateDirectory(path);
         Calls.Add((path, spec));
         Events.Add("set " + path);

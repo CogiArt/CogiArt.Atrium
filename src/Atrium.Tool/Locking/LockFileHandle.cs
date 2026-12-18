@@ -2,6 +2,7 @@
 
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
+using Atrium.Tool.Paths;
 
 namespace Atrium.Tool.Locking;
 
@@ -15,6 +16,7 @@ internal static class LockFileHandle
 
     internal static FileStream Open(string path, DateTime deadlineUtc, TimeSpan wait)
     {
+        PathGuard.EnsureNoReparsePoint(path);
         while (true)
         {
             try

@@ -5,4 +5,8 @@ using Atrium.Tool.Status;
 
 namespace Atrium.Tool.Cli;
 
-public sealed record AtriumCommands(Func<EnsureOptions, int> Ensure, Func<StatusOptions, int> Status);
+/// <summary>
+/// The commands the command line dispatches to.
+/// </summary>
+/// <param name="LockProbe">Hidden Debug-only dev-lock-probe (hold milliseconds, record file); null where not available.</param>
+public sealed record AtriumCommands(Func<EnsureOptions, int> Ensure, Func<StatusOptions, int> Status, Func<int, string, int>? LockProbe = null);

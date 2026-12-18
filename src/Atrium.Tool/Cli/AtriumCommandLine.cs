@@ -15,6 +15,7 @@ public static class AtriumCommandLine
 {
     private const string EnsureCommand = "ensure";
     private const string StatusCommand = "status";
+    private const string LockProbeCommand = "dev-lock-probe";
     private const string ParentFolder = "..";
 
     public static int Invoke(string[] args, AtriumCommands commands, TextWriter error)
@@ -41,6 +42,17 @@ public static class AtriumCommandLine
         statusCommand.SetAction(parsed => commands.Status(new StatusOptions(parsed.GetValue(publicOnly), parsed.GetValue(json))));
 
         var root = new RootCommand("Atrium: shared PostgreSQL and speech recognition for the apps on this computer.") { ensureCommand, statusCommand };
+#if DEBUG
+        if (commands.LockProbe is { } lockProbe)
+        {
+            var hold = new Option<int>("--hold-ms") { Required = true };
+            var record = new Option<string>("--record") { Required = true };
+            var probe = new Command(LockProbeCommand) { hold, record };
+            probe.Hidden = true;
+            probe.SetAction(parsed => lockProbe(parsed.GetValue(hold), parsed.GetValue(record)!));
+            root.Subcommands.Add(probe);
+        }
+#endif
         var result = root.Parse(args);
         if (result.Errors.Count > 0 || result.CommandResult.Command == root)
         {

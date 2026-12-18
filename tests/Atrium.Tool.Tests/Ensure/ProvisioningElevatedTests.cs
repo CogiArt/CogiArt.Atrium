@@ -80,6 +80,7 @@ public class ProvisioningElevatedTests
         code.ShouldBe(0, output);
         output.ShouldContain("installed Atrium");
         var registry = JsonNode.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile)))!;
+        Schema.SchemaFiles.Evaluate(Schema.SchemaFiles.Registry, registry).IsValid.ShouldBeTrue();
         var port = registry["postgres"]!["port"]!.GetValue<int>();
         port.ShouldBeInRange(AtriumDefaults.PostgresFirstPort, AtriumDefaults.PostgresFirstPort + AtriumDefaults.PostgresPortSearchWidth - 1);
         (await Admin(port).ScalarAsync("SELECT 1", CancellationToken.None)).ShouldBe(1);
@@ -112,6 +113,48 @@ public class ProvisioningElevatedTests
         output.ShouldContain("kept newer Atrium");
         File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile)).ShouldBe(registryBefore);
         Directory.Exists(Path.Combine(_root + "-program", "versions", "0.0.1")).ShouldBeFalse();
+    }
+
+    [Test]
+    [Order(7)]
+    public void Two_processes_run_one_after_the_other()
+    {
+        var folder = Path.Combine(ElevatedTestGate.Root, "lock-probe");
+        Directory.CreateDirectory(folder);
+        var records = new[] { Path.Combine(folder, "a.txt"), Path.Combine(folder, "b.txt") };
+        var processes = records.Select(record => StartAtrium("dev-lock-probe", "--hold-ms", "1500", "--record", record)).ToList();
+        foreach (var process in processes)
+        {
+            process.WaitForExit(TimeSpan.FromMinutes(2)).ShouldBeTrue();
+            process.ExitCode.ShouldBe(0, process.StandardError.ReadToEnd());
+            process.Dispose();
+        }
+
+        var intervals = records.Select(record =>
+        {
+            var lines = File.ReadAllLines(record);
+            return (Start: long.Parse(lines[0]["start ".Length..], System.Globalization.CultureInfo.InvariantCulture),
+                End: long.Parse(lines[1]["end ".Length..], System.Globalization.CultureInfo.InvariantCulture));
+        }).OrderBy(interval => interval.Start).ToList();
+        TestContext.Out.WriteLine($"lock intervals: {intervals[0]} {intervals[1]}");
+        intervals[1].Start.ShouldBeGreaterThanOrEqualTo(intervals[0].End);
+    }
+
+    private Process StartAtrium(params string[] args)
+    {
+        var start = new ProcessStartInfo(Path.Combine(_payload, "tool", "atrium.exe"))
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (var arg in args)
+        {
+            start.ArgumentList.Add(arg);
+        }
+
+        start.Environment["ATRIUM_IT_ROOT"] = _root;
+        return Process.Start(start)!;
     }
 
     private void ClusterFilesBelongToAdministrators()

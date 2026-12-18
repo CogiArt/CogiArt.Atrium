@@ -4,6 +4,7 @@ using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Ensure;
 using Atrium.Tool.Status;
+using Atrium.Tool.Locking;
 using Atrium.Tool.Logging;
 using Microsoft.Extensions.Logging;
 
@@ -49,7 +50,12 @@ public static class Program
     }
 
     private static int Dispatch(string[] args, AtriumLog log) =>
-        AtriumCommandLine.Invoke(args, new AtriumCommands(options => Ensure(options, log), options => Status(options, log)), Console.Error);
+        AtriumCommandLine.Invoke(args, new AtriumCommands(options => Ensure(options, log), options => Status(options, log), LockProbe), Console.Error);
+
+    private static int LockProbe(int holdMilliseconds, string recordFile) =>
+        OperatingSystem.IsWindows()
+            ? WindowsLockProbe.Run(holdMilliseconds, recordFile)
+            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
 
     private static int Status(StatusOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()

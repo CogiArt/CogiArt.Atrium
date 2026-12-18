@@ -378,6 +378,37 @@ public class EnsureServiceTests
         File.ReadAllText(Path.Combine(_layout.ProgramRoot("1.0.0"), "pgsql", "share", "postgres.bki")).ShouldBe("rebuilt");
     }
 
+    [Test]
+    public async Task Planted_data_root_is_refused_before_the_registry_is_read()
+    {
+        await Run(Payload("1.0.0"));
+        var registry = Store().Read()!;
+        Store().Write(registry with { AtriumVersion = "99.0.0" });
+        _acl.Untrusted = path => path == _layout.Root;
+
+        var failure = await Should.ThrowAsync<AtriumToolException>(() => Run(Payload("1.0.0")));
+
+        failure.Message.ShouldContain("untrusted");
+        _output.ToString().ShouldNotContain("kept newer");
+    }
+
+    [Test]
+    public async Task Pending_port_without_a_cluster_is_allocated_again()
+    {
+        _layout.Admin.ShouldNotBeNull();
+        Directory.CreateDirectory(_layout.Admin);
+        var id = Guid.NewGuid();
+        new PendingInstall(id, 5580).Write(_layout);
+        _probe = new FakePortProbe(5580);
+        _portOwner = "squatter";
+
+        (await Run(Payload("1.0.0"))).ShouldBe(EnsureOutcome.Installed);
+
+        Store().Read()!.Postgres.Port.ShouldBe(5581);
+        Store().Read()!.InstallId.ShouldBe(id);
+        File.Exists(Path.Combine(_layout.Admin, "install-pending.json")).ShouldBeFalse();
+    }
+
     private Guid MarkerId() =>
         System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(_layout.PgData(19), AtriumNames.ClusterMarkerFile)))
             .RootElement.GetProperty("installId").GetGuid();
