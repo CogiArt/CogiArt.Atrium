@@ -20,6 +20,12 @@ public static class AtriumPaths
     public const string PgSuperuserFile = "pg-superuser";
     public const string SttAdminKeyFile = "stt-admin-key";
     public const string LockFile = "atrium.lock";
+    public const string PayloadToolFolder = "tool";
+    public const string PayloadToolExecutable = "atrium.exe";
+    public const string PayloadPgsqlFolder = "pgsql";
+    public const string PayloadBinFolder = "bin";
+    public const string PgCtlExecutable = "pg_ctl.exe";
+    public const string StagingPrefix = ".staging-";
     public const string LogFilePrefix = "atrium-";
     public const string LogFileExtension = ".log";
     public const string LinuxConfigRoot = "/etc/atrium";

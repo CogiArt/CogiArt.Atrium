@@ -16,7 +16,7 @@ namespace Atrium.Tool.Tests.Ensure;
 [Category(ElevatedTestGate.Category)]
 [SupportedOSPlatform("windows")]
 [NonParallelizable]
-public class EnsureElevatedTests
+public class ProvisioningElevatedTests
 {
     private const string PayloadVariable = "ATRIUM_IT_PAYLOAD";
     private const string ServicesKey = @"SYSTEM\CurrentControlSet\Services\";

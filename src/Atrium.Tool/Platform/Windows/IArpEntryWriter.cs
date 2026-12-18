@@ -5,6 +5,4 @@ namespace Atrium.Tool.Platform.Windows;
 public interface IArpEntryWriter
 {
     void Write(ArpEntry entry);
-
-    void Remove();
 }

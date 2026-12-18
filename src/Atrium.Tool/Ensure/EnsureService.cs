@@ -1,6 +1,5 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using System.Globalization;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Localization;
@@ -47,14 +46,7 @@ public sealed class EnsureService(
     TextWriter output,
     ILogger<EnsureService> logger)
 {
-    private const string DistillHint = "distill";
-    private const string PgCtlExecutable = "pg_ctl.exe";
-    private const string ToolFolder = "tool";
-    private const string ToolExecutable = "atrium.exe";
-    private const string PgsqlFolder = "pgsql";
-    private const string BinFolder = "bin";
     private const string RemoveCommand = "remove";
-    private const string StagingPrefix = ".staging-";
     private static readonly TimeSpan ServiceTimeout = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan HealthTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan HealthInterval = TimeSpan.FromMilliseconds(500);
@@ -70,7 +62,7 @@ public sealed class EnsureService(
         }
 
         var payloadVersion = PayloadVersion.Parse(manifest.AtriumVersion);
-        if (string.Equals(options.AppHint, DistillHint, StringComparison.Ordinal) && !options.AllowLegacyDistill && platform.LegacyDistill.IsPresent())
+        if (string.Equals(options.AppHint, AtriumNames.DistillAppId, StringComparison.Ordinal) && !options.AllowLegacyDistill && platform.LegacyDistill.IsPresent())
         {
             throw new AtriumToolException(
                 AtriumExitCode.LegacyDistill,
@@ -108,8 +100,8 @@ public sealed class EnsureService(
             new PendingInstall(installId, port).Write(layout);
         }
 
-        var versionDir = InstallProgramFiles(options.PayloadDir, manifest);
-        var binDir = Path.Combine(versionDir, PgsqlFolder, BinFolder);
+        var versionDir = new ProgramFilesInstaller(layout, rid, platform.Services, platform.Acl, logger).Install(options.PayloadDir, manifest);
+        var binDir = Path.Combine(versionDir, AtriumPaths.PayloadPgsqlFolder, AtriumPaths.PayloadBinFolder);
         cluster.InitializeIfMissing(layout, binDir, port, installId);
         ConfigureService(binDir, options);
 
@@ -120,7 +112,7 @@ public sealed class EnsureService(
         await admin.ExecuteAsync(BackupRoleSql.Create, cancellationToken).ConfigureAwait(false);
         await admin.ExecuteAsync(BackupRoleSql.GrantReadAll, cancellationToken).ConfigureAwait(false);
 
-        var tool = Path.Combine(versionDir, ToolFolder, ToolExecutable);
+        var tool = Path.Combine(versionDir, AtriumPaths.PayloadToolFolder, AtriumPaths.PayloadToolExecutable);
         platform.Arp.Write(new ArpEntry(manifest.AtriumVersion, $"\"{tool}\" {RemoveCommand}", versionDir));
         platform.EventSource.EnsureRegistered();
         store.Write(NextRegistry(registry, manifest, installId, port, binDir));
@@ -141,58 +133,10 @@ public sealed class EnsureService(
         }
     }
 
-    private string InstallProgramFiles(string payloadDir, PayloadManifest manifest)
-    {
-        var versionDir = layout.ProgramRoot(manifest.AtriumVersion);
-        if (Directory.Exists(versionDir))
-        {
-            try
-            {
-                PayloadVerifier.VerifyAgainst(versionDir, rid, manifest);
-                return versionDir;
-            }
-            catch (AtriumToolException different)
-            {
-                logger.LogWarning("The program files in {Folder} differ from the payload ({Problem}); copying them again.", versionDir, different.Message);
-                var binaryPath = platform.Services.BinaryPath(AtriumNames.PostgresService);
-                if (binaryPath?.Contains(versionDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true)
-                {
-                    platform.Services.Stop(AtriumNames.PostgresService, ServiceTimeout);
-                }
-
-                Directory.Delete(versionDir, true);
-            }
-        }
-
-        foreach (var folder in new[] { layout.ProgramBase, layout.VersionsRoot })
-        {
-            platform.Acl.SetExclusive(folder, WindowsAtriumLayout.ProgramAcl);
-        }
-
-        var staging = Path.Combine(layout.VersionsRoot, StagingPrefix + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
-        try
-        {
-            platform.Acl.SetExclusive(staging, WindowsAtriumLayout.ProgramAcl);
-            PayloadCopier.Copy(payloadDir, staging, manifest);
-            PayloadVerifier.VerifyAgainst(staging, rid, manifest);
-            Directory.Move(staging, versionDir);
-        }
-        finally
-        {
-            if (Directory.Exists(staging))
-            {
-                Directory.Delete(staging, true);
-            }
-        }
-
-        logger.LogInformation("Program files of Atrium {Version} copied to {Folder}.", manifest.AtriumVersion, versionDir);
-        return versionDir;
-    }
-
     private void ConfigureService(string binDir, EnsureOptions options)
     {
         var dataDir = layout.PgData(AtriumDefaults.PostgresMajor);
-        var binaryPath = $"\"{Path.Combine(binDir, PgCtlExecutable)}\" runservice -N \"{AtriumNames.PostgresService}\" -D \"{dataDir}\" -w";
+        var binaryPath = $"\"{Path.Combine(binDir, AtriumPaths.PgCtlExecutable)}\" runservice -N \"{AtriumNames.PostgresService}\" -D \"{dataDir}\" -w";
         var exists = platform.Services.Exists(AtriumNames.PostgresService);
         var names = !exists || options.Relabel ? displayNames.For(options.Language) : null;
         if (exists && !string.Equals(platform.Services.BinaryPath(AtriumNames.PostgresService), binaryPath, StringComparison.OrdinalIgnoreCase))

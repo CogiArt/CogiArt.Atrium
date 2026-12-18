@@ -15,11 +15,13 @@ namespace Atrium.Tool.Status;
 [SupportedOSPlatform("windows")]
 public static class WindowsStatusComposition
 {
+    private const string FullStatusCommand = "atrium status (without --public)";
+
     public static int Run(StatusOptions options, AtriumLog log, TextWriter output)
     {
         if (!options.PublicOnly)
         {
-            Elevation.Require("atrium status (without --public)");
+            Elevation.Require(FullStatusCommand);
         }
 
         var layout = WindowsLayoutResolver.Current();

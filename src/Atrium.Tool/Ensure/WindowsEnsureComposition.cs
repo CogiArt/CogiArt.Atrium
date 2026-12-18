@@ -23,16 +23,18 @@ namespace Atrium.Tool.Ensure;
 
 /// <summary>
 /// Builds the real ensure on Windows and runs it with an administrator check first (exit 1 without elevation), on the layout of
-/// <see cref="WindowsLayoutResolver"/>.
+/// <see cref="WindowsLayoutResolver"/>. A failure is also written to the dated log file before it reaches the entry point, which
+/// reports it on standard error.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public static class WindowsEnsureComposition
 {
     private const string MutexName = @"Global\AtriumProvisioning";
+    private const string CommandName = "atrium ensure";
 
     public static int Run(EnsureOptions options, SecretRedactor redactor, TextWriter error)
     {
-        Elevation.Require("atrium ensure");
+        Elevation.Require(CommandName);
 
         var layout = WindowsLayoutResolver.Current();
         using var log = new AtriumLog(redactor, [new TextWriterLogSink(error), new FileLogSink(layout.Logs)], TimeProvider.System);
@@ -66,7 +68,17 @@ public static class WindowsEnsureComposition
             redactor,
             Console.Out,
             Logger<EnsureService>(log));
-        ensure.RunAsync(options, CancellationToken.None).GetAwaiter().GetResult();
+        try
+        {
+            ensure.RunAsync(options, CancellationToken.None).GetAwaiter().GetResult();
+        }
+        catch (Exception failure)
+        {
+            using var fileOnly = new AtriumLog(redactor, [new FileLogSink(layout.Logs)], TimeProvider.System);
+            fileOnly.CreateLogger(typeof(EnsureService).FullName!).LogError(failure, "atrium ensure failed: {Message}", failure.Message);
+            throw;
+        }
+
         return (int)AtriumExitCode.Ok;
     }
 
