@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Text.RegularExpressions;
+using Atrium.Tool.Apps;
 using Atrium.Tool.Constants;
 
 namespace Atrium.Tool.Paths;
@@ -54,7 +55,7 @@ public sealed partial class WindowsAtriumLayout : AtriumLayout
     public override string PgData(int major) =>
         Path.Combine(_data, AtriumPaths.PgDataFolder, major.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-    public override string Backups(string appId) => Path.Combine(BackupsRoot, Checked(appId, Identifier(), nameof(appId)));
+    public override string Backups(AppId app) => Path.Combine(BackupsRoot, app.Value);
 
     public override string ProgramRoot(string atriumVersion) =>
         Path.Combine(_program, AtriumPaths.VersionsFolder, Checked(atriumVersion, Version(), nameof(atriumVersion)));
@@ -64,7 +65,4 @@ public sealed partial class WindowsAtriumLayout : AtriumLayout
 
     [GeneratedRegex(@"^[0-9]+\.[0-9]+\.[0-9]+\z")]
     private static partial Regex Version();
-
-    [GeneratedRegex(@"^[a-z][a-z0-9_]{1,29}\z")]
-    private static partial Regex Identifier();
 }

@@ -1,5 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using Atrium.Tool.Apps;
+
 namespace Atrium.Tool.Paths;
 
 /// <summary>
@@ -23,7 +25,7 @@ public abstract class AtriumLayout
 
     public abstract string PgData(int major);
 
-    public abstract string Backups(string appId);
+    public abstract string Backups(AppId app);
 
     public abstract string ProgramRoot(string atriumVersion);
 }
