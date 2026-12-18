@@ -23,6 +23,12 @@ public abstract class AtriumLayout
 
     public abstract string BackupsRoot { get; }
 
+    public abstract string PgDataRoot { get; }
+
+    public abstract string ProgramBase { get; }
+
+    public abstract string VersionsRoot { get; }
+
     public abstract string PgData(int major);
 
     public abstract string Backups(AppId app);

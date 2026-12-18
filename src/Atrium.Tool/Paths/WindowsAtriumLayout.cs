@@ -22,6 +22,9 @@ public sealed partial class WindowsAtriumLayout : AtriumLayout
     public static readonly AclSpec RegistryFileAcl = new(
         [WellKnownSids.LocalSystem, WellKnownSids.Administrators], [], [WellKnownSids.Users], WellKnownSids.Administrators);
 
+    public static readonly AclSpec ProgramAcl = new(
+        [WellKnownSids.LocalSystem, WellKnownSids.Administrators], [], [WellKnownSids.AuthenticatedUsers], WellKnownSids.Administrators);
+
     public static readonly AclSpec AdminAcl = new(
         [WellKnownSids.LocalSystem, WellKnownSids.Administrators], [], [], WellKnownSids.Administrators);
 
@@ -53,17 +56,23 @@ public sealed partial class WindowsAtriumLayout : AtriumLayout
 
     public override string BackupsRoot => Path.Combine(_data, AtriumPaths.BackupsFolder);
 
+    public override string PgDataRoot => Path.Combine(_data, AtriumPaths.PgDataFolder);
+
+    public override string ProgramBase => _program;
+
+    public override string VersionsRoot => Path.Combine(_program, AtriumPaths.VersionsFolder);
+
     public static WindowsAtriumLayout Production() => new(
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), AtriumPaths.RootFolder),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AtriumPaths.RootFolder));
 
     public override string PgData(int major) =>
-        Path.Combine(_data, AtriumPaths.PgDataFolder, major.ToString(CultureInfo.InvariantCulture));
+        Path.Combine(PgDataRoot, major.ToString(CultureInfo.InvariantCulture));
 
     public override string Backups(AppId app) => Path.Combine(BackupsRoot, app.Value);
 
     public override string ProgramRoot(string atriumVersion) =>
-        Path.Combine(_program, AtriumPaths.VersionsFolder, Checked(atriumVersion, Version(), nameof(atriumVersion)));
+        Path.Combine(VersionsRoot, Checked(atriumVersion, Version(), nameof(atriumVersion)));
 
     private static string Checked(string value, Regex rule, string name) =>
         rule.IsMatch(value) ? value : throw new ArgumentException($"'{value}' is not a valid {name}.", name);

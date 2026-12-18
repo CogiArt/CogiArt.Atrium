@@ -1,0 +1,26 @@
+{
+  "de": {
+    "postgres": "Atrium Datenbank",
+    "postgresDescription": "PostgreSQL-Datenbank von Atrium, gemeinsam genutzt von den Apps auf diesem Computer.",
+    "speech": "Atrium Sprache",
+    "speechDescription": "Spracherkennung von Atrium, gemeinsam genutzt von den Apps auf diesem Computer."
+  },
+  "en": {
+    "postgres": "Atrium Database",
+    "postgresDescription": "PostgreSQL database of Atrium, shared by the apps on this computer.",
+    "speech": "Atrium Speech",
+    "speechDescription": "Speech recognition of Atrium, shared by the apps on this computer."
+  },
+  "fr": {
+    "postgres": "Atrium Base de données",
+    "postgresDescription": "Base de données PostgreSQL d'Atrium, partagée par les applications de cet ordinateur.",
+    "speech": "Atrium Parole",
+    "speechDescription": "Reconnaissance vocale d'Atrium, partagée par les applications de cet ordinateur."
+  },
+  "it": {
+    "postgres": "Atrium Banca dati",
+    "postgresDescription": "Banca dati PostgreSQL di Atrium, condivisa dalle app di questo computer.",
+    "speech": "Atrium Voce",
+    "speechDescription": "Riconoscimento vocale di Atrium, condiviso dalle app di questo computer."
+  }
+}

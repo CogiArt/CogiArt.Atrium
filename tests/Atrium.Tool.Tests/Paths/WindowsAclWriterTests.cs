@@ -70,7 +70,7 @@ public class WindowsAclWriterTests
             Assert.Ignore("This account may not create symbolic links.");
         }
 
-        Should.Throw<Cli.AtriumToolException>(() => Writer().SetExclusive(Path.Combine(link, "x"), new AclSpec([me], [], [])));
+        Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Writer().SetExclusive(Path.Combine(link, "x"), new AclSpec([me], [], [])));
         Directory.Delete(link);
     }
 
@@ -80,7 +80,7 @@ public class WindowsAclWriterTests
         var path = Directory.CreateDirectory(Path.Combine(_directory, "planted")).FullName;
         var me = WindowsIdentity.GetCurrent().User!.Value;
 
-        var failure = Should.Throw<Cli.AtriumToolException>(() =>
+        var failure = Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() =>
             new WindowsAclWriter([WellKnownSids.LocalSystem]).SetExclusive(path, new AclSpec([me], [], [])));
 
         failure.Message.ShouldContain(path);

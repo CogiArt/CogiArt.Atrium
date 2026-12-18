@@ -1,0 +1,51 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.CommandLine;
+using Atrium.Tool.Constants;
+using Atrium.Tool.Ensure;
+
+namespace Atrium.Tool.Cli;
+
+/// <summary>
+/// Parses the atrium command line and calls the matching command. A parse error or a missing command writes the help hint to
+/// standard error and is exit 2; failures of the command itself are not caught here but reach the entry point unchanged.
+/// </summary>
+public static class AtriumCommandLine
+{
+    private const string EnsureCommand = "ensure";
+    private const string ParentFolder = "..";
+
+    public static int Invoke(string[] args, Func<EnsureOptions, int> ensure, TextWriter error)
+    {
+        var payload = new Option<string>("--payload") { Description = "Bundled payload folder; the folder above the tool by default." };
+        var language = new Option<string?>("--language") { Description = "Setup language (tag or LCID) for the service names." };
+        var appHint = new Option<string?>("--app-hint") { Description = "App id of the calling setup." };
+        var allowLegacy = new Option<bool>("--allow-legacy-distill") { Description = "Install beside an old Distill structure." };
+        var relabel = new Option<bool>("--relabel") { Description = "Set the service names to --language again." };
+        var ensureCommand = new Command(EnsureCommand, "Install, update or repair Atrium from the bundled payload.")
+        {
+            payload, language, appHint, allowLegacy, relabel,
+        };
+        ensureCommand.SetAction(parsed => ensure(new EnsureOptions(
+            parsed.GetValue(payload) ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ParentFolder)),
+            parsed.GetValue(language),
+            parsed.GetValue(appHint),
+            parsed.GetValue(allowLegacy),
+            parsed.GetValue(relabel))));
+
+        var root = new RootCommand("Atrium: shared PostgreSQL and speech recognition for the apps on this computer.") { ensureCommand };
+        var result = root.Parse(args);
+        if (result.Errors.Count > 0 || result.CommandResult.Command == root)
+        {
+            foreach (var parseError in result.Errors)
+            {
+                error.WriteLine(parseError.Message);
+            }
+
+            error.WriteLine("Usage: atrium ensure [--payload <folder>] [--language <tag|lcid>] [--app-hint <app>] [--allow-legacy-distill] [--relabel]");
+            return (int)AtriumExitCode.Usage;
+        }
+
+        return result.Invoke(new InvocationConfiguration { EnableDefaultExceptionHandler = false, Error = error });
+    }
+}

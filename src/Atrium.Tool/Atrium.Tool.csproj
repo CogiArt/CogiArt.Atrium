@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\resources\display-names.json" LogicalName="Atrium.Tool.display-names.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Atrium.Backup.Format\Atrium.Backup.Format.csproj" />
   </ItemGroup>
 

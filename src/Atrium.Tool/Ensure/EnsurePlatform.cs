@@ -1,0 +1,21 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using Atrium.Tool.Legacy;
+using Atrium.Tool.Paths;
+using Atrium.Tool.Platform.Windows;
+using Atrium.Tool.Ports;
+
+namespace Atrium.Tool.Ensure;
+
+/// <summary>
+/// Operating-system services ensure works through, replaceable by fakes in unit tests.
+/// </summary>
+/// <param name="PortOwner">Name of the service or process listening on a port, or null when unknown.</param>
+public sealed record EnsurePlatform(
+    IServiceManager Services,
+    IAclWriter Acl,
+    IArpEntryWriter Arp,
+    IEventLogSource EventSource,
+    ILegacyDistillDetector LegacyDistill,
+    IPortProbe PortProbe,
+    Func<int, string?> PortOwner);

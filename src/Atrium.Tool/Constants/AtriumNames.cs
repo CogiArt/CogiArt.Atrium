@@ -9,6 +9,10 @@ namespace Atrium.Tool.Constants;
 public static class AtriumNames
 {
     public const string ProductName = "Atrium";
+    public const string Publisher = "Heribert Gasparoli";
+    public const string WindowsX64Rid = "win-x64";
+    public const string WindowsArm64Rid = "win-arm64";
+    public const string NetworkServiceAccount = "NT AUTHORITY\\NetworkService";
     public const string PostgresService = "AtriumPostgres";
     public const string SpeechService = "AtriumSpeech";
     public const string PostgresUnit = "atrium-postgres";
