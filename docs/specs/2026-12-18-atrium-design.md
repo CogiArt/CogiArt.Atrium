@@ -1,7 +1,7 @@
 # Atrium: shared base for Distill, Pennino and Regista (design)
 
-Date: 2026-12-18. Written on PC 2. **Design only: nothing was built, run or changed.** Status: owner decisions of 2026-12-18 are
-binding; everything marked "PC 2 call" is a builder-level choice made here and may be changed by the builder with written reasons.
+Date: 2026-12-18. Written on PC 2. **Status: FINAL (owner-approved 2026-12-18).** Design only: nothing was built, run or changed. Owner decisions of 2026-12-18 are
+binding (O1-O9 and F1-F4 answered, §7, §13); corrected after a builder check; everything marked "PC 2 call" is a builder-level choice made here and may be changed by the builder with written reasons.
 
 - Bases read: Klacks.Distill `origin/main` = `3cec6cd1` (read-only checkout), Klacks.Common `origin/main` = `b116e92`, this repo
   `40feb31`. DevKnowledge searched ("shared PostgreSQL Stt for Distill Pennino Regista", "Distill backup recovery key live server"):
@@ -15,7 +15,7 @@ binding; everything marked "PC 2 call" is a builder-level choice made here and m
 ## 0. Owner summary (plain, for 1:1 translation)
 
 1. Atrium is not an app, more like a DLL: it does nothing on its own, it lives only through Distill, Pennino and Regista.
-   It brings one database server and one speech service per computer, plus a nightly backup task. No window, no start icon.
+   It brings one database server and one speech service per computer, plus a nightly backup task. No start icon; its only window is the recovery-key helper.
    Outwardly Atrium is one product with one name and one uninstall entry. Inside it runs two separate services, "Atrium Datenbank"
    and "Atrium Sprache" (names shown in the setup language). There is no supervising program.
 2. Klacks is not part of Atrium. Klacks keeps its own database and its own speech service. Atrium never touches them.
@@ -27,10 +27,12 @@ binding; everything marked "PC 2 call" is a builder-level choice made here and m
 7. When the last app is removed, Atrium goes too. Your data stays on disk unless you choose to delete it.
 8. Atrium backs up each app separately every night, keeps 14 days, and also backs up before every upgrade.
 9. Backups are encrypted. At the first interactive setup Atrium shows a recovery key once. Print it and keep it safe.
-   A silent setup creates no key; then an administrator must create it later, and Atrium warns until then.
+   A silent setup creates no key; the app then shows a notice and a button that opens a small Atrium window to create and show it.
+   The recovery key is as sensitive as a master password: it also opens the app's key ring certificate.
 10. With the recovery key you can restore a backup on a new computer. Without it, a backup from a lost computer cannot be opened.
-11. Your existing Distill installations are not moved automatically. There will be a written guide with a test copy and a way back.
-12. A shared sign-in for all apps comes later. Atrium only keeps a place free for it now.
+11. A new database version is switched only when every app is ready for it; otherwise Atrium waits.
+12. Your existing Distill installations are not moved automatically. There will be a written guide with a test copy and a way back.
+13. A shared sign-in for all apps comes later. Atrium only keeps a place free for it now.
 
 ## 1. Intent: why Atrium
 
@@ -65,6 +67,9 @@ entry in "Installed apps").
 - The design of the shared sign-in service (only its slot is reserved, §8.13).
 - Off-site backup copies (NAS, disk, cloud): the customer's job; Atrium only writes to a configurable folder (Q5).
 - Per-app PostgreSQL version ranges or runtime version checks (Q2).
+- Linux other than Debian/Ubuntu with `postgresql-common` (PC2-14); RHEL-like systems are out for now.
+- More than one instance of the same app per host, i.e. the company server (owner 2026-12-18, F4); the registry schema reserves an
+  optional `instance` field now.
 
 ## 4. Anti-goals (things Atrium must never do)
 
@@ -81,7 +86,7 @@ entry in "Installed apps").
 - C1 PostgreSQL 19 today, payload pins as Distill (`D:postgres.json` [read]: EDB `postgresql-19.0-1-windows-x64-binaries.zip`, arm64
   engine from Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2`). Linux: PGDG `postgresql-19` (DL:`server-setup.sh`) [read].
 - C2 None of the three apps needs a superuser extension [given]. If an app ever needs `vector` (the arm64 engine carries pgvector),
-  the provisioning tool creates the extension at `register-app`, never the app (open point O5).
+  the provisioning tool would create it at `register-app`, never the app (owner O5: no app needs one today).
 - C3 Klacks.Stt: `Stt__ApiKey` = admin (model install), `Stt__ClientKeyFile` = clients (models list, transcribe, speech), since 1.1.1;
   per-request model choice (form field `model`) only from 1.2.0; no version endpoint [given]. Client key file format: lines
   `name sha256`, mode 0400, rendered atomically, as Distill's company server does (`CS:templates/compose.base.yaml:62` sets
@@ -115,13 +120,17 @@ Owner decisions (binding, 2026-12-18):
 |---|---|---|
 | D1 | One rule implemented once; apps only consume it; same concept on Windows, Linux native, Docker; thin platform installers | owner |
 | D2 | One PostgreSQL per machine; per app own DB + own role `NOSUPERUSER NOCREATEDB NOCREATEROLE`, owner only of its DB, `REVOKE CONNECT ... FROM PUBLIC` | owner |
-| D3 | Approach A; admin credential only in Atrium's admin folder (Windows `ProgramData\Atrium\admin` SYSTEM+Administrators; Linux `/etc/atrium` root 0600; Docker secret only in the one-shot provisioning job); separate dev command | owner |
+| D3 | Approach A; admin credential only in Atrium's admin folder (Windows `ProgramData\Atrium\admin` SYSTEM+Administrators; Linux root only: `/etc/atrium/admin` 0700, files 0600, while `/etc/atrium` itself is 0755 so `atrium.json` (0644) stays readable; Docker secret only in the one-shot provisioning job); separate dev command | owner |
 | D4 | Registration with reference counting; uninstall removes only the app's DB/role/client key (data kept by default, asked); Atrium removed with the last app; same for Stt | owner |
 | Q2 | Atrium owns the single PG major (19); a new major ships after all three apps are tested; no per-app ranges; central upgrade with backup, fallback cluster kept; apps run on current and next major for one release (tests only) | owner |
 | Q3 | Atrium bundled in each app setup; newer bundled updates, older never downgrades; visible "Atrium" entry, no UI; removal refused while apps registered; Linux bundled package/script; Docker own compose service | owner |
 | Q4 | No automatic migration of existing Distill; one written manual move; new Distill setup detects old structure and stops with a hint | owner |
 | Q5 | Nightly per-app backup, compressed + encrypted, 14 days, also before PG upgrade and DB-changing app updates; restore per app; target folder configurable; data key wrapped by machine key ring AND owner recovery key shown once | owner |
 | DLL | Atrium is not an app, more like a DLL: PG service + Stt service + nightly backup as OS scheduled task + provisioning tool + registry file; no other always-running service, no broker, no UI, no start-menu entry | owner |
+| F1 | PG major switch never automatic; fixed list of minimum app versions per new major; switch only when every registered app meets it, else postponed (old major keeps running, notice via registry), never an error | owner 2026-12-18 |
+| F2 | No recovery key yet (silent/Store installs): app notice + button that starts a tiny elevated Atrium helper showing the key once; the only visible Atrium window, no start-menu entry | owner 2026-12-18 |
+| F3 | The app's key ring certificate + password go into a separate backup section sealed only by machine key + recovery key (not the app key); setup and helper say the recovery key is as sensitive as a master password | owner 2026-12-18 |
+| F4 | Several instances of one app per host (company server) = non-goal for the first cut; optional `instance` field reserved | owner 2026-12-18 |
 | SSO | Reserve a slot "Atrium sign-in" (own small service, multi-user, own DB); order Atrium → Pennino on lib Auth → Distill on lib Auth → sign-in | owner |
 
 Builder calls made here (each repeated where it is designed):
@@ -140,6 +149,8 @@ Builder calls made here (each repeated where it is designed):
 | PC2-10 | Backups run as a non-superuser role `atrium_backup` (member of `pg_read_all_data`) | 8.10 |
 | PC2-11 | "Installed apps" entry written by the tool, not a nested setup | 8.12 |
 | PC2-12 | Kept data after app uninstall: DB renamed and role disabled, not counted for the reference count | 8.7 |
+| PC2-14 | Linux scope = Debian/Ubuntu with `postgresql-common` (the owner's live server is Ubuntu 26.04, `DL:server-setup.sh:4` [read]) | 8.6 |
+| PC2-15 | Docker restore runs in a one-shot `atrium-restore` job with the app's own credentials, triggered by a host path unit | 8.8 |
 | PC2-13 | Technical names `AtriumPostgres`/`AtriumSpeech`; localised display names set once in the setup language | 8.2a |
 
 ## 8. Design
@@ -212,7 +223,7 @@ default `LocalSttUrl`), 5096 (proposed `KlacksPenninoStt`, GAPS), 5180 [given], 
 |---|---|---|---|---|
 | Windows | superuser `atrium_admin` password, file `admin\pg-superuser` | `admin\stt-admin-key` | `admin\backup-keyring\` (keys DPAPI LocalMachine protected on top of the ACL) | SYSTEM, Administrators (the elevated tool, the nightly task) |
 | Linux | none: OS user `postgres` via peer on the socket; root reaches it with `runuser -u postgres` | `/etc/atrium/admin/stt-admin-key` 0600 | `/etc/atrium/admin/backup-keyring/` 0600 | root |
-| Docker | secret `atrium-admin` (superuser password, Stt admin key) mounted only into `atrium-provision`; `atrium-postgres` gets only the password file it needs to initialise (`POSTGRES_PASSWORD_FILE`, as `CS:templates/compose.base.yaml:37,41` [read]) and `atrium-speech` only the Stt admin key hash | as left | secret `atrium-backup` (backup key ring + `atrium_backup` password) mounted into `atrium-backup` and `atrium-provision` | the provision job; the backup job holds the backup key ring but no PG superuser |
+| Docker | secret `atrium-admin` (superuser password, Stt admin key) mounted only into `atrium-provision`; `atrium-postgres` gets only the password file it needs to initialise (`POSTGRES_PASSWORD_FILE`, as `CS:templates/compose.base.yaml:37,41` [read]) and `atrium-speech` the plaintext Stt admin key (§8.9) | as left | secret `atrium-backup` (backup key ring + `atrium_backup` password) mounted into `atrium-backup` and `atrium-provision` | the provision job; the backup job holds the backup key ring but no PG superuser |
 
 - Initial password generation as Distill: 32 random bytes, `initdb --pwfile` from an ACL'd temporary folder deleted afterwards
   [given: Distill pattern]. Windows `pg_hba.conf`: `host <db> <role> 127.0.0.1/32 scram-sha-256` per app plus one line for
@@ -230,7 +241,7 @@ file contains no secrets, so app service accounts may read it.
 { "schemaVersion": 1, "atriumVersion": "1.0.0", "installId": "<uuid>",
   "postgres": { "major": 19, "version": "19.0", "port": 5580, "dataDir": "...", "fallbackClusters": [] },
   "stt": { "version": "1.2.0", "port": 5575, "url": "http://127.0.0.1:5575/" },
-  "apps": [ { "id": "pennino", "database": "pennino", "role": "pennino", "serviceName": "KlacksPennino",
+  "apps": [ { "id": "pennino", "instance": null, "appVersion": "1.4.0", "database": "pennino", "role": "pennino", "serviceName": "KlacksPennino",
               "serviceAccount": "NT SERVICE\\KlacksPennino", "sttClient": "pennino", "models": ["parakeet-tdt-0.6b-v3"],
               "registeredAt": "...", "atriumMinVersion": "1.0.0" } ],
   "retained": [ { "app": "distill", "database": "distill_retained_20261218", "role": "distill", "since": "..." } ],
@@ -301,14 +312,17 @@ Further options: `register-app --database <name>` (default = app id; used for th
   runs between two nights.
 - Restore from the app button, options weighed:
   1. **The app restores its own DB with its own role** (chosen). The app owns its DB and every object in it, so it needs no superuser.
-  2. Elevated tool launched from the app (UAC / sudo). Rejected as the button path: the apps run as services with a browser or Tauri
-     UI; a service cannot raise a UAC prompt on the user's desktop, a server or container has no desktop at all.
+  2. Elevated tool launched from the app (UAC / sudo). Not the common path: the API runs as a service, which cannot raise a UAC
+     prompt itself. Pennino's Tauri shell runs in the user session and could start an elevated helper, but Distill (browser UI), any
+     server and any container cannot, and one path for all apps is worth more. Option 2 stays for tool-only cases (below).
   3. Request file processed by the next scheduled run as SYSTEM. Rejected: up to 24 hours delay, or a frequent SYSTEM task that reads
      app-written input, which is the broker of approach B in disguise.
 - Option 1 in detail (library code in Klacks.Common `Atrium/`, Atrium only prepares the keys and ACLs):
   - At `register-app` the tool creates a random 256-bit **per-app backup key** and writes it only to the app's secrets
     (`Atrium__BackupKey`, readable only by the app's service account). Every backup of that app carries a third wrap of its data key
-    under this app key (§8.10).
+    under this app key (§8.10). The tool also keeps the app key in `admin\app-keys\<app>.key` (DPAPI LocalMachine on Windows, 0600
+    on Linux, inside the `atrium-admin` secret volume on Docker), because the app's secrets go with an uninstall: a re-attach of a
+    retained DB (§8.7) writes the same key back, so old backups open again.
   - Folder ACLs: `backups\<app>\` SYSTEM/Administrators full, the app's service account read; `backups\<app>\app-made\` the app's
     service account modify. Linux the same with owner root, group `<app>` 0750/0770. Docker: the app container mounts only its own
     subfolder of `atrium-backups`. Another app's backups are unreadable twice: by ACL and by key.
@@ -319,9 +333,12 @@ Further options: `register-app --database <name>` (default = app id; used for th
     counts in the backup header and raises an error on a mismatch, so the whole transaction rolls back (all or nothing; a failure
     leaves the DB as before) → run the app's migrations if the backup is older → leave maintenance mode.
   - The client tools `pg_dump`, `pg_restore`, `psql` come from Atrium's program folder (path in the registry, read and execute for
-    Users), always of the server's major, because `upgrade-postgres` replaces them with the cluster. Docker: the app image carries no
-    PG tools; the app mounts the read-only volume `atrium-pgtools`, filled by `atrium-provision` from the Atrium image on every
-    `ensure`/`upgrade-postgres`, so the major tracks the server there too.
+    Users), always of the server's major, because `upgrade-postgres` replaces them with the cluster. Docker (PC2-15): copying PG binaries
+    into foreign app images breaks (libc, libpq, ICU differ). Instead the app writes `restore-request.json` into its own request
+    volume; a host systemd path unit (`atrium-restore@<app>.path`, installed with the compose bundle; passive, no running process)
+    starts `docker compose run --rm atrium-restore --app <app>`. That job uses the Atrium image (tools of the server's major), mounts
+    only that app's secrets (own role credential, app key), its backup subfolder and request volume, and runs the same flow; no admin
+    credential. On a host without systemd the app shows the command for the operator.
   - Recovery wrap of app-made safety backups: the app reads the recovery **public** key from the registry
     (`backup.recoveryKey.publicKey`); when it is missing the safety backup carries the app wrap only (and is marked so). The nightly
     task prunes `app-made\` with the same 14-day retention.
@@ -331,13 +348,17 @@ Further options: `register-app --database <name>` (default = app id; used for th
 
 ### 8.9 Speech (AtriumSpeech) (PC2-9)
 
-- One `AtriumSpeech`; admin key in the admin folder; one client key line `"<app> <sha256>"` per app in the client key file (0400,
+- One `AtriumSpeech`; admin key in the admin folder. Klacks.Stt compares `Stt__ApiKey` as **plaintext** (`SttOptions.cs:9,25`,
+  Klacks.Stt `main`, read with `gh api` [read]); Stt needs the plain key, a hash is not possible without a Stt change. Windows: the
+  key is never put into the service's registry environment (readable beyond admins [not verified]); if Klacks.Stt cannot read it
+  from a file, a small Stt package adds `Stt__ApiKeyFile` (S). Docker: secret `atrium-speech-admin` readable only by `atrium-speech`
+  and `atrium-provision`. Clients: one client key line `"<app> <sha256>"` per app in the client key file (0400,
   atomic render); the plain client key goes only to the app's secrets.
 - Floor **1.2.0** (per-request model choice); Klacks keeps 1.1.1 in its own `KlacksStt`. Never downgrade.
 - Models directory shared (`stt-models`); only the elevated tool installs models (admin key), at `register-app --models` or
   `atrium models add`. Model needs per app in the registry;
   a model is removed only when no app needs it. Apps get **no** `InstallKey`; in Atrium mode the Klacks.Common Speech area offers
-  only installed models and points to the app's repair setup for more (library change, W11; open point O9). Model size: the brief says ~488 MB for the Parakeet archive,
+  only installed models (library change, W11). Owner (O9): every setup installs **both** models, Parakeet and Ribbon. Model size: the brief says ~488 MB for the Parakeet archive,
   GAPS says 466 MB; not measured here. Stt 1.2.0 re-downloads the older Parakeet archive [given]: the tool must check the archive
   version before deleting anything.
 - Version: the registry records the installed Stt version (the tool writes it after install). A `GET /version` in Klacks.Stt is a
@@ -346,16 +367,30 @@ Further options: `register-app --database <name>` (default = app id; used for th
 
 ### 8.10 Backups and encryption (PC2-6, PC2-10)
 
-- Identity: role `atrium_backup` `NOSUPERUSER NOCREATEDB NOCREATEROLE`, member of `pg_read_all_data`, `CONNECT` granted per app
-  DB. So no backup ever needs the superuser, and the Docker backup job runs without it. Its password (Windows, Docker) lives in
+- Identity: role `atrium_backup` `NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS`, member of `pg_read_all_data`, `CONNECT` granted
+  per app DB. `pg_read_all_data` "does not bypass row-level security"; `pg_dump` sets `row_security=off` and fails on an RLS table
+  without `BYPASSRLS`. "Only superuser roles or roles with BYPASSRLS can specify BYPASSRLS" (PostgreSQL docs, current, CREATE ROLE
+  and Predefined Roles [read]): the tool sets it once at `ensure` as superuser. Large objects: the current docs list them under
+  `pg_read_all_data`; the CI checks this on PG 19 with an app DB holding a large object, and the backup compares the number of large
+  objects in the dump with `pg_largeobject_metadata` and fails loudly on a difference. So no backup ever needs the superuser, and the Docker backup job runs without it. Its password (Windows, Docker) lives in
   the admin folder / the `atrium-backup` secret; Linux maps root to `atrium_backup` by peer authentication.
 - File: `backups\<app>\<app>-<yyyyMMdd-HHmmss>-<reason>.atrbak` = header + `pg_dump -Fc` stream encrypted with a random 256-bit
-  data key (AES-256-GCM in 1 MiB chunks, chunk counter in the nonce, final-chunk flag). Header (fixed 8 KiB block, JSON) holds:
+  data key (AES-256-GCM in 1 MiB chunks, chunk counter in the nonce, final-chunk flag). Header (4-byte length + JSON, any size) holds:
   format version, app, PG version, dump tool version, SHA-256 of the plaintext, **wrap 1** = data key under the machine key ring
   (key id), **wrap 2** = data key encrypted to the recovery **public** key (X25519 + HKDF + AES-GCM, key fingerprint), **wrap 3**
-  = data key under the per-app backup key (§8.8); plus the row count per table at dump time. The app's
+  = data key under the per-app backup key (§8.8). Row counts per table go into a separate encrypted section (same data key), so
+  their number never limits the header. Same snapshot: the job opens a `REPEATABLE READ` transaction, calls `pg_export_snapshot()`,
+  counts rows in that transaction, runs `pg_dump --snapshot=<id>` while it stays open; counts and dump therefore match even under
+  concurrent writes. The app's
   key ring folder (if the app registers one, `--keyring-dir`) is added as a second encrypted section, because a DB without its key
   ring is useless (Distill rule, `DL:backup.sh:9-11` [read]).
+- F3 (owner 2026-12-18): the app's key ring **certificate and its password** (files named at `register-app --keyring-cert <file>
+  --keyring-cert-password <file>`, read by the elevated nightly task) go into a further **separate** section with its own data key,
+  sealed **only** by wrap 1 (machine key) and wrap 2 (recovery key), never by the app key: an app (or a thief of its secrets) can
+  open its DB history but not the certificate. A restore on a new machine with the recovery key brings DB, key ring folder and
+  certificate back; the app-side restore (§8.8) never needs that section (the certificate is still in place). The setup page and the
+  helper (F2) say: "The recovery key is as sensitive as a master password." Docker: the backup job mounts the certificate files of
+  each app read-only.
 - Written as `.partial`, renamed when complete; an index `backups\<app>\index.json` lists files, sizes, reasons, verify state
   (readable by the app). Retention 14 days for `nightly`; `pre-*` backups are kept 14 days after the next successful nightly.
 - Schedule: nightly at 02:30 local time ± 20 min random; also before PG upgrade, before `--delete-data`, before a restore, and when
@@ -365,11 +400,20 @@ Further options: `register-app --database <name>` (default = app id; used for th
   On disk only the public half and its fingerprint. Interactive setups (Inno wizard page, Linux interactive) show it and require
   typing the last group back. **Unattended setups (silent Inno, store flavour, non-interactive Linux, compose) do not create it**:
   backups are then wrapped by the machine key ring only, the registry says `recoveryKey.state = "missing"`, apps show a warning, and
-  `atrium rotate-recovery-key` (interactive) creates it and re-wraps. Owner point O3.
+  `atrium rotate-recovery-key` (interactive) creates it and re-wraps.
+- F2 (owner 2026-12-18): while the state is `missing`, each app shows "No recovery key yet" with a button. Windows: the button starts
+  `atrium-keyhelper.exe` (manifest `requireAdministrator`, so UAC asks). Pennino's Tauri shell starts it directly; browser UIs
+  (Distill) use the URL scheme `atrium-keyhelper:` that `ensure` registers (no arguments accepted; the browser asks before opening
+  it, then UAC asks). The helper creates the key pair, re-wraps existing backups, shows the private half once (print / write down,
+  typing back the last group) and does nothing else; no start-menu entry; the only visible Atrium window. Linux/server: the app shows
+  the documented root command `sudo atrium rotate-recovery-key`. Docker: the app shows `docker compose run --rm atrium-provision
+  rotate-recovery-key`.
 - Rotation / re-issue: new pair; for each backup whose wrap 1 the machine key ring can open, write wrap 2 for the new public key
   (rewrite of the file via `.partial` + rename; the encrypted body is unchanged). Limits: (a) copies already on a NAS or disk keep the
   old wrap and still need the **old** key; (b) backups whose machine key is gone (restored from another machine, machine key ring
-  lost) cannot be re-wrapped; (c) a lost recovery key plus a lost machine = data lost. The tool lists all three cases after rotation.
+  lost) cannot be re-wrapped; (c) a lost recovery key plus a lost machine = data lost. The tool lists all three cases after rotation. (d) wrap 1 is bound to
+  the Windows installation (DPAPI LocalMachine) or the admin folder: a Windows reinstall or a lost `/etc/atrium/admin` loses it, and
+  the app keys with it; then the recovery key is the only way to open the backups.
 - Tool restore (elevated: new machine, retained or removed app; the app button uses §8.8): same machine → wrap 1; new machine → `atrium restore --recovery-key-prompt` with wrap 2. Into the app's DB: a fresh DB
   `<db>_restore` (admin), `pg_restore --no-owner --role=<approle>`, verify (checksum of the dump, table row counts reported, the app's
   migration history table present), then swap by rename, old DB kept as `<db>_prerestore_<ts>` until the next nightly succeeds.
@@ -384,6 +428,12 @@ Further options: `register-app --database <name>` (default = app id; used for th
   per app (row counts equal per table, migration table equal); (6) stop old, move new to the recorded port, start, health; (7) old
   cluster stopped, service disabled, recorded in `fallbackClusters`, deleted only by `atrium drop-fallback` after owner approval.
   Any failure before (6) → new cluster deleted, old untouched.
+- F1 (owner 2026-12-18): the switch is **never automatic** and never an error. Each Atrium release that ships a new major carries a
+  fixed list `pins/major-<n>-min-apps.json` (minimum app version per app id). The tool records every app's version at
+  `register-app` and app update (`--app-version`). `upgrade-postgres` (run by an app setup's `ensure` when the payload brings a new
+  major) runs only when every registered app meets its minimum; otherwise it is **postponed**: the old major keeps running, the
+  registry gets `postgres.pendingMajor` with the apps still below, the apps show a notice, and the next app update that satisfies
+  the list re-tries. Retained DBs (§8.7) are carried along, not checked.
 - Why dump/restore over `pg_upgrade`: same code path as the nightly backup (tested every night), works across the EDB x64 and the
   own-built arm64 engine and across distributions, no need for both binary sets with identical extension builds, isolation per app.
   Cost: downtime ~ dump + restore time; acceptable for single-user DB sizes [not verified: sizes]. `pg_upgrade --link` remains an
@@ -394,7 +444,7 @@ Further options: `register-app --database <name>` (default = app id; used for th
 - **Windows (Inno, x64 + arm64):** the app setup bundles `atrium-payload-<rid>` and runs `atrium ensure`, then `register-app`; on
   uninstall `unregister-app`. The Atrium ARP entry (`HKLM\...\Uninstall\Atrium`, `NoModify`, `NoRepair`, uninstall string
   `atrium.exe remove`) is written by the tool, not by a nested setup: one installer technology, no second wizard, the tool already
-  owns versioning. No start menu entry, no icon.
+  owns versioning. No start menu entry, no icon; the recovery-key helper (F2) is the only window Atrium ever shows.
 - **Linux:** the app's package or script calls the bundled `atrium-<version>-<arch>.tar.gz` installer script (`install.sh` →
   `atrium ensure`). A `.deb` is a later option (O6).
 - **Docker:** Klacks.Atrium publishes a compose fragment (`atrium-postgres`, `atrium-speech`, one-shot `atrium-backup`, one-shot
@@ -423,21 +473,33 @@ admin folder or a cluster with an Atrium marker (refuses, exit 1). Never shipped
 
 ### 8.15 Manual move of existing Distill (outline of the guide)
 
-The live platform of the owner's Distill server (native `server-setup.sh` or company-server compose) is not established here (O4);
-the guide covers both. Steps:
+The owner's live server is **native** (owner 2026-12-18): Ubuntu, `server-setup.sh`, PGDG cluster `19/main` with DB and role
+`distill` by peer authentication and no TCP port, units `distill-api`, `distill-stt`, `distill-backup.timer`, Caddy in front over
+the unix socket `/run/distill/api.sock`, speech key in `/etc/distill/stt.env`, age backups to the public key in
+`/etc/distill/backup-recipient.txt`, private identity once written to `/root/distill-backup-identity.txt` (`DL:server-setup.sh`,
+`DL:Caddyfile`, `DL:systemd/` [read]). Steps:
 
-1. Inventory: Distill version, DB size, key ring location, Stt models, free disk (≥ 3× DB size).
-2. Rehearsal: full backup of the old installation (dump + key ring + config, checksums), copied off the machine.
-3. Install Atrium beside it (`--allow-legacy-distill`), register `distill` as a **copy** (`register-app --app distill
-   --database distill_copy` on a staging port of the app, no public route).
-4. Restore the rehearsal dump into the copy; verification script: row count per table old vs. copy, migration history equal,
-   start a second Distill against the copy (health, login, one note read).
-5. Switchover window: stop old Distill app; final dump; restore into the real `distill` DB; verify as in 4; reconfigure Distill to
-   Atrium credentials and Stt; start; smoke test.
-6. Old services `KlacksDistillPostgres`/`KlacksDistillStt` (or Linux units) **stopped and disabled, not deleted**.
-7. Rollback: stop new Distill, re-enable old services and old config; data written after the switchover is lost unless exported
-   (the guide says so before step 5).
-8. Only after owner approval: remove old services and folders; drop `distill_copy`.
+1. Inventory: Distill version, DB size, key ring `/var/lib/distill/keyring` and its certificate (password manager), models in
+   `/var/lib/distill-stt`, free disk (≥ 3× DB size). Confirm the age identity is in the password manager **before** anything else.
+2. Rehearsal: `distill-backup pre-deploy` (age dump + key ring), copied off the server; test-decrypt it with the age identity.
+3. Install Atrium beside it: `atrium ensure --allow-legacy-distill` creates cluster `19/atrium` (port 5580, own socket dir) and
+   `atrium-speech`; `19/main` and `distill-stt` keep running. `register-app --app distill --database distill_copy` (peer map for a
+   temporary OS user, no public route).
+4. Restore the rehearsal dump into `distill_copy`; verify: row count per table old vs. copy, migration history equal; start a second
+   API instance on its own socket against the copy (health, login, one note read). Caddy is not touched.
+5. Switchover window: stop `distill-api`; final `distill-backup pre-deploy`; `register-app --app distill` (real DB), restore, verify
+   as in 4; change only `/etc/distill/distill.env` (connection string to the Atrium socket/port, `Speech__LocalSttUrl`,
+   `Speech__ApiKey` = new client key; a copy of the old file kept as `distill.env.pre-atrium`); start `distill-api`; smoke test.
+   Caddy, the socket path, the key ring and its certificate stay as they are.
+6. `postgresql@19-main`, `distill-stt`, `distill-backup.timer` **stopped and disabled, not deleted**. The old age backups and the
+   age identity stay valid for restoring the pre-Atrium state; Atrium's own backups start that night.
+7. Rollback: stop `distill-api`, put back `distill.env.pre-atrium`, enable and start `postgresql@19-main`, `distill-stt`,
+   `distill-backup.timer`, start `distill-api`. Data written after the switchover is lost unless exported (said before step 5).
+8. Only after owner approval (earliest after 14 days of green Atrium backups): drop `distill_copy`, remove cluster `19/main`,
+   `distill-stt` and the old timer. The age identity is kept as long as old age backups exist anywhere.
+
+Windows test machines follow the same steps with `KlacksDistillPostgres`/`KlacksDistillStt` and `ProgramData\KlacksDistill`. The
+company-server compose variant is not covered (no live installation of it).
 
 ### 8.16 Security model
 
@@ -476,6 +538,9 @@ each app; the maintenance-mode UI during a restore.
   key; rotation then restore with the new key; old key still opens an un-rotated copy.
 - Major upgrade rehearsal: 19 → next major (or 19 → 19 test cluster until a next major exists), fault injection in step 5 → old
   cluster unchanged and serving.
+- Backup correctness: an app DB with an RLS table and a large object; backup under concurrent writes → restore verify passes.
+- Re-attach: uninstall with data kept, reinstall, restore an old backup through the app (app key from the admin folder).
+- Docker restore job via the path unit, without the admin secret mounted.
 - Klacks coexistence leg: a fake `KlacksPostgres`/`KlacksStt` on 5439/5091 untouched afterwards.
 - Old Distill leg: services named `KlacksDistill*` present → Atrium installs beside; a Distill-like test setup exits 6.
 
@@ -498,13 +563,13 @@ each app; the maintenance-mode UI during a restore.
 |---|---|---|---|---|
 | W1 | Schemas + golden files, registry library inside the tool (lock, atomic write, reparse refusal) | Atrium | – | M |
 | W2 | `ensure` on Windows: payload, cluster, marker, ports, ARP entry, never downgrade | Atrium | W1 | L |
-| W3 | `register-app`/`unregister-app`/`remove`, retained DBs, secrets out | Atrium | W2 | M |
+| W3 | `register-app`/`unregister-app`/`remove`, retained DBs, secrets out, app key escrow in `admin\app-keys` + write-back on re-attach | Atrium | W2 | M |
 | W4 | AtriumSpeech: keys, model registry, version record | Atrium | W2 | M |
-| W5 | Backup format + crypto (3 wraps) + `atrium_backup` + nightly task per OS | Atrium | W3 | L |
+| W5 | Backup format + crypto (3 wraps, length-prefixed header, counts section) + `atrium_backup` (BYPASSRLS) + snapshot-consistent counts + nightly task per OS | Atrium | W3 | L |
 | W6 | Restore (same machine, new machine), rotation | Atrium | W5 | M |
 | W7 | App-side restore in Klacks.Common (app key, maintenance, `DROP OWNED` + restore, safety backup) + security review | Common | W5, W11 | M |
 | W8 | Linux native (cluster `19/atrium`, peer auth, units) | Atrium | W3-W7 | M |
-| W9 | Docker image + compose fragment + provision job | Atrium | W3-W7 | M |
+| W9 | Docker image + compose fragment + provision job + `atrium-restore` job and host path unit | Atrium | W3-W7 | M |
 | W10 | CI matrix (§10) | Atrium | W2-W9 | M |
 | W11 | Klacks.Common `Atrium/` runtime client + Speech in Atrium mode (no `InstallKey`, model-need) + schema guard | Common | W1 | M |
 | W12 | `upgrade-postgres` + rehearsal | Atrium | W5 | L |
@@ -519,15 +584,12 @@ scripts, but Postgres/Stt/backup no longer belong to the app scripts. The brief'
 
 ## 13. Open points
 
-- O1 D1 says "implemented once in Klacks.Common"; with the new repo the rule lives in Klacks.Atrium and apps consume it through
-  Klacks.Common (PC2-1). Owner to confirm.
-- O2 With the per-app key an app can read its own backup history (PC2-5). Acceptable as "no more than its own data"?
-- O3 Unattended installs have no recovery key until an admin runs `rotate-recovery-key`. Acceptable?
-- O4 Platform of the owner's live Distill server (native or compose) for the move guide.
-- O5 Does any app need `vector` or another extension (Distill's arm64 engine carries pgvector)?
-- O6 Linux `.deb` now or later.
-- O7 Own arm64 PG engine build in Klacks.Atrium or keep using the Klacks.Api release.
-- O8 Ports 5575/5580 and the reserved 5574 not checked against Klacks' full scan width.
-- O9 Without a broker, installing a further speech model needs the app's repair setup or an elevated `atrium models add`. Distill
-  today lets the user pick a model in the UI (Stt 1.2.0); under Atrium the choice is limited to models declared at install. Accept,
-  or declare all known models at install (disk: several hundred MB each)?
+None. Answered by the owner on 2026-12-18 (binding):
+
+- O1 confirmed: the rule lives in Klacks.Atrium, apps consume it through Klacks.Common.
+- O2 accepted: an app may read its own backup history. O3 accepted, plus the app notice and helper of F2.
+- O4 the live Distill server is native (§8.15). O5 no app needs an extension; `register-app` creates none.
+- O6 Linux: script first, `.deb` later. O7 keep using the arm64 PG engine from the Klacks.Api release.
+- O8 ports as proposed (§8.3); the Klacks scan width is still unverified, the port search covers a collision.
+- O9 every setup installs both speech models, Parakeet and Ribbon.
+- F1-F4 designed in §3, §7, §8.10, §8.11 (marked "owner 2026-12-18").
