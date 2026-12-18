@@ -9,7 +9,7 @@ namespace Atrium.Tool.Registry;
 
 /// <summary>
 /// Checks what the type system cannot: every name in the registry that later becomes an SQL identifier or a path follows the
-/// identifier rule, ports lie in the user range and folders are absolute local paths. Returns the first problem, or null.
+/// identifier rule, ports lie in the user range and folders are absolute local paths (Windows drive or Unix form, whatever the reading platform). Returns the first problem, or null.
 /// </summary>
 public static partial class RegistryValidator
 {
@@ -78,7 +78,7 @@ public static partial class RegistryValidator
 
     private static void Folder(string? path)
     {
-        if (path is not null && !PathGuard.IsLocalAbsolute(path))
+        if (path is not null && !PathGuard.IsWindowsDrivePath(path) && !PathGuard.IsUnixAbsolutePath(path))
         {
             throw new AtriumToolException(Constants.AtriumExitCode.Error, $"'{path}' is not an absolute local path");
         }

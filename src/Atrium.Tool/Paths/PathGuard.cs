@@ -15,6 +15,9 @@ public static class PathGuard
     private const int DriveRootLength = 3;
     private const int DriveSeparatorIndex = 1;
     private const int RootSeparatorIndex = 2;
+    private const char WindowsSeparator = '\\';
+    private const char UnixSeparator = '/';
+    private const string UnixNetworkPrefix = "//";
     private const char DriveSeparator = ':';
 
     public static void EnsureNoReparsePoint(string path)
@@ -37,16 +40,14 @@ public static class PathGuard
         }
     }
 
-    public static bool IsLocalAbsolute(string path)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return path.Length >= DriveRootLength
-                && char.IsAsciiLetter(path[0])
-                && path[DriveSeparatorIndex] == DriveSeparator
-                && (path[RootSeparatorIndex] == Path.DirectorySeparatorChar || path[RootSeparatorIndex] == Path.AltDirectorySeparatorChar);
-        }
+    public static bool IsLocalAbsolute(string path) =>
+        OperatingSystem.IsWindows() ? IsWindowsDrivePath(path) : IsUnixAbsolutePath(path);
 
-        return path.StartsWith(Path.DirectorySeparatorChar);
-    }
+    public static bool IsWindowsDrivePath(string path) =>
+        path.Length >= DriveRootLength
+            && char.IsAsciiLetter(path[0])
+            && path[DriveSeparatorIndex] == DriveSeparator
+            && (path[RootSeparatorIndex] == WindowsSeparator || path[RootSeparatorIndex] == UnixSeparator);
+
+    public static bool IsUnixAbsolutePath(string path) => path.StartsWith(UnixSeparator) && !path.StartsWith(UnixNetworkPrefix, StringComparison.Ordinal);
 }

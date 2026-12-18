@@ -81,7 +81,7 @@ public class WindowsAclWriterTests
         var me = WindowsIdentity.GetCurrent().User!.Value;
 
         var failure = Should.Throw<Cli.AtriumToolException>(() =>
-            new WindowsAclWriter([WellKnownSids.LocalSystem, WellKnownSids.Administrators]).SetExclusive(path, new AclSpec([me], [], [])));
+            new WindowsAclWriter([WellKnownSids.LocalSystem]).SetExclusive(path, new AclSpec([me], [], [])));
 
         failure.Message.ShouldContain(path);
     }
