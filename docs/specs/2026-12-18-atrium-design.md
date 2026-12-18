@@ -415,10 +415,14 @@ Further options: `register-app --database <name>` (default = app id; used for th
      `atrium-keyhelper:`.
   2. The helper only ever **shows or creates** the recovery key, and only **after UAC** (elevated process; without elevation it
      shows and creates nothing and exits).
-  3. The helper **never writes the key by itself** to the clipboard, a file or a log. Printing or writing it down is the user's own
-     action (a print dialog the user starts is allowed); logs record only "recovery key created" with the fingerprint.
-  4. A **second instance** while one is open does nothing except bring the first window to the front (named mutex
-     `Global\Atrium.KeyHelper`), so a web page that triggers the URL repeatedly cannot create a second key.
+  3. The helper **never writes the key by itself** to the clipboard, a file or a log.
+  4. A **second instance** while one is open does nothing except bring the first window to the front, so a web page that
+     triggers the URL repeatedly cannot create a second key.
+  - PC 2 calls on top of the four owner conditions (builder level, not owner decisions): single instance via named mutex
+    `Global\Atrium.KeyHelper`; a non-elevated start exits without showing anything; a print dialog that the user opens
+    themselves counts as the user's own action, not as the helper writing the key; logs record only "recovery key created" with
+    the fingerprint; started while the key state is `confirmed`, the helper creates nothing and names the admin command
+    `atrium rotate-recovery-key` (open for owner confirmation, plan PC2-18).
 - Rotation / re-issue: new pair; for each backup whose wrap 1 the machine key ring can open, write wrap 2 for the new public key
   (rewrite of the file via `.partial` + rename; the encrypted body is unchanged). Limits: (a) copies already on a NAS or disk keep the
   old wrap and still need the **old** key; (b) backups whose machine key is gone (restored from another machine, machine key ring
