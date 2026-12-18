@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <None Include="..\..\schema\**\*.json" LinkBase="schema" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\pins\*.json" LinkBase="pins" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\docs\specs\2026-12-18-atrium-design.md" Link="spec\atrium-design.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

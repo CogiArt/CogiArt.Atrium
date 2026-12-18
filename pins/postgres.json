@@ -1,0 +1,15 @@
+{
+  "origin": "Copied from Klacks.Distill deploy/windows/postgres.json at 3cec6cd1 (2026-12-18): win-x64 = EDB binaries zip, win-arm64 = engine zip of the Klacks.Api release postgres-engine-19.0-pgvector0.8.7-r2 (never delete that release). Keep both copies in step.",
+  "major": 19,
+  "version": "19.0",
+  "win-x64": {
+    "url": "https://get.enterprisedb.com/postgresql/postgresql-19.0-1-windows-x64-binaries.zip",
+    "sha256": "bc397f1e58f018e364262074c2e9d960f6169e7436892dbe6e73313d1bb201ff",
+    "root": "pgsql"
+  },
+  "win-arm64": {
+    "url": "https://github.com/HeribertG/Klacks.Api/releases/download/postgres-engine-19.0-pgvector0.8.7-r2/klacks-postgres-19.0-win-arm64.zip",
+    "sha256": "ea24e3970da4eeb5f4fc79aada42ea8a6a2ed9bbbdca0a0d97d2591fe7f7d4de",
+    "root": ""
+  }
+}
