@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Text.Json.Nodes;
 using Atrium.Tool.Constants;
+using Atrium.Tool.Platform.Windows;
 using Atrium.Tool.Postgres;
 using Atrium.Tool.Secrets;
 using Atrium.Tool.Tests.Support;
@@ -90,6 +91,56 @@ public class EnsureElevatedTests
         arp.GetValue("NoRepair").ShouldBe(1);
         arp.GetValue("DisplayName").ShouldBe("Atrium");
         ForeignServicesUnchanged();
+        ClusterFilesBelongToAdministrators();
+    }
+
+    [Test]
+    [Order(6)]
+    public void Older_payload_changes_nothing()
+    {
+        var older = Path.Combine(ElevatedTestGate.Root, "payload-older");
+        CopyFolder(_payload, older);
+        var manifestPath = Path.Combine(older, "payload.json");
+        var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+        manifest["atriumVersion"] = "0.0.1";
+        File.WriteAllText(manifestPath, manifest.ToJsonString());
+        var registryBefore = File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile));
+
+        var (code, output) = Atrium("ensure", "--payload", older);
+
+        code.ShouldBe(0, output);
+        output.ShouldContain("kept newer Atrium");
+        File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile)).ShouldBe(registryBefore);
+        Directory.Exists(Path.Combine(_root + "-program", "versions", "0.0.1")).ShouldBeFalse();
+    }
+
+    private void ClusterFilesBelongToAdministrators()
+    {
+        var dataDir = Path.Combine(_root, AtriumPaths.PgDataFolder, "19");
+        var label = MandatoryLabel.Get(dataDir);
+        TestContext.Out.WriteLine($"label of {dataDir}: {label}");
+        label.ShouldContain("NW");
+        label.ShouldContain(";HI)");
+        var me = System.Security.Principal.WindowsIdentity.GetCurrent().User!;
+        foreach (var file in new[] { "PG_VERSION", "postgresql.conf", "postgresql.auto.conf", "pg_hba.conf", Path.Combine("global", "pg_control") })
+        {
+            var security = new FileInfo(Path.Combine(dataDir, file)).GetAccessControl();
+            security.GetOwner(typeof(System.Security.Principal.SecurityIdentifier))!.Value.ShouldBe(WellKnownSids.Administrators, file);
+            security.GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
+                .Cast<System.Security.AccessControl.FileSystemAccessRule>()
+                .ShouldAllBe(rule => rule.IdentityReference != me, file);
+            security.AreAccessRulesProtected.ShouldBeFalse(file);
+        }
+    }
+
+    private static void CopyFolder(string source, string target)
+    {
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var destination = Path.Combine(target, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(file, destination);
+        }
     }
 
     [Test]

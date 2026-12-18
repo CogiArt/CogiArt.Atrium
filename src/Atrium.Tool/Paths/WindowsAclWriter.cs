@@ -5,6 +5,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
+using Atrium.Tool.Platform.Windows;
 
 namespace Atrium.Tool.Paths;
 
@@ -58,6 +59,38 @@ public sealed class WindowsAclWriter(IReadOnlyList<string>? trustedOwners = null
         var security = new FileSecurity();
         Fill(security, spec, InheritanceFlags.None);
         file.SetAccessControl(security);
+    }
+
+    public void LabelHighIntegrity(string path, bool noReadUp)
+    {
+        PathGuard.EnsureNoReparsePoint(path);
+        MandatoryLabel.SetHigh(path, noReadUp);
+    }
+
+    public void ResetTree(string path)
+    {
+        PathGuard.EnsureNoReparsePoint(path);
+        var administrators = new SecurityIdentifier(WellKnownSids.Administrators);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = false };
+        foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos("*", options))
+        {
+            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint) || entry.LinkTarget is not null)
+            {
+                throw new AtriumToolException(AtriumExitCode.Error, $"'{entry.FullName}' is a junction or symbolic link; nothing further was changed.");
+            }
+
+            FileSystemSecurity security = entry is DirectoryInfo ? new DirectorySecurity() : new FileSecurity();
+            security.SetOwner(administrators);
+            security.SetAccessRuleProtection(false, false);
+            if (entry is DirectoryInfo directory)
+            {
+                directory.SetAccessControl((DirectorySecurity)security);
+            }
+            else
+            {
+                ((FileInfo)entry).SetAccessControl((FileSecurity)security);
+            }
+        }
     }
 
     private static void Fill(FileSystemSecurity security, AclSpec spec, InheritanceFlags inheritance)

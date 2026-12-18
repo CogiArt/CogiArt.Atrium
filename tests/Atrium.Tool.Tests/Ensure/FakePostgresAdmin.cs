@@ -10,8 +10,15 @@ public sealed class FakePostgresAdmin : IPostgresAdmin
 {
     public List<string> Statements { get; } = [];
 
+    public bool FailExecute { get; set; }
+
     public Task ExecuteAsync(string sql, CancellationToken cancellationToken)
     {
+        if (FailExecute)
+        {
+            return Task.FromException(new InvalidOperationException("connection lost"));
+        }
+
         Statements.Add(sql);
         return Task.CompletedTask;
     }

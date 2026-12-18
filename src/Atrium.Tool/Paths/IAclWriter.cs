@@ -7,4 +7,8 @@ public interface IAclWriter
     void SetExclusive(string path, AclSpec spec);
 
     void SetExclusiveFile(string path, AclSpec spec);
+
+    void LabelHighIntegrity(string path, bool noReadUp);
+
+    void ResetTree(string path);
 }

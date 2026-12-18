@@ -43,7 +43,7 @@ public static class PeMachine
 
         stream.Position = PeHeaderOffsetPosition;
         var peOffset = reader.ReadInt32();
-        if (peOffset <= 0 || peOffset + OptionalHeaderOffset + DataDirectoryOffsetPe32Plus + ((ClrDataDirectoryIndex + 1) * DataDirectoryEntrySize) > stream.Length)
+        if (peOffset <= 0 || (long)peOffset + OptionalHeaderOffset + DataDirectoryOffsetPe32Plus + ((ClrDataDirectoryIndex + 1) * DataDirectoryEntrySize) > stream.Length)
         {
             return null;
         }

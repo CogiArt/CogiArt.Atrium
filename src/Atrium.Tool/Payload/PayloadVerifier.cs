@@ -12,6 +12,7 @@ namespace Atrium.Tool.Payload;
 /// Checks a payload folder completely before ensure changes anything: payload.json readable and for the expected runtime identifier,
 /// every listed file present with its SHA-256, no file that is not listed, no junction or symbolic link anywhere, listed paths only
 /// inside the folder, and every .exe/.dll built for the machine of the runtime identifier. Any problem is exit 1.
+/// <see cref="VerifyAgainst"/> checks a folder against a manifest already held in memory (an installed copy, after the copy).
 /// </summary>
 public static class PayloadVerifier
 {
@@ -23,8 +24,15 @@ public static class PayloadVerifier
     public static PayloadManifest Verify(string payloadDir, string expectedRid)
     {
         PathGuard.EnsureNoReparsePoint(payloadDir);
+        var manifest = ReadManifest(Path.GetFullPath(payloadDir));
+        VerifyAgainst(payloadDir, expectedRid, manifest);
+        return manifest;
+    }
+
+    public static void VerifyAgainst(string payloadDir, string expectedRid, PayloadManifest manifest)
+    {
+        PathGuard.EnsureNoReparsePoint(payloadDir);
         var root = Path.GetFullPath(payloadDir);
-        var manifest = ReadManifest(root);
         if (!string.Equals(manifest.Rid, expectedRid, StringComparison.Ordinal))
         {
             throw Fail($"The payload is built for {manifest.Rid}, this machine needs {expectedRid}.");
@@ -50,8 +58,6 @@ public static class PayloadVerifier
         {
             CheckFile(Path.Combine(root, file.Path), file, expectedRid);
         }
-
-        return manifest;
     }
 
     private static PayloadManifest ReadManifest(string root)

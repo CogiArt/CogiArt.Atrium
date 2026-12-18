@@ -8,11 +8,21 @@ public sealed class FakeAclWriter : IAclWriter
 {
     public List<(string Path, AclSpec Spec)> Calls { get; } = [];
 
+    public Action<string>? OnSetExclusive { get; set; }
+
+    public List<string> Events { get; } = [];
+
+    public void LabelHighIntegrity(string path, bool noReadUp) => Events.Add((noReadUp ? "label-nwnr " : "label-nw ") + path);
+
+    public void ResetTree(string path) => Events.Add("reset " + path);
+
     public void SetExclusive(string path, AclSpec spec)
     {
         PathGuard.EnsureNoReparsePoint(path);
         Directory.CreateDirectory(path);
         Calls.Add((path, spec));
+        Events.Add("set " + path);
+        OnSetExclusive?.Invoke(path);
     }
 
     public void SetExclusiveFile(string path, AclSpec spec)

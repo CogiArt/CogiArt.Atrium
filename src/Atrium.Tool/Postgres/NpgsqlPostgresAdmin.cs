@@ -7,7 +7,8 @@ namespace Atrium.Tool.Postgres;
 
 /// <summary>
 /// Runs administrative SQL as the superuser atrium_admin over loopback. The password comes from the admin folder and is never part
-/// of a logged string; callers build SQL from validated identifiers only (quoted with <see cref="SqlIdentifier"/>).
+/// of a logged string; callers build SQL from validated identifiers only (quoted with <see cref="SqlIdentifier"/>). Only SCRAM is
+/// accepted, so a foreign listener on the port can never obtain the password.
 /// </summary>
 /// <param name="port">Port of the Atrium cluster.</param>
 /// <param name="password">Superuser password (already registered with the redactor).</param>
@@ -17,6 +18,7 @@ public sealed class NpgsqlPostgresAdmin(int port, string password, string databa
     public const string MaintenanceDatabase = "postgres";
     private const string ApplicationName = "atrium";
     private const int ConnectTimeoutSeconds = 5;
+    private const string ScramOnly = "ScramSHA256";
 
     public async Task ExecuteAsync(string sql, CancellationToken cancellationToken)
     {
@@ -32,9 +34,8 @@ public sealed class NpgsqlPostgresAdmin(int port, string password, string databa
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<NpgsqlConnection> OpenAsync(CancellationToken cancellationToken)
-    {
-        var builder = new NpgsqlConnectionStringBuilder
+    public static string ConnectionString(int port, string password, string database) =>
+        new NpgsqlConnectionStringBuilder
         {
             Host = AtriumDefaults.LoopbackAddress,
             Port = port,
@@ -44,8 +45,12 @@ public sealed class NpgsqlPostgresAdmin(int port, string password, string databa
             ApplicationName = ApplicationName,
             Timeout = ConnectTimeoutSeconds,
             Pooling = false,
-        };
-        var connection = new NpgsqlConnection(builder.ConnectionString);
+            RequireAuth = ScramOnly,
+        }.ConnectionString;
+
+    private async Task<NpgsqlConnection> OpenAsync(CancellationToken cancellationToken)
+    {
+        var connection = new NpgsqlConnection(ConnectionString(port, password, database));
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         return connection;
     }

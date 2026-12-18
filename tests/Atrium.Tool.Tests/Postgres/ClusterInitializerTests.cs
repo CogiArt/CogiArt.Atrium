@@ -102,6 +102,47 @@ public class ClusterInitializerTests
     }
 
     [Test]
+    public void Data_and_password_folders_get_a_high_integrity_label_before_initdb()
+    {
+        List<string>? eventsAtInitdb = null;
+        _runner.Behaviour = (fileName, arguments) =>
+        {
+            eventsAtInitdb = [.. _acl.Events];
+            return FakeInitdb(fileName, arguments);
+        };
+
+        Create().InitializeIfMissing(_layout, BinDir, 5580, InstallId);
+
+        eventsAtInitdb.ShouldNotBeNull();
+        eventsAtInitdb.ShouldContain("label-nw " + DataDir);
+        eventsAtInitdb.ShouldContain(e => e.StartsWith("label-nwnr " + Path.Combine(_layout.Admin, "initdb-"), StringComparison.Ordinal));
+    }
+
+    [Test]
+    public void Tree_is_reset_after_the_final_data_acl()
+    {
+        Create().InitializeIfMissing(_layout, BinDir, 5580, InstallId);
+
+        var events = _acl.Events;
+        events.IndexOf("reset " + DataDir).ShouldBeGreaterThan(events.LastIndexOf("set " + DataDir));
+    }
+
+    [Test]
+    public void Auto_conf_left_by_anyone_during_initdb_is_rewritten()
+    {
+        _runner.Behaviour = (fileName, arguments) =>
+        {
+            var result = FakeInitdb(fileName, arguments);
+            File.WriteAllText(Path.Combine(DataDir, "postgresql.auto.conf"), "shared_preload_libraries = 'evil'\n");
+            return result;
+        };
+
+        Create().InitializeIfMissing(_layout, BinDir, 5580, InstallId);
+
+        File.ReadAllText(Path.Combine(DataDir, "postgresql.auto.conf")).ShouldNotContain("evil");
+    }
+
+    [Test]
     public void Configuration_listens_on_loopback_and_the_port_with_scram()
     {
         Create().InitializeIfMissing(_layout, BinDir, 5583, InstallId);

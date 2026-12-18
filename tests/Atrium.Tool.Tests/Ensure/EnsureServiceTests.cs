@@ -282,6 +282,106 @@ public class EnsureServiceTests
         _services.Log.ShouldBeEmpty();
     }
 
+    [Test]
+    public async Task Failure_after_the_service_started_is_repaired_with_the_same_id_and_port()
+    {
+        _admin.FailExecute = true;
+        await Should.ThrowAsync<InvalidOperationException>(() => Run(Payload("1.0.0")));
+        File.Exists(_layout.RegistryFile).ShouldBeFalse();
+        var marker = Atrium.Tool.Postgres.ClusterMarker.CheckOwnership(_layout.PgData(19), MarkerId());
+        _admin.FailExecute = false;
+        _probe = new FakePortProbe(5580);
+        _portOwner = AtriumNames.PostgresService;
+
+        var outcome = await Run(Payload("1.0.0"));
+
+        outcome.ShouldBe(EnsureOutcome.Installed);
+        var registry = Store().Read()!;
+        registry.InstallId.ShouldBe(marker!.InstallId);
+        registry.Postgres.Port.ShouldBe(5580);
+        _runner.Calls.Count(call => call.FileName.EndsWith("initdb.exe", StringComparison.Ordinal)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Failed_initdb_leaves_no_cluster_and_the_next_run_installs()
+    {
+        _runner.Behaviour = (fileName, arguments) =>
+        {
+            FakeInitdb(fileName, arguments);
+            throw new AtriumToolException(AtriumExitCode.Error, "initdb failed");
+        };
+        await Should.ThrowAsync<AtriumToolException>(() => Run(Payload("1.0.0")));
+        _runner.Behaviour = FakeInitdb;
+
+        (await Run(Payload("1.0.0"))).ShouldBe(EnsureOutcome.Installed);
+        _acl.Calls.Last(call => call.Path == _layout.PgData(19)).Spec.ShouldBe(Atrium.Tool.Postgres.ClusterInitializer.DataAcl);
+    }
+
+    [Test]
+    public async Task Payload_swapped_after_verification_is_refused()
+    {
+        var payload = Payload("1.0.0");
+        var swappedOnce = false;
+        _acl.OnSetExclusive = path =>
+        {
+            if (swappedOnce || !path.StartsWith(_layout.VersionsRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            swappedOnce = true;
+
+            var swapped = Path.Combine(payload, "pgsql", "share", "postgres.bki");
+            File.WriteAllText(swapped, "evil");
+            var manifestPath = Path.Combine(payload, "payload.json");
+            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+            foreach (var file in manifest["files"]!.AsArray())
+            {
+                if (file!["path"]!.GetValue<string>() == "pgsql/share/postgres.bki")
+                {
+                    file["sha256"] = FakePayload.Sha256(swapped);
+                }
+            }
+
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+        };
+
+        var failure = await Should.ThrowAsync<AtriumToolException>(() => Run(payload));
+
+        failure.Code.ShouldBe(AtriumExitCode.Error);
+        swappedOnce.ShouldBeTrue();
+        _services.Log.ShouldBeEmpty();
+        Directory.Exists(_layout.ProgramRoot("1.0.0")).ShouldBeFalse();
+        Directory.EnumerateFileSystemEntries(_layout.VersionsRoot).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Existing_version_folder_of_another_build_is_replaced()
+    {
+        await Run(Payload("1.0.0"));
+        var rebuilt = Payload("1.0.0");
+        File.WriteAllText(Path.Combine(rebuilt, "pgsql", "share", "postgres.bki"), "rebuilt");
+        var manifestPath = Path.Combine(rebuilt, "payload.json");
+        var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+        foreach (var file in manifest["files"]!.AsArray())
+        {
+            if (file!["path"]!.GetValue<string>() == "pgsql/share/postgres.bki")
+            {
+                file["sha256"] = FakePayload.Sha256(Path.Combine(rebuilt, "pgsql", "share", "postgres.bki"));
+            }
+        }
+
+        File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+        await Run(rebuilt);
+
+        File.ReadAllText(Path.Combine(_layout.ProgramRoot("1.0.0"), "pgsql", "share", "postgres.bki")).ShouldBe("rebuilt");
+    }
+
+    private Guid MarkerId() =>
+        System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(_layout.PgData(19), AtriumNames.ClusterMarkerFile)))
+            .RootElement.GetProperty("installId").GetGuid();
+
     private RegistryStore Store() => new(_layout.Root, _log.For<RegistryStore>());
 
     private string Payload(string version)
