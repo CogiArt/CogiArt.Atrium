@@ -6,7 +6,8 @@ namespace Atrium.Tool.Logging;
 
 /// <summary>
 /// Replaces every registered secret (longest first, also without surrounding whitespace), every password assignment such as
-/// Password=, SSL Password=, PGPASSWORD= or "password": and the password of a URI by a mask before a log sink sees the text.
+/// Password=, SSL Password=, PGPASSWORD= or "password": (quoted values may hold any character) and the password of a URI, up to
+/// the last '@' before the host, by a mask before a log sink sees the text.
 /// Components register each secret as soon as they generate or read it.
 /// </summary>
 public sealed partial class SecretRedactor
@@ -46,9 +47,9 @@ public sealed partial class SecretRedactor
         return UriPassword().Replace(result, match => match.Groups[PrefixGroup].Value + Mask);
     }
 
-    [GeneratedRegex("""(?<key>[A-Za-z0-9_.-]*(?:password|passwd|pwd|psw)"?)(?<separator>\s*[=:]\s*)(?:"(?:[^"\]|\.|"")*"?|'(?:[^']|'')*'?|[^;\r\n]*)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""(?<key>[A-Za-z0-9_.-]*(?:password|passwd|pwd|psw)"?)(?<separator>\s*[=:]\s*)(?:"(?:[^"\\]|\\.|"")*"?|'(?:[^']|'')*'?|[^;\r\n]*)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PasswordAssignment();
 
-    [GeneratedRegex("""(?<prefix>[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]*:)[^@\s/]*(?=@)""", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""(?<prefix>[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]*:)\S*(?=@[^@/\s]*(?:[/?#]|\s|$))""", RegexOptions.CultureInvariant)]
     private static partial Regex UriPassword();
 }

@@ -61,4 +61,34 @@ public class SecretRedactorTests
         redacted.ShouldNotContain("hunter2");
         redacted.ShouldContain(SecretRedactor.Mask);
     }
+
+    [TestCase("p/ss")]
+    [TestCase("p@ss")]
+    [TestCase("p:ss")]
+    [TestCase("p%40ss")]
+    [TestCase("p@ss/w:rd")]
+    public void Uri_password_is_masked_up_to_the_last_at_before_the_host(string password)
+    {
+        _redactor.Redact("postgres://pennino:" + password + "@127.0.0.1:5580/pennino")
+            .ShouldBe("postgres://pennino:" + SecretRedactor.Mask + "@127.0.0.1:5580/pennino");
+    }
+
+    [TestCase("\"a.b\"")]
+    [TestCase("\"a:b\"")]
+    [TestCase("\"a(b)c\"")]
+    [TestCase("\"a'b\"")]
+    [TestCase("\"a*b\"")]
+    [TestCase("\"a;b\"")]
+    [TestCase("\"a]b\"")]
+    [TestCase("\"a\\\"b;c\"")]
+    [TestCase("\"a\"\"b;c\"")]
+    [TestCase("'a;b'")]
+    [TestCase("'a''b;c'")]
+    [TestCase("'a\"b;c'")]
+    [TestCase("abc")]
+    public void Password_value_is_masked_completely_and_the_rest_kept(string value)
+    {
+        _redactor.Redact("Host=h;Password=" + value + ";Database=pennino")
+            .ShouldBe("Host=h;Password=" + SecretRedactor.Mask + ";Database=pennino");
+    }
 }
