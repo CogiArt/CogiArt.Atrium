@@ -26,6 +26,8 @@ public sealed class NpgsqlPostgresAdmin(int port, string password, string databa
 
     public Task<object?> ScalarAsync(string sql, CancellationToken cancellationToken) => _inner.ScalarAsync(sql, cancellationToken);
 
+    public Task<IReadOnlyList<string>> FirstColumnAsync(string sql, CancellationToken cancellationToken) => _inner.FirstColumnAsync(sql, cancellationToken);
+
     public static string ConnectionString(int port, string password, string database) =>
         new NpgsqlConnectionStringBuilder
         {

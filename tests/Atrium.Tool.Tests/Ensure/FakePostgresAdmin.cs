@@ -28,6 +28,14 @@ public sealed class FakePostgresAdmin : IPostgresAdmin
         return Task.CompletedTask;
     }
 
+    public Func<string, IReadOnlyList<string>> Column { get; set; } = _ => [];
+
+    public Task<IReadOnlyList<string>> FirstColumnAsync(string sql, CancellationToken cancellationToken)
+    {
+        Statements.Add(sql);
+        return Task.FromResult(Column(sql));
+    }
+
     public Task<object?> ScalarAsync(string sql, CancellationToken cancellationToken)
     {
         Statements.Add(sql);

@@ -7,4 +7,6 @@ public interface IPostgresAdmin
     Task ExecuteAsync(string sql, CancellationToken cancellationToken);
 
     Task<object?> ScalarAsync(string sql, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<string>> FirstColumnAsync(string sql, CancellationToken cancellationToken);
 }

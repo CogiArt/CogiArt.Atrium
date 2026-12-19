@@ -36,7 +36,8 @@ public class RestoreServiceTests
     private string _backup = null!;
     private FakePostgresAdmin _admin = null!;
     private FakeRestorer _restorer = null!;
-    private string _restoredCounts = Counts;
+    private IReadOnlyList<string> _restoredTables = ["public.t"];
+    private long _restoredRows = 3;
 
     [SetUp]
     public async Task SetUp()
@@ -48,9 +49,10 @@ public class RestoreServiceTests
         _b = new Machine(Path.Combine(_root, "b"), _log, _recovery);
         await _a.BackupAsync();
         _backup = Directory.EnumerateFiles(_a.BackupFolder, "*.atrbak").Single();
-        _restoredCounts = Counts;
+        _restoredTables = ["public.t"];
+        _restoredRows = 3;
         _restorer = new FakeRestorer();
-        _admin = new FakePostgresAdmin { Answer = Answer };
+        _admin = new FakePostgresAdmin { Answer = Answer, Column = _ => _restoredTables };
     }
 
     [TearDown]
@@ -149,7 +151,7 @@ public class RestoreServiceTests
     [Test]
     public async Task Row_counts_that_differ_from_the_backup_are_exit_10_and_nothing_is_swapped()
     {
-        _restoredCounts = "{\"public.t\":2}";
+        _restoredRows = 2;
 
         var failure = await Should.ThrowAsync<AtriumToolException>(() => Service(_a).RunAsync(Options(), null, CancellationToken.None));
 
@@ -199,7 +201,7 @@ public class RestoreServiceTests
     {
         _ when sql.Contains("pg_hba_file_rules", StringComparison.Ordinal) => 0L,
         _ when sql.Contains("pg_reload_conf", StringComparison.Ordinal) => true,
-        _ when sql == RestoreSql.RowCounts => _restoredCounts.StartsWith("{\"rows\"", StringComparison.Ordinal) ? System.Text.Json.Nodes.JsonNode.Parse(_restoredCounts)!["rows"]!.ToJsonString() : _restoredCounts,
+        _ when sql.StartsWith("SELECT pg_catalog.count(*) FROM ONLY ", StringComparison.Ordinal) => _restoredRows,
         _ when sql == RestoreSql.LargeObjects => 0L,
         _ => 1,
     };

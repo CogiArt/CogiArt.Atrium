@@ -12,11 +12,11 @@ namespace Atrium.Tool.Restore;
 /// </summary>
 public static class RestoreSql
 {
-    public const string RowCounts =
-        "SELECT pg_catalog.json_object_agg(pg_catalog.format('%I.%I', n.nspname, c.relname), "
-        + "(pg_catalog.xpath('/row/c/text()', pg_catalog.query_to_xml(pg_catalog.format('SELECT pg_catalog.count(*) AS c FROM ONLY %I.%I', n.nspname, c.relname), false, true, '')))[1]::pg_catalog.text::pg_catalog.int8)::pg_catalog.text "
-        + "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid OPERATOR(pg_catalog.=) c.relnamespace "
-        + "WHERE c.relkind OPERATOR(pg_catalog.=) 'r' AND n.nspname OPERATOR(pg_catalog.<>) 'information_schema' AND pg_catalog.left(n.nspname, 3) OPERATOR(pg_catalog.<>) 'pg_'";
+    public const string Tables =
+        "SELECT pg_catalog.format('%I.%I', n.nspname, c.relname) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid OPERATOR(pg_catalog.=) c.relnamespace "
+        + "WHERE c.relkind OPERATOR(pg_catalog.=) 'r' AND n.nspname OPERATOR(pg_catalog.<>) 'information_schema' AND pg_catalog.left(n.nspname, 3) OPERATOR(pg_catalog.<>) 'pg_' ORDER BY 1";
+
+    public static string CountOf(string quotedTable) => $"SELECT pg_catalog.count(*) FROM ONLY {quotedTable}";
 
     public const string LargeObjects = "SELECT pg_catalog.count(*) FROM pg_catalog.pg_largeobject_metadata";
 

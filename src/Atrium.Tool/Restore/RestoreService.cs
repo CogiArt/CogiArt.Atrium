@@ -241,8 +241,12 @@ public sealed class RestoreService(
 
     private static async Task VerifyAsync(IPostgresAdmin restored, JsonNode counts, CancellationToken cancellationToken)
     {
-        var rows = (await restored.ScalarAsync(RestoreSql.RowCounts, cancellationToken).ConfigureAwait(false)) as string;
-        var actual = rows is null ? new JsonObject() : JsonNode.Parse(rows)!.AsObject();
+        var actual = new JsonObject();
+        foreach (var table in await restored.FirstColumnAsync(RestoreSql.Tables, cancellationToken).ConfigureAwait(false))
+        {
+            actual[table] = Convert.ToInt64(await restored.ScalarAsync(RestoreSql.CountOf(table), cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
+        }
+
         var expected = counts["rows"]!.AsObject();
         var mismatches = expected.Select(pair => pair.Key).Union(actual.Select(pair => pair.Key))
             .Where(table => (long?)expected[table] != (long?)actual[table]).ToList();

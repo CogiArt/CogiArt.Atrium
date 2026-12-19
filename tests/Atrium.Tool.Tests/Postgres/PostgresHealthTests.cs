@@ -37,6 +37,8 @@ public class PostgresHealthTests
 
         public Task ExecuteAsync(string sql, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<IReadOnlyList<string>> FirstColumnAsync(string sql, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<object?> ScalarAsync(string sql, CancellationToken cancellationToken)
         {
             Probes++;
