@@ -13,6 +13,7 @@ public static class AtriumPaths
     public const string PgDataFolder = "pgdata";
     public const string SttModelsFolder = "stt-models";
     public const string BackupsFolder = "backups";
+    public const string AppKeyExtension = ".key";
     public const string AppMadeFolder = "app-made";
     public const string LogsFolder = "logs";
     public const string AppKeysFolder = "app-keys";

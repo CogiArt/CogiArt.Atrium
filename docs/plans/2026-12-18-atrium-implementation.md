@@ -575,6 +575,11 @@ Refine step first (signatures into this file). Tasks:
 
 ## P4 Backups, restore, recovery key, keyhelper (W5, W6; size L)
 
+**Gate from the Task 2.2 review (2026-12-19):** `backups\<app>\app-made\` is writable by the app's service account and is untrusted input.
+Every elevated job (prune, index rebuild, re-wrap on `rotate-recovery-key`, restore) enumerates and opens entries there with a per-entry
+reparse-point check on the opened handle (no check-then-use), never overwrites a file there without that check, and parses backup files
+from there as untrusted data.
+
 Refine step first. Tasks 4.1-4.3 depend only on P0 and may run in parallel with P2/P3.
 
 - **4.1 `Atrium.Backup.Format`: chunked AEAD stream** (M, U, **[SEC]**): `AtrbakWriter`/`AtrbakReader`, AES-256-GCM, 1 MiB chunks,
@@ -623,6 +628,8 @@ Refine step first. Tasks 4.1-4.3 depend only on P0 and may run in parallel with 
   `App_cannot_connect_to_other_db`, `Secrets_env_file_0640_root_appgroup`.
 - **5.3** (S, L, [ARCH]) `atrium-speech.service` (user `atrium-speech`), `atrium-backup.timer` (`Persistent=true`, `OnCalendar=*-*-* 02:10`, `RandomizedDelaySec=40m`),
   cron fallback when no systemd. Unit `Description=` from `LANG`.
+- **5.2a** Gate from the Task 2.2 review: `FileModeProtector` stores app keys unencrypted; it may only be used once 5.2 enforces
+  `/etc/atrium/admin` 0700 and the key files 0600 (test L `App_key_files_are_0600_in_a_0700_folder`).
 - **5.4** (S, L) CI job `linux` running the spec §10 cases (A/B, uninstall, backup/restore, new-machine restore).
 - **5.5** (S, L, **[SEC]**) Owner decision 2026-12-19: Pennino's server mode runs on the **same** Linux server as Distill (order: Distill moves
   to Atrium first, owner-gated, then Pennino joins). Test L `Two_apps_with_key_rings_on_one_server`: register `distill` and `pennino`,

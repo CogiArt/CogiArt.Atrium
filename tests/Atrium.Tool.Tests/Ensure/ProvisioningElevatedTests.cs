@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Atrium.Tool.Apps;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Logging;
+using Atrium.Tool.Paths;
 using Atrium.Tool.Platform.Windows;
 using Atrium.Tool.Postgres;
 using Atrium.Tool.Secrets;
@@ -241,6 +242,33 @@ public class ProvisioningElevatedTests
         var old = await Should.ThrowAsync<PostgresException>(() => AppScalar(port, _appA!, "ita", "SELECT 1"));
         old.SqlState.ShouldBe(PostgresErrorCodes.InvalidPassword);
     }
+
+    [Test]
+    [Order(12)]
+    public void App_backup_folders_let_the_service_account_read_its_backups_and_write_only_app_made()
+    {
+        var layout = new WindowsAtriumLayout(_root, _root + "-program");
+        var service = new System.Security.Principal.SecurityIdentifier(WellKnownSids.LocalService);
+
+        AppBackupFolders.Ensure(layout, AppId.Parse("ita"), service.Value, new WindowsAclWriter());
+
+        var appFolder = layout.Backups(AppId.Parse("ita"));
+        RightsOf(appFolder, service).ShouldBe(System.Security.AccessControl.FileSystemRights.ReadAndExecute);
+        RightsOf(Path.Combine(appFolder, "app-made"), service).HasFlag(System.Security.AccessControl.FileSystemRights.Modify).ShouldBeTrue();
+        foreach (var folder in new[] { appFolder, Path.Combine(appFolder, "app-made") })
+        {
+            RightsOf(folder, new System.Security.Principal.SecurityIdentifier(WellKnownSids.Users)).ShouldBe(default);
+            RightsOf(folder, new System.Security.Principal.SecurityIdentifier(WellKnownSids.AuthenticatedUsers)).ShouldBe(default);
+        }
+    }
+
+    private static System.Security.AccessControl.FileSystemRights RightsOf(string folder, System.Security.Principal.SecurityIdentifier sid) =>
+        new DirectoryInfo(folder).GetAccessControl()
+            .GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
+            .Cast<System.Security.AccessControl.FileSystemAccessRule>()
+            .Where(rule => rule.IdentityReference == sid && rule.AccessControlType == System.Security.AccessControl.AccessControlType.Allow)
+            .Aggregate(default(System.Security.AccessControl.FileSystemRights), (rights, rule) => rights | rule.FileSystemRights)
+            & ~System.Security.AccessControl.FileSystemRights.Synchronize;
 
     private (int Port, NpgsqlPostgresAdmin Admin) ClusterAdmin()
     {

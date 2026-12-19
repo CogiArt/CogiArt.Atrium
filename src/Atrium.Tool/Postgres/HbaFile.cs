@@ -14,8 +14,6 @@ public static class HbaFile
 {
     public const string FileName = "pg_hba.conf";
 
-    private const string PartialSuffix = ".partial";
-
     public static HbaEntry AdminEntry { get; } = new(NpgsqlPostgresAdmin.MaintenanceDatabase, AtriumNames.AdminRole);
 
     public static byte[] Read(string dataDir)
@@ -33,7 +31,7 @@ public static class HbaFile
     private static void Replace(string dataDir, byte[] content)
     {
         var path = PathOf(dataDir);
-        var partial = path + PartialSuffix;
+        var partial = path + AtriumNames.PartialSuffix;
         PathGuard.EnsureNoReparsePoint(path);
         PathGuard.EnsureNoReparsePoint(partial);
         File.WriteAllBytes(partial, content);
