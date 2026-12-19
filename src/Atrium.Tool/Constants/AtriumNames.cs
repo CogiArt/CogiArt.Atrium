@@ -27,6 +27,7 @@ public static class AtriumNames
     public const string RestoreJob = "atrium-restore";
     public const string LinuxClusterName = "atrium";
     public const string ProvisioningMutex = "Global\\Atrium.Provisioning";
+    public const string NightlyTask = @"\Atrium\Nightly backup";
     public const string BackupMutex = "Global\\Atrium.Backup";
     public const string ModelsMutex = "Global\\Atrium.Models";
     public const string KeyHelperMutex = "Global\\Atrium.KeyHelper";

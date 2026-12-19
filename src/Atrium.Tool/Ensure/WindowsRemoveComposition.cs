@@ -9,6 +9,7 @@ using Atrium.Tool.Locking;
 using Atrium.Tool.Logging;
 using Atrium.Tool.Paths;
 using Atrium.Tool.Platform.Windows;
+using Atrium.Tool.Processes;
 using Atrium.Tool.Registry;
 using Microsoft.Extensions.Logging;
 
@@ -59,6 +60,7 @@ public static class WindowsRemoveComposition
         new RegistryStore(layout.Root, factory.CreateLogger<RegistryStore>()),
         new WindowsServiceManager(),
         new ArpEntryWriter(),
+        new WindowsTaskScheduler(new ProcessRunner(factory.CreateLogger<ProcessRunner>()), Path.Combine(layout.Admin, "task-work")),
         new WindowsProgramFilesRemover(factory.CreateLogger<WindowsProgramFilesRemover>()),
         new WindowsAclWriter(),
         output,

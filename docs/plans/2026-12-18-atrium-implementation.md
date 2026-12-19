@@ -702,6 +702,10 @@ first and the finished file is header + body (two passes, extra disk only while 
   `pg_restore --no-owner --role=<approle>`, verify (checksum, row counts, migration table present) → swap by rename, old kept as
   `<db>_prerestore_<ts>`; exit 10 on verify failure (DB unchanged), exit 9 on wrong recovery key. Tests (spec §10): `New_machine_restore_with_recovery_key`
   (CI: second fresh job downloads only the `.atrbak` artifact), `Corrupt_dump_leaves_db_unchanged_exit_10`.
+- **4.6a Retained database safety backup** (S, U+E, PC 1 request 2026-12-19): `unregister-app` without `--delete-data` takes an automatic
+  `pre-delete` backup of the app BEFORE the rename to a retained DB (the app is still registered, so the backup role still has its hba line;
+  a retained DB has none and nightly skips it). A failed backup stops the unregister with exit 1 and changes nothing. Test:
+  `Unregister_keep_takes_a_pre_delete_backup_first`, `Failed_backup_stops_unregister`.
 - **4.7 Recovery key at interactive setup + rotation** (M, U+E, **[SEC]**): `ensure --recovery-key interactive|defer` (Inno passes
   `defer` when silent); `rotate-recovery-key` re-wraps wrap 2 for every backup whose wrap 1 opens, lists cases (a)-(d) of §8.10. Tests:
   `Silent_setup_sets_state_missing`, `Rotation_then_restore_with_new_key`, `Old_key_opens_unrotated_copy`, `Backup_without_machine_key_listed_not_rewrapped`.

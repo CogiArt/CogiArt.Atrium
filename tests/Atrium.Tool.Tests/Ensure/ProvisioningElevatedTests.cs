@@ -707,6 +707,22 @@ public class ProvisioningElevatedTests
         JsonNode.Parse(output)!["installId"].ShouldNotBeNull();
     }
 
+    [Test]
+    [Order(5)]
+    public void Nightly_backup_task_exists_runs_as_system_and_calls_backup_all()
+    {
+        var start = new ProcessStartInfo("schtasks.exe", ["/Query", "/TN", AtriumNames.NightlyTask, "/XML"]) { UseShellExecute = false, RedirectStandardOutput = true };
+        using var process = Process.Start(start)!;
+        var xml = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+
+        process.ExitCode.ShouldBe(0, xml);
+        xml.ShouldContain("S-1-5-18");
+        xml.ShouldContain("backup --all --reason nightly");
+        xml.ShouldContain("02:30:00");
+        xml.ShouldContain("atrium.exe");
+    }
+
     private (int Code, string Output) AtriumAsBasicUser(params string[] args)
     {
         var folder = Path.Combine(ElevatedTestGate.Root + "-basic", Guid.NewGuid().ToString("N"));

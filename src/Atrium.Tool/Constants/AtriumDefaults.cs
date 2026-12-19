@@ -17,6 +17,7 @@ public static class AtriumDefaults
     public const int ModelsLockWaitMinutes = 90;
     public const int BackupLockWaitMinutes = 240;
     public const int DumpTimeoutHours = 6;
+    public const int TaskCommandSeconds = 60;
     public const int ToolVersionTimeoutSeconds = 10;
     public const int SnapshotConnectSeconds = 10;
     public const int RecentProtectedHours = 24;

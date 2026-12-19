@@ -45,6 +45,7 @@ public static class WindowsEnsureComposition
             services,
             acl,
             new ArpEntryWriter(),
+            new WindowsTaskScheduler(new ProcessRunner(Logger<ProcessRunner>(log)), Path.Combine(layout.Admin, "task-work")),
             new EventLogSource(),
             new LegacyDistillDetector(services.Exists, Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)),
             new TcpPortProbe(),

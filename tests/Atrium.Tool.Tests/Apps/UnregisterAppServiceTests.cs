@@ -455,6 +455,7 @@ public class UnregisterAppServiceTests
         _store,
         _services,
         _arp,
+        new Ensure.FakeTaskScheduler(),
         _programFiles,
         _acl,
         TextWriter.Null,

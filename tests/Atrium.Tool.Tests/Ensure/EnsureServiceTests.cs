@@ -25,6 +25,7 @@ public class EnsureServiceTests
     private WindowsAtriumLayout _layout = null!;
     private FakeServiceManager _services = null!;
     private FakeArpEntryWriter _arp = null!;
+    private readonly FakeTaskScheduler _tasks = new();
     private FakeEventLogSource _events = null!;
     private FakeAclWriter _acl = null!;
     private FakeProcessRunner _runner = null!;
@@ -80,6 +81,7 @@ public class EnsureServiceTests
         service.Account.ShouldBe("NT AUTHORITY\\NetworkService");
         service.BinaryPathWithArgs.ShouldContain("pg_ctl.exe\" runservice -N \"AtriumPostgres\" -D \"" + _layout.PgData(19) + "\"");
         _services.Running.ShouldContain(AtriumNames.PostgresService);
+        _tasks.NightlyTool.ShouldBe(Path.Combine(_layout.ProgramRoot("1.0.0"), "tool", "atrium.exe"));
         _arp.Entry!.DisplayVersion.ShouldBe("1.0.0");
         _arp.Entry.UninstallString.ShouldBe("\"" + Path.Combine(_layout.ProgramRoot("1.0.0"), "tool", "atrium.exe") + "\" remove");
         _events.Registrations.ShouldBe(1);
@@ -581,7 +583,7 @@ public class EnsureServiceTests
     private Task<EnsureOutcome> Run(
         string payload, string? language = null, string? appHint = null, bool allowLegacy = false, bool relabel = false, int? firstPortFree = null)
     {
-        var platform = new EnsurePlatform(_services, _acl, _arp, _events, _legacy, _probe, _ => _portOwner, new FakeSpeechProbe());
+        var platform = new EnsurePlatform(_services, _acl, _arp, _tasks, _events, _legacy, _probe, _ => _portOwner, new FakeSpeechProbe());
         var service = new EnsureService(
             _layout,
             Rid,

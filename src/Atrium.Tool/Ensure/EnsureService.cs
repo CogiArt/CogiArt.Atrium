@@ -129,6 +129,7 @@ public sealed class EnsureService(
             : registry?.Stt;
 
         var tool = Path.Combine(versionDir, AtriumPaths.PayloadToolFolder, AtriumPaths.PayloadToolExecutable);
+        platform.Tasks.EnsureNightlyBackup(tool);
         platform.Arp.Write(new ArpEntry(manifest.AtriumVersion, $"\"{tool}\" {RemoveCommand.Name}", versionDir));
         platform.EventSource.EnsureRegistered();
         store.Write(NextRegistry(registry, manifest, installId, port, binDir, speech));

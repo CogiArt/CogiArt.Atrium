@@ -12,12 +12,14 @@ namespace Atrium.Tool.Ensure;
 /// <summary>
 /// Operating-system services ensure works through, replaceable by fakes in unit tests.
 /// </summary>
+/// <param name="Tasks">Creates the nightly backup task.</param>
 /// <param name="PortOwner">Name of the service or process listening on a port, or null when unknown.</param>
 /// <param name="SpeechProbe">HTTP checks against the local speech service.</param>
 public sealed record EnsurePlatform(
     IServiceManager Services,
     IAclWriter Acl,
     IArpEntryWriter Arp,
+    ITaskScheduler Tasks,
     IEventLogSource EventSource,
     ILegacyDistillDetector LegacyDistill,
     IPortProbe PortProbe,
