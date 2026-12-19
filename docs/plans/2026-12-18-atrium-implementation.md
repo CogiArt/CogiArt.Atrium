@@ -716,6 +716,11 @@ first and the finished file is header + body (two passes, extra disk only while 
   (E, UI automation), `No_new_file_and_no_key_in_log` (file system diff of `%TEMP%`, ProgramData, logs; log has fingerprint only),
   `Second_instance_only_focuses_first` (mutex `Global\Atrium.KeyHelper`; no second key in registry), `Confirmed_state_creates_nothing`
   (PC2-18). Printing via a print dialog the user opens is allowed. No start-menu entry.
+- **Status 2026-12-19:** 4.1-4.9 and 4.6a done, CI green on all jobs (x64 + arm64). Owner/PC 1 list from P4: (1) glance at the key helper window on a real
+  desktop (no UI test exists; UAC prompt, label shows the key, confirm); (2) not done, review item 6 (low): idle timeout and screen-capture exclusion for
+  the key window; (3) known gaps recorded in the knowledge entry `atrium/atrium-backup-recovery-key-2026-12-19.md` (restore falls back only on the first
+  recovery wrap, no self-heal between the two renames, rotation killed between save and re-wrap); (4) `status` exits 12 while no recovery key exists, so
+  any health check that treats non-zero as broken must read the JSON; (5) the NuGet package is built in CI (`pack-format`) and never published.
 - **Done P4:** CI: nightly run, same-machine restore, new-machine restore, rotation, RLS + large object, keyhelper tests on x64 and arm64.
 
 ## P5 Linux native (W8; size M) — tiers L only (PC 2 cannot test; CI `ubuntu-latest`, manual via PC 1 on Hostinger)
@@ -736,6 +741,12 @@ first and the finished file is header + body (two passes, extra disk only while 
   each with its own OS user, key ring folder and certificate; each app reaches only its own DB (peer auth), cannot read the other's
   secrets env file, key ring or certificate; a backup of one contains only its own key ring section; unregistering one leaves the other
   running.
+- **Status 2026-12-19 (PC 2):** done and in CI (ubuntu): `LinuxAtriumLayout` (spec 8.2 table), `SystemdUnits` (own postgres unit, speech unit, backup
+  service + timer), `PgIdentWriter` (map `atrium`), `installer/linux/install.sh` with `shellcheck` in CI. **Not done, and not a small slice:** the Linux
+  `ensure`/`register-app`/`backup`/`restore`/`status` wiring. The Windows abstractions (`ServiceSpec` with a binary path + account, `AclSpec` with SIDs,
+  `ITaskScheduler` with task XML) do not map onto systemd/chmod/chown, so Linux needs its own `LinuxEnsureService` (cluster via `pg_createcluster`,
+  units via `systemctl`, `chown`/`chmod` for 5.2a, peer auth through `PgIdentWriter`) and a real Linux host to test the cluster steps (CI `ubuntu-latest`
+  has `postgresql-common`, so most of it can run there). Needs from PC 1: nothing before that; the manual Hostinger run comes at the end.
 - **Done P5:** CI `linux` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
 
 ## P6 Docker (W9; size M) — tier D only
