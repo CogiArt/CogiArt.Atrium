@@ -37,6 +37,7 @@ namespace Atrium.Tool.Backup;
 /// <param name="acl">Sets the administrator-only ACL of the work folder.</param>
 /// <param name="time">Clock for file names and retention.</param>
 /// <param name="logger">Progress log.</param>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class BackupService(
     AtriumLayout layout,
     IProvisioningLock provisioningLock,
@@ -139,6 +140,7 @@ public sealed class BackupService(
         var final = Path.Combine(folder, name.FileName);
         var partial = final + PartialSuffix;
         var dumpPath = Path.Combine(WorkPath(), Guid.NewGuid().ToString("N") + DumpSuffix);
+        List<SectionSource> sources = [];
         try
         {
             if (File.Exists(final))
@@ -149,7 +151,7 @@ public sealed class BackupService(
             var result = await snapshot.TakeAsync(app, registry.Postgres, dumpPath, cancellationToken).ConfigureAwait(false);
             var keys = new BackupKeys(app.Id, machineKeys.Current(), appKeys.GetOrCreate(appId), registry.Backup.RecoveryKey);
             var dataKey = RandomNumberGenerator.GetBytes(BackupFormatConstants.KeySizeBytes);
-            var sources = Sources(app, dumpPath, result, out var certificate);
+            var certificate = Sources(app, dumpPath, result, sources);
             var certificateKey = certificate ? RandomNumberGenerator.GetBytes(BackupFormatConstants.KeySizeBytes) : null;
             var template = new BackupHeader(
                 BackupFormatConstants.HeaderFormatVersion,
@@ -165,31 +167,31 @@ public sealed class BackupService(
                 []);
             using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                AtrbakFileWriter.Write(output, template, dataKey, certificateKey, sources, CreateTemp);
+                AtrbakFileWriter.Write(output, template, dataKey, certificateKey, [.. sources], CreateTemp);
                 output.Flush(true);
             }
 
             Verify(partial, keys.Machine.Key);
             File.Move(partial, final);
-            Prune(folder, app.Id, registry.Backup.RetentionDays);
-            Prune(Path.Combine(folder, AtriumPaths.AppMadeFolder), app.Id, registry.Backup.RetentionDays);
-            RewriteIndex(folder, app.Id, final, verified: true);
+            FinishQuietly(folder, app.Id, final, registry.Backup.RetentionDays);
             logger.LogInformation("Backed up {App} as {File}.", app.Id, name.FileName);
         }
         finally
         {
+            foreach (var source in sources)
+            {
+                source.Plaintext.Dispose();
+            }
+
             DeleteQuietly(dumpPath);
             DeleteQuietly(partial);
         }
     }
 
-    private SectionSource[] Sources(AppEntry app, string dumpPath, SnapshotResult result, out bool certificate)
+    private bool Sources(AppEntry app, string dumpPath, SnapshotResult result, List<SectionSource> sources)
     {
-        var sources = new List<SectionSource>
-        {
-            new("dump", AtrbakFileWriter.DataKeyName, new FileStream(dumpPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan)),
-            new("counts", AtrbakFileWriter.DataKeyName, new MemoryStream(result.CountsJson)),
-        };
+        sources.Add(new("dump", AtrbakFileWriter.DataKeyName, new FileStream(dumpPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan)));
+        sources.Add(new("counts", AtrbakFileWriter.DataKeyName, new MemoryStream(result.CountsJson)));
         var packer = new FolderPacker(logger);
         if (app.KeyringDir is { } keyring && Directory.Exists(keyring))
         {
@@ -197,7 +199,7 @@ public sealed class BackupService(
             sources.Add(new SectionSource("keyring", AtrbakFileWriter.DataKeyName, new MemoryStream(packer.PackFolder(keyring))));
         }
 
-        certificate = app.KeyringCertFile is { } cert && app.KeyringCertPasswordFile is { } password && File.Exists(cert) && File.Exists(password);
+        var certificate = app.KeyringCertFile is { } cert && app.KeyringCertPasswordFile is { } password && File.Exists(cert) && File.Exists(password);
         if (certificate)
         {
             PathGuard.EnsureNoReparsePoint(app.KeyringCertFile!);
@@ -206,7 +208,7 @@ public sealed class BackupService(
                 "certificate", AtrbakFileWriter.CertificateKeyName, new MemoryStream(packer.PackFiles([(CertificateEntry, app.KeyringCertFile!), (PasswordEntry, app.KeyringCertPasswordFile!)]))));
         }
 
-        return [.. sources];
+        return certificate;
     }
 
     private static KeyWraps WrapsFor(BackupKeys keys, byte[] key, bool includeApp)
@@ -247,14 +249,14 @@ public sealed class BackupService(
         }
     }
 
-    private void RewriteIndex(string folder, string app, string verifiedFile, bool verified)
+    private void RewriteIndex(string folder, string app, string verifiedFile)
     {
         var previous = BackupIndexStore.Read(folder, app);
         var rebuilt = BackupIndexStore.Rebuild(folder, app, previous, WrapKindsOf);
         var name = Path.GetFileName(verifiedFile);
         BackupIndexStore.Write(folder, rebuilt with
         {
-            Backups = [.. rebuilt.Backups.Select(entry => verified && entry.File == name ? entry with { VerifyState = BackupIndexStore.Verified } : entry)],
+            Backups = [.. rebuilt.Backups.Select(entry => entry.File == name ? entry with { VerifyState = BackupIndexStore.Verified } : entry)],
         });
     }
 
@@ -266,7 +268,7 @@ public sealed class BackupService(
             var header = HeaderJson.Parse(Atrium.Backup.Format.Header.HeaderCodec.Read(input));
             return [.. header.DataKey.Wraps.Select(wrap => wrap.Kind).Distinct()];
         }
-        catch (Exception failure) when (failure is InvalidDataException or IOException)
+        catch (Exception failure) when (failure is InvalidDataException or IOException or System.Text.Json.JsonException)
         {
             return null;
         }
@@ -279,6 +281,7 @@ public sealed class BackupService(
             return;
         }
 
+        PathGuard.EnsureNoReparsePoint(folder);
         var files = new List<BackupFileName>();
         foreach (var path in Directory.EnumerateFiles(folder, "*" + AtriumNames.BackupFileExtension))
         {
@@ -296,13 +299,28 @@ public sealed class BackupService(
         }
     }
 
+    private void FinishQuietly(string folder, string app, string final, int retentionDays)
+    {
+        try
+        {
+            RewriteIndex(folder, app, final);
+            Prune(folder, app, retentionDays);
+            Prune(Path.Combine(folder, AtriumPaths.AppMadeFolder), app, retentionDays);
+            RewriteIndex(folder, app, final);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or AtriumToolException)
+        {
+            logger.LogWarning(failure, "The backup {File} was written, but the index or the cleanup of old backups failed: {Message}", Path.GetFileName(final), failure.Message);
+        }
+    }
+
     private static void DeleteQuietly(string path)
     {
         try
         {
             File.Delete(path);
         }
-        catch (IOException)
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
         }
     }

@@ -25,6 +25,8 @@ public abstract class AtriumLayout
 
     public abstract string ModelsLockFile { get; }
 
+    public abstract string BackupLockFile { get; }
+
     public abstract string BackupsRoot { get; }
 
     public abstract string PgDataRoot { get; }

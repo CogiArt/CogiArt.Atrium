@@ -58,6 +58,8 @@ public sealed partial class WindowsAtriumLayout : AtriumLayout
 
     public override string ModelsLockFile => Path.Combine(_data, AtriumPaths.ModelsLockFile);
 
+    public override string BackupLockFile => Path.Combine(_data, AtriumPaths.BackupLockFile);
+
     public override string BackupsRoot => Path.Combine(_data, AtriumPaths.BackupsFolder);
 
     public override string PgDataRoot => Path.Combine(_data, AtriumPaths.PgDataFolder);

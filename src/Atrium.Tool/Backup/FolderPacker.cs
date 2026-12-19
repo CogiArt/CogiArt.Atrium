@@ -13,6 +13,7 @@ namespace Atrium.Tool.Backup;
 /// with a warning). A name never leaves the zip's root.
 /// </summary>
 /// <param name="logger">Reports what was skipped.</param>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class FolderPacker(ILogger logger)
 {
     public byte[] PackFolder(string folder)
@@ -21,7 +22,7 @@ public sealed class FolderPacker(ILogger logger)
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
             var budget = new Budget();
-            AddFolder(zip, new DirectoryInfo(folder), string.Empty, budget);
+            AddFolder(zip, new DirectoryInfo(folder), string.Empty, budget, 0);
         }
 
         return buffer.ToArray();
@@ -42,17 +43,29 @@ public sealed class FolderPacker(ILogger logger)
         return buffer.ToArray();
     }
 
-    private void AddFolder(ZipArchive zip, DirectoryInfo folder, string prefix, Budget budget)
+    private void AddFolder(ZipArchive zip, DirectoryInfo folder, string prefix, Budget budget, int depth)
     {
+        if (depth > AtriumDefaults.MaxKeyringDepth)
+        {
+            logger.LogWarning("Skipped a folder in the key ring folder: it is nested too deep.");
+            return;
+        }
+
         foreach (var entry in folder.EnumerateFileSystemInfos())
         {
+            if (++budget.Entries > AtriumDefaults.MaxKeyringFiles)
+            {
+                logger.LogWarning("Stopped reading the key ring folder: it has too many entries.");
+                return;
+            }
+
             if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint) || entry.LinkTarget is not null)
             {
                 logger.LogWarning("Skipped {Entry} in the key ring folder: it is a junction or link.", entry.Name);
             }
             else if (entry is DirectoryInfo directory)
             {
-                AddFolder(zip, directory, prefix + directory.Name + "/", budget);
+                AddFolder(zip, directory, prefix + directory.Name + "/", budget, depth + 1);
             }
             else if (entry is FileInfo file)
             {
@@ -76,15 +89,38 @@ public sealed class FolderPacker(ILogger logger)
         }
 
         using var input = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (!FinalPath.IsExpected(input.SafeFileHandle, file.FullName))
+        {
+            logger.LogWarning("Skipped {File}: its real path is not where it was expected.", name);
+            return;
+        }
+
         using var output = zip.CreateEntry(name, CompressionLevel.Optimal).Open();
-        input.CopyTo(output);
+        var remaining = AtriumDefaults.MaxKeyringBytes - budget.Bytes;
+        var copied = CopyAtMost(input, output, remaining);
         budget.Files++;
-        budget.Bytes += file.Length;
+        budget.Bytes += copied;
+    }
+
+    private static long CopyAtMost(Stream input, Stream output, long limit)
+    {
+        var buffer = new byte[AtriumDefaults.CopyBufferBytes];
+        long total = 0;
+        int read;
+        while (total < limit && (read = input.Read(buffer, 0, (int)Math.Min(buffer.Length, limit - total))) > 0)
+        {
+            output.Write(buffer, 0, read);
+            total += read;
+        }
+
+        return total;
     }
 
     private sealed class Budget
     {
         public int Files { get; set; }
+
+        public int Entries { get; set; }
 
         public long Bytes { get; set; }
     }

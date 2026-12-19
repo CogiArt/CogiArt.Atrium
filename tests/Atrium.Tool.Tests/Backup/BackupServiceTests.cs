@@ -21,6 +21,7 @@ namespace Atrium.Tool.Tests.Backup;
 
 [TestFixture]
 [Platform("Win")]
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public class BackupServiceTests
 {
     private const string App = "pennino";

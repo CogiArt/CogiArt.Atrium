@@ -25,12 +25,14 @@ public sealed class MachineKeyStore(AtriumLayout layout, IKeyProtector protector
     {
         var folder = Folder();
         var newest = Directory.Exists(folder)
-            ? Directory.EnumerateFiles(folder, IdPrefix + "*" + AtriumPaths.AppKeyExtension).Select(Path.GetFileNameWithoutExtension).OfType<string>().OrderBy(id => id, StringComparer.Ordinal).LastOrDefault()
+            ? Directory.EnumerateFiles(folder, IdPrefix + "*" + AtriumPaths.AppKeyExtension).Select(Path.GetFileNameWithoutExtension).OfType<string>().Where(IsId).OrderBy(NumberOf).LastOrDefault()
             : null;
         return newest is null ? Create(IdPrefix + "1") : (newest, Read(newest));
     }
 
     public byte[]? Find(string id) => IsId(id) && File.Exists(PathOf(id)) ? Read(id) : null;
+
+    private static int NumberOf(string id) => int.Parse(id.AsSpan(IdPrefix.Length), System.Globalization.CultureInfo.InvariantCulture);
 
     private static bool IsId(string id) => id.StartsWith(IdPrefix, StringComparison.Ordinal) && id.Skip(IdPrefix.Length).All(char.IsAsciiDigit) && id.Length > IdPrefix.Length;
 

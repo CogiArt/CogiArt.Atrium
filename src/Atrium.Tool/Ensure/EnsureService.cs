@@ -121,6 +121,7 @@ public sealed class EnsureService(
         await PostgresHealth.WaitUntilHealthyAsync(admin, HealthTimeout, HealthInterval, cancellationToken).ConfigureAwait(false);
         await admin.ExecuteAsync(BackupRoleSql.Create, cancellationToken).ConfigureAwait(false);
         await admin.ExecuteAsync(BackupRoleSql.GrantReadAll, cancellationToken).ConfigureAwait(false);
+        await admin.ExecuteAsync(BackupRoleSql.EnableLogin(ScramVerifier.Create(BackupPassword())), cancellationToken).ConfigureAwait(false);
         var speech = manifest.Stt is { } stt
             ? await new SpeechServiceProvisioner(
                     layout, platform.Services, platform.Acl, platform.PortProbe, platform.PortOwner, platform.SpeechProbe, displayNames, redactor, logger)
@@ -137,6 +138,26 @@ public sealed class EnsureService(
         output.WriteLine($"{outcome.ToString().ToLowerInvariant()} Atrium {manifest.AtriumVersion}");
         logger.LogInformation("Atrium {Version} {Outcome}; PostgreSQL on port {Port}.", manifest.AtriumVersion, outcome, port);
         return outcome;
+    }
+
+    private const int MinimumPasswordLength = 32;
+
+    private string BackupPassword()
+    {
+        var path = Path.Combine(layout.Admin, AtriumPaths.PgBackupFile);
+        if (File.Exists(path))
+        {
+            var existing = SecretFile.Read(path);
+            if (existing.Length >= MinimumPasswordLength)
+            {
+                redactor.Register(existing);
+                return existing;
+            }
+        }
+
+        var created = PasswordGenerator.New(redactor);
+        SecretFile.Write(path, created);
+        return created;
     }
 
     private void PrepareFolders()

@@ -48,6 +48,9 @@ public static partial class AppSqlBuilder
     public static string SetPassword(string role, string verifier) =>
         $"ALTER ROLE {SqlIdentifier.Quoted(role)} PASSWORD {VerifierLiteral(verifier)}";
 
+    public static string SetLoginPassword(string role, string verifier) =>
+        $"ALTER ROLE {SqlIdentifier.Quoted(role)} LOGIN PASSWORD {VerifierLiteral(verifier)}";
+
     public static string CreateDatabase(string database, string role) =>
         $"CREATE DATABASE {SqlIdentifier.Quoted(database)} OWNER {SqlIdentifier.Quoted(role)} TEMPLATE template0";
 

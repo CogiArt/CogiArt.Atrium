@@ -16,8 +16,13 @@ public static class AtriumDefaults
     public const int LockWaitMinutes = 10;
     public const int ModelsLockWaitMinutes = 90;
     public const int BackupLockWaitMinutes = 240;
+    public const int DumpTimeoutHours = 6;
+    public const int ToolVersionTimeoutSeconds = 10;
+    public const int SnapshotConnectSeconds = 10;
     public const int RecentProtectedHours = 24;
     public const int MaxKeyringFiles = 5000;
+    public const int MaxKeyringDepth = 32;
+    public const int CopyBufferBytes = 81920;
     public const long MaxKeyringBytes = 256L * 1024 * 1024;
     public const int ModelInstallTimeoutMinutes = 60;
     public const int ModelProgressSeconds = 30;

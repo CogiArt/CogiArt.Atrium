@@ -19,6 +19,7 @@ public static class AtriumPaths
     public const string AppKeysFolder = "app-keys";
     public const string BackupKeyringFolder = "backup-keyring";
     public const string PgSuperuserFile = "pg-superuser";
+    public const string PgBackupFile = "pg-backup";
     public const string SpeechFolder = "speech";
     public const string SpeechAdminTokenFile = "admin-token";
     public const string SpeechClientsFile = "clients";
