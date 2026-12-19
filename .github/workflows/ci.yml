@@ -40,6 +40,33 @@ jobs:
       - name: Unit tests
         run: dotnet test Atrium.slnx -c Release --no-build --filter "TestCategory!=Elevated"
 
+  pack-format:
+    name: pack-format (never published)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Pack
+        run: dotnet pack src/Atrium.Backup.Format/Atrium.Backup.Format.csproj -c Release -o nupkg
+      - name: Check the package has no dependencies
+        run: |
+          set -e
+          package=$(ls nupkg/*.nupkg | grep -v symbols | head -n 1)
+          unzip -p "$package" '*.nuspec' > nuspec.xml
+          if grep -q '<dependency ' nuspec.xml; then echo "The package declares a dependency"; cat nuspec.xml; exit 1; fi
+          ls -l nupkg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atrium-backup-format-nupkg
+          path: nupkg/*.nupkg
+          if-no-files-found: error
+          retention-days: 14
+
   publish-tool:
     name: publish-tool (${{ matrix.rid }})
     strategy:
