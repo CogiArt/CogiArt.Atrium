@@ -13,7 +13,6 @@ namespace Atrium.Tool.Backup;
 /// with a warning). A name never leaves the zip's root.
 /// </summary>
 /// <param name="logger">Reports what was skipped.</param>
-[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class FolderPacker(ILogger logger)
 {
     public byte[] PackFolder(string folder)

@@ -168,6 +168,42 @@ public class LinuxClusterElevatedTests
         }
     }
 
+    [Test]
+    public async Task Backup_of_one_app_writes_a_verified_encrypted_file_with_root_only_keys()
+    {
+        var envFolder = "/etc/atrium-test-apps";
+        Directory.CreateDirectory(envFolder);
+        _runner.Run("useradd", ["--system", "--no-create-home", "--shell", "/usr/sbin/nologin", "distillsvc"], Wait);
+        try
+        {
+            EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+            RegisterService().RunAsync(Atrium.Tool.Apps.AppId.Parse("distill"), "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
+            _runner.Run("runuser", ["-u", "distillsvc", "--", "psql", "-h", Socket, "-p", "5580", "-U", "distill", "-d", "distill", "-c", "create table notes(id int, body text); insert into notes values (1, 'a'), (2, 'b')"], Wait);
+            var layout = LinuxAtriumLayout.Production();
+
+            await Atrium.Tool.Apps.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunAsync(null, Atrium.Tool.Backup.BackupReasons.PreAppUpdate, CancellationToken.None);
+
+            var folder = layout.Backups(Atrium.Tool.Apps.AppId.Parse("distill"));
+            var file = Directory.EnumerateFiles(folder, "*.atrbak").Single();
+            new FileInfo(file).Length.ShouldBeGreaterThan(0);
+            var index = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(folder, AtriumNames.BackupIndexFile)))!;
+            index["backups"]!.AsArray().Count.ShouldBe(1);
+            index["backups"]![0]!["verifyState"]!.GetValue<string>().ShouldBe("verified");
+            File.GetUnixFileMode(layout.Admin).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            foreach (var key in Directory.EnumerateFiles(layout.Admin, "*.key", SearchOption.AllDirectories))
+            {
+                File.GetUnixFileMode(key).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+
+            File.ReadAllBytes(file).AsSpan().IndexOf("notes"u8).ShouldBe(-1);
+        }
+        finally
+        {
+            Directory.Delete(envFolder, true);
+            TryRun("userdel", "distillsvc");
+        }
+    }
+
     private string Psql(string osUser, string role, string database)
     {
         var result = _runner.Run("runuser", ["-u", osUser, "--", "psql", "-h", Socket, "-p", "5580", "-U", role, "-d", database, "-At", "-c", "select 1"], Wait);

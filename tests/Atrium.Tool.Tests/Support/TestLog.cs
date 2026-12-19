@@ -22,6 +22,8 @@ public sealed class TestLog : IDisposable
 
     public InMemoryLogSink Sink { get; } = new();
 
+    public ILoggerFactory Factory => _factory;
+
     public ILogger<T> For<T>() => _factory.CreateLogger<T>();
 
     public void Dispose() => _factory.Dispose();

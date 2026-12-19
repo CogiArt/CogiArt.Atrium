@@ -38,7 +38,6 @@ namespace Atrium.Tool.Backup;
 /// <param name="time">Clock for file names and retention.</param>
 /// <param name="logger">Progress log.</param>
 /// <param name="secondTarget">Copies the finished files to the optional second target; null (tests) copies nothing.</param>
-[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class BackupService(
     AtriumLayout layout,
     IProvisioningLock provisioningLock,

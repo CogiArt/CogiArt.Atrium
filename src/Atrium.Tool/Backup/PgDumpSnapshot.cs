@@ -19,9 +19,8 @@ namespace Atrium.Tool.Backup;
 /// <param name="layout">Folders of this installation (the backup password lives in admin).</param>
 /// <param name="tools">Runs pg_dump.</param>
 /// <param name="redactor">Learns the backup password so no log line can carry it.</param>
-public sealed class PgDumpSnapshot(AtriumLayout layout, ToolProcess tools, SecretRedactor redactor) : IDatabaseSnapshot
+public sealed class PgDumpSnapshot(AtriumLayout layout, ToolProcess tools, SecretRedactor redactor, PgConnectionStyle? style = null) : IDatabaseSnapshot
 {
-    private const string DumpTool = "pg_dump.exe";
     private const string ApplicationName = "atrium-backup";
     private const string ScramOnly = "ScramSHA256";
     private const int VersionParts = 2;
@@ -29,13 +28,18 @@ public sealed class PgDumpSnapshot(AtriumLayout layout, ToolProcess tools, Secre
 
     public async Task<SnapshotResult> TakeAsync(AppEntry app, PostgresSection postgres, string dumpPath, CancellationToken cancellationToken)
     {
-        var password = SecretFile.Read(Path.Combine(layout.Admin, AtriumPaths.PgBackupFile));
-        redactor.Register(password);
+        var connectionStyle = style ?? PgConnectionStyle.Windows;
+        var password = connectionStyle.UsesPassword ? SecretFile.Read(Path.Combine(layout.Admin, AtriumPaths.PgBackupFile)) : null;
+        if (password is not null)
+        {
+            redactor.Register(password);
+        }
+
         var binDir = postgres.BinDir ?? throw new InvalidOperationException("The registry has no PostgreSQL tool folder.");
-        var dump = Path.Combine(binDir, DumpTool);
+        var dump = Path.Combine(binDir, connectionStyle.DumpExecutable);
         await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder
         {
-            Host = AtriumDefaults.LoopbackAddress,
+            Host = connectionStyle.Host,
             Port = postgres.Port,
             Username = AtriumNames.BackupRole,
             Password = password,
@@ -43,7 +47,7 @@ public sealed class PgDumpSnapshot(AtriumLayout layout, ToolProcess tools, Secre
             ApplicationName = ApplicationName,
             Timeout = AtriumDefaults.SnapshotConnectSeconds,
             Pooling = false,
-            RequireAuth = ScramOnly,
+            RequireAuth = connectionStyle.UsesPassword ? ScramOnly : null,
         }.ConnectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await Execute(connection, SnapshotSql.Begin, cancellationToken).ConfigureAwait(false);
@@ -55,10 +59,10 @@ public sealed class PgDumpSnapshot(AtriumLayout layout, ToolProcess tools, Secre
         await tools.RunAsync(
             dump,
             [
-                "--format=custom", "--no-password", $"--snapshot={snapshot}", $"--host={AtriumDefaults.LoopbackAddress}", $"--port={postgres.Port}",
+                "--format=custom", "--no-password", $"--snapshot={snapshot}", $"--host={connectionStyle.Host}", $"--port={postgres.Port}",
                 $"--username={AtriumNames.BackupRole}", $"--dbname={app.Database}", $"--file={dumpPath}",
             ],
-            new Dictionary<string, string> { [PasswordVariable] = password },
+            password is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [PasswordVariable] = password },
             TimeSpan.FromHours(AtriumDefaults.DumpTimeoutHours),
             cancellationToken).ConfigureAwait(false);
         return new SnapshotResult(MajorMinor(version), MajorMinor(toolVersion.Output), JsonSerializer.SerializeToUtf8Bytes(counts));

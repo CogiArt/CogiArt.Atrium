@@ -92,7 +92,7 @@ public static class Program
     private static int Backup(BackupOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsBackupComposition.Run(options, log.Redactor, Console.Error)
-            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+            : LinuxBackupComposition.Run(options, log.Redactor, Console.Error);
 
     private static int Restore(Atrium.Tool.Restore.RestoreOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
