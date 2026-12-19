@@ -109,8 +109,8 @@ public class ProvisioningElevatedTests
         registry["stt"]!["port"]!.GetValue<int>().ShouldBeInRange(AtriumDefaults.SpeechFirstPort, AtriumDefaults.SpeechFirstPort + AtriumDefaults.SpeechPortSearchWidth - 1);
         ServiceValue(AtriumNames.SpeechService, "ObjectName").ShouldBe(@"NT SERVICE\AtriumSpeech");
         var probe = new Atrium.Tool.Speech.HttpSpeechProbe();
-        (await probe.StatusAsync(new Uri(url, "health"), null, CancellationToken.None)).ShouldBe(200);
-        (await probe.StatusAsync(new Uri(url, "version"), null, CancellationToken.None)).ShouldBe(401);
+        (await probe.StatusAsync(new Uri(url, "health"), null, CancellationToken.None)).ShouldBe(System.Net.HttpStatusCode.OK);
+        (await probe.StatusAsync(new Uri(url, "version"), null, CancellationToken.None)).ShouldBe(System.Net.HttpStatusCode.Unauthorized);
         var tokenFile = Path.Combine(_root, AtriumPaths.SpeechFolder, AtriumPaths.SpeechAdminTokenFile);
         var token = File.ReadAllText(tokenFile);
         (await probe.VersionAsync(url, token, CancellationToken.None)).ShouldBe(registry["stt"]!["version"]!.GetValue<string>());

@@ -122,8 +122,9 @@ public sealed class EnsureService(
         await admin.ExecuteAsync(BackupRoleSql.Create, cancellationToken).ConfigureAwait(false);
         await admin.ExecuteAsync(BackupRoleSql.GrantReadAll, cancellationToken).ConfigureAwait(false);
         var speech = manifest.Stt is { } stt
-            ? await new SpeechServiceProvisioner(layout, platform, platform.SpeechProbe, displayNames, redactor, logger)
-                .EnsureAsync(versionDir, stt, registry?.Stt, options, cancellationToken).ConfigureAwait(false)
+            ? await new SpeechServiceProvisioner(
+                    layout, platform.Services, platform.Acl, platform.PortProbe, platform.PortOwner, platform.SpeechProbe, displayNames, redactor, logger)
+                .EnsureAsync(versionDir, stt, registry?.Stt, options.Language, options.Relabel, cancellationToken).ConfigureAwait(false)
             : registry?.Stt;
 
         var tool = Path.Combine(versionDir, AtriumPaths.PayloadToolFolder, AtriumPaths.PayloadToolExecutable);

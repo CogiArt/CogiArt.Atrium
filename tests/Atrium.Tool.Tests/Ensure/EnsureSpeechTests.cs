@@ -30,7 +30,7 @@ public class EnsureSpeechTests
     private FakeAclWriter _acl = null!;
     private FakeSpeechProbe _speech = null!;
     private FakePortProbe _ports = null!;
-    private string? _portOwner;
+    private Dictionary<int, string> _owners = null!;
     private TestLog _log = null!;
 
     [SetUp]
@@ -42,7 +42,7 @@ public class EnsureSpeechTests
         _acl = new FakeAclWriter();
         _speech = new FakeSpeechProbe();
         _ports = new FakePortProbe();
-        _portOwner = null;
+        _owners = [];
         _log = new TestLog();
     }
 
@@ -127,7 +127,6 @@ public class EnsureSpeechTests
         await Run();
         var token = File.ReadAllText(Path.Combine(_layout.Speech, "admin-token"));
         _ports = new FakePortProbe(5575);
-        _portOwner = AtriumNames.SpeechService;
         _services.Log.Clear();
 
         await Run();
@@ -138,10 +137,73 @@ public class EnsureSpeechTests
     }
 
     [Test]
+    public async Task Recorded_port_taken_by_a_foreign_process_stops_ensure_with_port_problem()
+    {
+        await Run();
+        _ports = new FakePortProbe(5575);
+        _owners[5575] = "squatter.exe";
+
+        var failure = await Should.ThrowAsync<AtriumToolException>(Run);
+
+        failure.Code.ShouldBe(AtriumExitCode.PortProblem);
+    }
+
+    [Test]
+    public async Task Changed_binary_path_restarts_the_speech_service()
+    {
+        await Run();
+        var spec = _services.Services[AtriumNames.SpeechService];
+        _services.Services[AtriumNames.SpeechService] = spec with { BinaryPathWithArgs = "\"C:\\old\\Klacks.Stt.exe\"" };
+        _ports = new FakePortProbe(5575);
+        _services.Log.Clear();
+
+        await Run();
+
+        _services.Log.Where(line => line.EndsWith(AtriumNames.SpeechService, StringComparison.Ordinal)).ShouldBe(["stop " + AtriumNames.SpeechService, "config " + AtriumNames.SpeechService, "start " + AtriumNames.SpeechService], ignoreOrder: false);
+    }
+
+    [Test]
+    public async Task Speech_not_answering_health_exits_unhealthy()
+    {
+        _speech.Health = null;
+        var provisioner = new SpeechServiceProvisioner(
+            _layout, _services, _acl, _ports, _ => AtriumNames.SpeechService, _speech, DisplayNameTable.Load(), _log.Redactor, _log.For<EnsureSpeechTests>(),
+            TimeSpan.FromMilliseconds(1));
+
+        var failure = await Should.ThrowAsync<AtriumToolException>(() => provisioner.EnsureAsync(
+            _layout.ProgramRoot("1.0.0"), new Atrium.Tool.Payload.PayloadStt("1.3.0", Commit), null, "de", false, CancellationToken.None));
+
+        failure.Code.ShouldBe(AtriumExitCode.Unhealthy);
+    }
+
+    [Test]
+    public async Task Foreign_listener_after_start_never_receives_the_admin_token()
+    {
+        _owners[5575] = "squatter.exe";
+        _ports = new FakePortProbe();
+
+        var failure = await Should.ThrowAsync<AtriumToolException>(Run);
+
+        failure.Code.ShouldBe(AtriumExitCode.PortProblem);
+        _speech.LastBearer.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Version_from_the_listener_is_cleaned_before_the_message()
+    {
+        _speech.Version = "9.9.9\u001b[31m" + new string('x', 100);
+
+        var failure = await Should.ThrowAsync<AtriumToolException>(Run);
+
+        failure.Message.ShouldNotContain("\u001b");
+        failure.Message.ShouldNotContain(new string('x', 41));
+    }
+
+    [Test]
     public async Task Busy_first_port_takes_the_next()
     {
         _ports = new FakePortProbe(5575);
-        _portOwner = "other.exe";
+        _owners[5575] = "other.exe";
 
         await Run();
 
@@ -151,7 +213,7 @@ public class EnsureSpeechTests
     [Test]
     public async Task Speech_answering_without_a_key_stops_ensure_before_the_registry()
     {
-        _speech.WithoutKey = 200;
+        _speech.WithoutKey = System.Net.HttpStatusCode.OK;
 
         var failure = await Should.ThrowAsync<AtriumToolException>(Run);
 
@@ -196,7 +258,7 @@ public class EnsureSpeechTests
         }
 
         var platform = new EnsurePlatform(
-            _services, _acl, new FakeArpEntryWriter(), new FakeEventLogSource(), new FakeLegacyDetector(present: false), _ports, _ => _portOwner, _speech);
+            _services, _acl, new FakeArpEntryWriter(), new FakeEventLogSource(), new FakeLegacyDetector(present: false), _ports, port => _owners.TryGetValue(port, out var owner) ? owner : AtriumNames.SpeechService, _speech);
         var runner = new FakeProcessRunner { Behaviour = FakeInitdb };
         var service = new EnsureService(
             _layout,

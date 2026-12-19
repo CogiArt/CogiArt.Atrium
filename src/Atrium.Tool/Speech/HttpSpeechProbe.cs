@@ -1,7 +1,9 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Atrium.Tool.Constants;
 
 namespace Atrium.Tool.Speech;
 
@@ -17,17 +19,17 @@ public sealed class HttpSpeechProbe : ISpeechProbe
     private const string VersionProperty = "version";
     private static readonly HttpClient Client = new(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false })
     {
-        Timeout = TimeSpan.FromSeconds(5),
+        Timeout = TimeSpan.FromSeconds(AtriumDefaults.SpeechProbeTimeoutSeconds),
     };
 
-    public async Task<int?> StatusAsync(Uri url, string? bearer, CancellationToken cancellationToken)
+    public async Task<HttpStatusCode?> StatusAsync(Uri url, string? bearer, CancellationToken cancellationToken)
     {
         try
         {
             using var response = await Client.SendAsync(Request(url, bearer), cancellationToken).ConfigureAwait(false);
-            return (int)response.StatusCode;
+            return response.StatusCode;
         }
-        catch (Exception failure) when (failure is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception failure) when (failure is HttpRequestException || (failure is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
             return null;
         }
@@ -47,7 +49,7 @@ public sealed class HttpSpeechProbe : ISpeechProbe
             return body.RootElement.TryGetProperty(VersionProperty, out var version) ? version.GetString() : null;
         }
         catch (Exception failure) when (failure is HttpRequestException or JsonException or InvalidOperationException
-            or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+            || (failure is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
             return null;
         }

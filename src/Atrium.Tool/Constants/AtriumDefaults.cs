@@ -21,6 +21,9 @@ public static class AtriumDefaults
     public const int NightlyMinute = 30;
     public const int NightlyJitterMinutes = 20;
     public const int SttIdleUnloadSeconds = 300;
+    public const int SpeechHealthTimeoutSeconds = 60;
+    public const int SpeechHealthIntervalMilliseconds = 500;
+    public const int SpeechProbeTimeoutSeconds = 5;
     public const int RegistrySchemaVersion = 1;
     public const int PostgresMajor = 19;
     public const string SttFloorVersion = "1.3.0";
