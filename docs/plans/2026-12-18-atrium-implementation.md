@@ -758,8 +758,10 @@ first and the finished file is header + body (two passes, extra disk only while 
   Then (all green on CI, `linux-elevated` runs them as root against real PGDG 19): `SocketPostgresAdmin` + `LinuxRoleBootstrap` (backup role by peer; another OS user is
   refused), `LinuxEnsureService` + `LinuxEnsureComposition` (`atrium ensure` on Linux: folders 0755/0700, own cluster, backup role, `atrium-backup.timer`, registry 0644; a second
   run repairs). `install.sh` passes `--payload` which the Linux ensure ignores (PostgreSQL comes from PGDG).
-  **Next slices (not done):** register-app on Linux (the Windows `RegisterAppService` assumes password + SID ACLs; Linux needs peer, no password, env file 0640 `root:<app group>`,
-  an own `LinuxRegisterAppService` or an abstraction of secrets/ACL/credentials) (env file 0640 `root:<app group>`, peer line per app), 5.2a (`FileModeProtector` only after `/etc/atrium/admin` 0700 + 0600 keys are enforced),
+  `LinuxRegisterAppService` (CLI `register-app` on Linux: `--service-account` = OS user, `--secrets-out` = env file path, 0640 `root:<user group>`, no password; speech clients,
+  key rings and models not yet) and CI test `Two_apps_on_one_server_reach_only_their_own_database_and_secrets` (5.5, partly): distill and pennino with own OS users reach only their
+  own DB by peer, cannot read the other's env file, registry lists both. **Open in 5.5:** a backup contains only the app's own key ring section; unregister one leaves the other running.
+  **Next slices (not done):** (env file 0640 `root:<app group>`, peer line per app), 5.2a (`FileModeProtector` only after `/etc/atrium/admin` 0700 + 0600 keys are enforced),
   backup/restore/status on Linux, `atrium-speech.service`, 5.5 (two apps on one server), the Hostinger manual run via PC 1.
 - **Done P5:** CI `linux` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
 
