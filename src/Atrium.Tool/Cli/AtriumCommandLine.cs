@@ -42,6 +42,11 @@ public static class AtriumCommandLine
         statusCommand.SetAction(parsed => commands.Status(new StatusOptions(parsed.GetValue(publicOnly), parsed.GetValue(json))));
 
         var root = new RootCommand("Atrium: shared PostgreSQL and speech recognition for the apps on this computer.") { ensureCommand, statusCommand };
+        if (commands.RegisterApp is { } registerApp)
+        {
+            root.Subcommands.Add(RegisterAppCommand.Create(registerApp));
+        }
+
 #if DEBUG
         if (commands.LockProbe is { } lockProbe)
         {
@@ -63,6 +68,7 @@ public static class AtriumCommandLine
 
             error.WriteLine("Usage: atrium ensure [--payload <folder>] [--language <tag|lcid>] [--app-hint <app>] [--allow-legacy-distill] [--relabel]");
             error.WriteLine("       atrium status [--public] [--json]");
+            error.WriteLine("       " + RegisterAppCommand.Usage);
             return (int)AtriumExitCode.Usage;
         }
 

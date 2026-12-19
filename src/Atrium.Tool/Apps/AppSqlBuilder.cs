@@ -39,6 +39,9 @@ public static partial class AppSqlBuilder
     public static string CreateDatabase(string database, string role) =>
         $"CREATE DATABASE {SqlIdentifier.Quoted(database)} OWNER {SqlIdentifier.Quoted(role)} TEMPLATE template0";
 
+    public static string RenameDatabase(string from, string to) =>
+        $"ALTER DATABASE {SqlIdentifier.Quoted(from)} RENAME TO {SqlIdentifier.Quoted(to)}";
+
     public static IReadOnlyList<string> Privileges(string database, string role) =>
     [
         $"REVOKE ALL ON DATABASE {SqlIdentifier.Quoted(database)} FROM PUBLIC",

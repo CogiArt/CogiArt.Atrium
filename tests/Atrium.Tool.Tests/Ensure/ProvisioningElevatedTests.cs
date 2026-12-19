@@ -7,6 +7,7 @@ using Atrium.Tool.Apps;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Logging;
 using Atrium.Tool.Paths;
+using Atrium.Tool.Registry;
 using Atrium.Tool.Platform.Windows;
 using Atrium.Tool.Postgres;
 using Atrium.Tool.Secrets;
@@ -288,6 +289,44 @@ public class ProvisioningElevatedTests
             RightsOf(entry, new System.Security.Principal.SecurityIdentifier(WellKnownSids.AuthenticatedUsers)).ShouldBe(default);
         }
 
+        Directory.Delete(parent, true);
+    }
+
+    [Test]
+    [Order(14)]
+    public async Task Concurrent_register_both_succeed_registry_valid()
+    {
+        var parent = Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AtriumIT-" + Guid.NewGuid().ToString("N"))).FullName;
+        var apps = new[] { "rpa", "rpb" };
+        var processes = apps.Select(app => StartAtrium(
+            "register-app", "--app", app, "--service-account", @"NT SERVICE\AtriumPostgres", "--service-name", "AtriumPostgres",
+            "--secrets-out", Path.Combine(parent, app), "--app-version", "1.0.0")).ToList();
+        foreach (var process in processes)
+        {
+            var stderr = process.StandardError.ReadToEndAsync();
+            process.WaitForExit(TimeSpan.FromMinutes(5)).ShouldBeTrue();
+            TestContext.Out.WriteLine(await stderr);
+            process.ExitCode.ShouldBe(0);
+            process.Dispose();
+        }
+
+        var registry = RegistryJson.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile)));
+        registry.Apps.Select(entry => entry.Id).ShouldBe(apps, ignoreOrder: true);
+        foreach (var app in apps)
+        {
+            var connection = File.ReadAllText(Path.Combine(parent, app, SecretNames.ConnectionString));
+            await using var data = Npgsql.NpgsqlDataSource.Create(connection);
+            await using var command = data.CreateCommand("SELECT current_user");
+            (await command.ExecuteScalarAsync()).ShouldBe(app);
+            File.Exists(Path.Combine(parent, app, SecretNames.BackupKey)).ShouldBeTrue();
+        }
+
+        ServiceAccountSid.VirtualServiceSid("AtriumPostgres")
+            .ShouldBe(new System.Security.Principal.NTAccount(@"NT SERVICE\AtriumPostgres").Translate(typeof(System.Security.Principal.SecurityIdentifier)).Value);
+        var second = Atrium("register-app", "--app", "rpa", "--service-account", @"NT SERVICE\AtriumPostgres", "--service-name", "AtriumPostgres",
+            "--secrets-out", Path.Combine(parent, "rpa"));
+        second.Code.ShouldBe(0, second.Output);
+        RegistryJson.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile))).Apps.Count.ShouldBe(2);
         Directory.Delete(parent, true);
     }
 

@@ -22,13 +22,11 @@ public abstract class SecretsWriter(AtriumLayout layout)
     private const char ShortNameMarker = '~';
     private const char StreamSeparator = ':';
     private const int DriveSpecifierLength = 2;
-    private static readonly StringComparison PathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-    private static readonly char[] Separators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
 
     public void Validate(string target, AppId app, IReadOnlyList<AppEntry> registeredApps)
     {
         PathGuard.EnsureNoReparsePoint(target);
-        var full = Normalize(target);
+        var full = FolderOverlap.Normalize(target);
         if (full.Contains(ShortNameMarker, StringComparison.Ordinal)
             || full.IndexOf(StreamSeparator, DriveSpecifierLength) >= 0
             || File.Exists(full))
@@ -36,7 +34,9 @@ public abstract class SecretsWriter(AtriumLayout layout)
             throw new AtriumToolException(AtriumExitCode.Error, $"The secrets target '{full}' must be a folder given by its full long name; nothing was written.");
         }
 
-        var clash = Reserved(app, registeredApps).Select(Normalize).FirstOrDefault(folder => Overlaps(full, folder));
+        var own = registeredApps.FirstOrDefault(entry => string.Equals(entry.Id, app.Value, StringComparison.Ordinal));
+        var reserved = AppFolders.ForeignTo(app, registeredApps, layout).Concat(new[] { own?.KeyringDir }.OfType<string>());
+        var clash = FolderOverlap.FirstClash(full, reserved);
         if (clash is not null)
         {
             throw new AtriumToolException(AtriumExitCode.Error, $"The secrets target '{full}' overlaps '{clash}'; it must be a folder of its own. Nothing was written.");
@@ -61,33 +61,4 @@ public abstract class SecretsWriter(AtriumLayout layout)
             throw new ArgumentException($"'{unknown}' is not a value Atrium writes.", nameof(values));
         }
     }
-
-    private IEnumerable<string> Reserved(AppId app, IReadOnlyList<AppEntry> registeredApps)
-    {
-        yield return layout.Root;
-        yield return layout.ProgramBase;
-        var own = registeredApps.FirstOrDefault(entry => string.Equals(entry.Id, app.Value, StringComparison.Ordinal));
-        if (own?.KeyringDir is { } ownKeyring)
-        {
-            yield return ownKeyring;
-        }
-
-        foreach (var other in registeredApps.Where(entry => !string.Equals(entry.Id, app.Value, StringComparison.Ordinal)))
-        {
-            var folders = new[] { other.CredentialsDir, other.KeyringDir, ParentOf(other.KeyringCertFile), ParentOf(other.KeyringCertPasswordFile) };
-            foreach (var folder in folders.OfType<string>())
-            {
-                yield return folder;
-            }
-        }
-    }
-
-    private static string? ParentOf(string? file) => file is null ? null : Path.GetDirectoryName(file);
-
-    private static string Normalize(string path) => Path.GetFullPath(path).TrimEnd(Separators);
-
-    private static bool Overlaps(string first, string second) =>
-        string.Equals(first, second, PathComparison) || IsInside(first, second) || IsInside(second, first);
-
-    private static bool IsInside(string inner, string outer) => inner.StartsWith(outer + Path.DirectorySeparatorChar, PathComparison);
 }

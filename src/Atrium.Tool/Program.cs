@@ -1,11 +1,12 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using Atrium.Tool.Apps;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Ensure;
-using Atrium.Tool.Status;
 using Atrium.Tool.Locking;
 using Atrium.Tool.Logging;
+using Atrium.Tool.Status;
 using Microsoft.Extensions.Logging;
 
 namespace Atrium.Tool;
@@ -50,7 +51,15 @@ public static class Program
     }
 
     private static int Dispatch(string[] args, AtriumLog log) =>
-        AtriumCommandLine.Invoke(args, new AtriumCommands(options => Ensure(options, log), options => Status(options, log), LockProbe), Console.Error);
+        AtriumCommandLine.Invoke(
+            args,
+            new AtriumCommands(options => Ensure(options, log), options => Status(options, log), LockProbe, options => RegisterApp(options, log)),
+            Console.Error);
+
+    private static int RegisterApp(RegisterAppOptions options, AtriumLog log) =>
+        OperatingSystem.IsWindows()
+            ? WindowsRegisterAppComposition.Run(options, log.Redactor, Console.Error)
+            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
 
     private static int LockProbe(int holdMilliseconds, string recordFile) =>
         OperatingSystem.IsWindows()

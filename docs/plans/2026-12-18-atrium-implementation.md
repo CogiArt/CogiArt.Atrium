@@ -525,6 +525,9 @@ create never keeps a password Atrium did not set; an existing role that is a mem
 - [ ] Tests: `Second_register_is_repair_not_duplicate`; `Reattach_restores_retained_db_and_same_app_key`;
   `Concurrent_register_both_succeed_registry_valid` [Elevated] (two processes, spec §10).
 - [ ] Commit `feat(apps): register-app`.
+  Done 2026-12-19: `--rotate-password` added; `--service-account` accepts a SID, `NT SERVICE\<name>` (virtual service SID derived from
+  the name as `sc showsid` does, so the app service need not exist yet) or another account name; the registry stores the given
+  account text, the ACLs use the SID; models checked against the schema pattern (exit 2).
 
 ### Task 2.5: `unregister-app`, retained DBs, `remove`, last-app removal — size M, tier U+E, **[SEC]**
 
