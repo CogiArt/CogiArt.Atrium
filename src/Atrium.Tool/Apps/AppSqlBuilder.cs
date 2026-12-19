@@ -23,6 +23,18 @@ public static partial class AppSqlBuilder
         "SELECT count(*) FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles r ON r.oid = m.member "
         + $"WHERE r.rolname = {Literal(role)}";
 
+    public static string RoleComment(string role) =>
+        $"SELECT pg_catalog.shobj_description(oid, 'pg_authid') FROM pg_catalog.pg_roles WHERE rolname = {Literal(role)}";
+
+    public static string DatabaseComment(string database) =>
+        $"SELECT pg_catalog.shobj_description(oid, 'pg_database') FROM pg_catalog.pg_database WHERE datname = {Literal(database)}";
+
+    public static string CommentOnRole(string role, string marker) =>
+        $"COMMENT ON ROLE {SqlIdentifier.Quoted(role)} IS {Literal(marker)}";
+
+    public static string CommentOnDatabase(string database, string marker) =>
+        $"COMMENT ON DATABASE {SqlIdentifier.Quoted(database)} IS {Literal(marker)}";
+
     public static string DatabaseOwner(string database) =>
         $"SELECT pg_catalog.pg_get_userbyid(datdba) FROM pg_catalog.pg_database WHERE datname = {Literal(database)}";
 

@@ -14,6 +14,8 @@ public sealed partial class FakeCluster
 
     public Dictionary<string, bool> Roles { get; } = new(StringComparer.Ordinal);
 
+    public Dictionary<string, string> Comments { get; } = new(StringComparer.Ordinal);
+
     public Func<string, bool> Fail { get; set; } = _ => false;
 
     public void Execute(string sql)
@@ -24,7 +26,11 @@ public sealed partial class FakeCluster
         }
 
         var names = Quoted().Matches(sql).Select(match => match.Groups[1].Value).ToList();
-        if (sql.StartsWith("CREATE ROLE", StringComparison.Ordinal))
+        if (sql.StartsWith("COMMENT ON", StringComparison.Ordinal))
+        {
+            Comments[names[0]] = sql[(sql.LastIndexOf(" IS '", StringComparison.Ordinal) + 5)..^1];
+        }
+        else if (sql.StartsWith("CREATE ROLE", StringComparison.Ordinal))
         {
             Roles[names[0]] = true;
         }
@@ -57,11 +63,16 @@ public sealed partial class FakeCluster
 
     public object? Answer(string sql)
     {
-        var literal = Literal().Match(sql) is { Success: true } match ? match.Groups[1].Value : null;
+        var literal = Literal().Matches(sql).LastOrDefault()?.Groups[1].Value;
         if (sql.Contains("pg_auth_members", StringComparison.Ordinal) || sql.Contains("pg_hba_file_rules", StringComparison.Ordinal)
             || sql.Contains("pg_terminate_backend", StringComparison.Ordinal))
         {
             return 0L;
+        }
+
+        if (sql.Contains("shobj_description", StringComparison.Ordinal))
+        {
+            return literal is not null && Comments.TryGetValue(literal, out var comment) ? comment : null;
         }
 
         if (sql.Contains("pg_roles", StringComparison.Ordinal))

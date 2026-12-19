@@ -15,7 +15,9 @@ namespace Atrium.Tool.Apps;
 /// <c>atrium dev-provision</c> (spec §8.14): creates the app's role and database on a developer's own PostgreSQL server like
 /// register-app (without the backup role grant) and writes the connection string into the project's user secrets. The administrator
 /// password only comes from the environment; a target with a password is a usage error (exit 2). A server that belongs to Atrium is
-/// refused (exit 1): one that has any atrium_* role, or a local one whose data folder holds the Atrium cluster marker. Never reads or
+/// refused (exit 1): one that has any atrium_* role, or a local one whose data folder holds the Atrium cluster marker. A role or
+/// database of the app's name that dev-provision did not create (no atrium_dev_provision comment) is refused too (exit 1), so an
+/// existing installation's password and rights are never touched; its own objects are re-used with a new password. Never reads or
 /// writes the Atrium registry or admin folder.
 /// </summary>
 /// <param name="adminFactory">Superuser connection for a full connection string.</param>
@@ -39,6 +41,7 @@ public sealed class DevProvisionService(
     private const int ConnectTimeoutSeconds = 5;
     private const string DataDirectorySql = "SHOW data_directory";
     private const string AtriumRolesSql = "SELECT count(*) FROM pg_catalog.pg_roles WHERE rolname LIKE 'atrium\\_%'";
+    private const string CreatedMarker = "atrium_dev_provision";
     private static readonly string[] AllowedTargetKeys = ["Host", "Port", "Username"];
 
     public async Task RunAsync(DevProvisionOptions options, CancellationToken cancellationToken)
@@ -67,9 +70,13 @@ public sealed class DevProvisionService(
         target.SslMode = local ? target.SslMode : SslMode.Require;
         var admin = adminFactory(target.ConnectionString);
         await RefuseAtriumServerAsync(admin, host, local, cancellationToken).ConfigureAwait(false);
+        var database = DatabaseName.From(options.App);
+        await RefuseForeignObjectsAsync(admin, options.App.Value, database.Value, cancellationToken).ConfigureAwait(false);
 
         var credentials = await new AppProvisioner(admin, redactor, grantBackupRole: false)
-            .EnsureAsync(options.App, DatabaseName.From(options.App), newPassword: true, cancellationToken).ConfigureAwait(false);
+            .EnsureAsync(options.App, database, newPassword: true, cancellationToken).ConfigureAwait(false);
+        await admin.ExecuteAsync(AppSqlBuilder.CommentOnRole(credentials.Role, CreatedMarker), cancellationToken).ConfigureAwait(false);
+        await admin.ExecuteAsync(AppSqlBuilder.CommentOnDatabase(database.Value, CreatedMarker), cancellationToken).ConfigureAwait(false);
         var app = new NpgsqlConnectionStringBuilder
         {
             Host = host,
@@ -116,6 +123,23 @@ public sealed class DevProvisionService(
         }
 
         logger.LogDebug("The server at {Host} is not an Atrium cluster.", host);
+    }
+
+    private static async Task RefuseForeignObjectsAsync(IPostgresAdmin admin, string role, string database, CancellationToken cancellationToken)
+    {
+        var roleExists = Convert.ToInt64(await admin.ScalarAsync(AppSqlBuilder.RoleExists(role), cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture) > 0;
+        var databaseExists = await admin.ScalarAsync(AppSqlBuilder.DatabaseOwner(database), cancellationToken).ConfigureAwait(false) is not null;
+        var foreignRole = roleExists
+            && await admin.ScalarAsync(AppSqlBuilder.RoleComment(role), cancellationToken).ConfigureAwait(false) as string != CreatedMarker;
+        var foreignDatabase = databaseExists
+            && await admin.ScalarAsync(AppSqlBuilder.DatabaseComment(database), cancellationToken).ConfigureAwait(false) as string != CreatedMarker;
+        if (foreignRole || foreignDatabase)
+        {
+            throw new AtriumToolException(
+                AtriumExitCode.Error,
+                $"The {(foreignRole ? "role" : "database")} '{(foreignRole ? role : database)}' exists and was not created by dev-provision; it is left alone "
+                + "(its password and rights stay). Nothing was changed.");
+        }
     }
 
     private static bool IsLocal(string host) =>

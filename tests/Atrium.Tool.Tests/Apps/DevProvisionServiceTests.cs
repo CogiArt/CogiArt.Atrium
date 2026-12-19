@@ -168,6 +168,41 @@ public class DevProvisionServiceTests
     }
 
     [Test]
+    public async Task Existing_role_not_created_by_dev_provision_is_refused_and_keeps_its_password()
+    {
+        _cluster.Roles["pennino"] = true;
+
+        var failure = await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options("Host=localhost;Port=5434"), CancellationToken.None));
+
+        failure.Code.ShouldBe(AtriumExitCode.Error);
+        _admin.Statements.ShouldAllBe(sql => sql.StartsWith("SELECT", StringComparison.Ordinal) || sql.StartsWith("SHOW", StringComparison.Ordinal));
+        Directory.Exists(_secretsRoot).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Existing_database_not_created_by_dev_provision_is_refused()
+    {
+        _cluster.Databases["pennino"] = "postgres";
+
+        await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options("Host=localhost;Port=5434"), CancellationToken.None));
+
+        _admin.Statements.ShouldAllBe(sql => sql.StartsWith("SELECT", StringComparison.Ordinal) || sql.StartsWith("SHOW", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task Second_run_reuses_its_own_role_and_database_with_a_new_password()
+    {
+        await Service().RunAsync(Options("Host=localhost;Port=5434"), CancellationToken.None);
+        var file = Path.Combine(_secretsRoot, SecretsId, "secrets.json");
+        var first = File.ReadAllText(file);
+
+        await Service().RunAsync(Options("Host=localhost;Port=5434"), CancellationToken.None);
+
+        _cluster.Comments["pennino"].ShouldBe("atrium_dev_provision");
+        File.ReadAllText(file).ShouldNotBe(first);
+    }
+
+    [Test]
     public async Task Registry_untouched()
     {
         await Service().RunAsync(Options("Host=localhost;Port=5434"), CancellationToken.None);
