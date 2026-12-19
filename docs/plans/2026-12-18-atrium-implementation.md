@@ -751,6 +751,13 @@ first and the finished file is header + body (two passes, extra disk only while 
   (no push to Klacks.Common main until the owner agrees; 7.1-7.3 may be prepared in a separate local clone only, additive, README + DevKnowledge entry
   product `common`, reviewers, golden vectors from Atrium files); (d) the second backup copy on PC 2.
 - **Slice log P5:** `ISystemd`/`SystemdManager` (only `atrium-*` .service/.timer units, atomic unit write, systemctl through the process runner).
+  Then `LinuxHbaWriter`/`LinuxPostgresConf` (peer through map `atrium`, reject rest incl. loopback TCP) and `LinuxClusterProvisioner` (`pg_createcluster 19 atrium
+  --start-conf manual`, marker, own unit; refuses a foreign data folder or a config folder without data). CI job `linux-elevated` (ubuntu-latest, PGDG
+  `postgresql-19`, tests run as root with explicit `ATRIUM_IT=1 GITHUB_ACTIONS=true` through sudo; `sudo -E` did not carry them): `Own_cluster_starts_next_to_main_and_root_reaches_it_by_peer`
+  passed on CI (own cluster up on 5581, root reaches it as `postgres` by peer, the distribution's `18 main` line unchanged).
+  **Next slices (not done):** Linux roles/DB bootstrap over the socket (`BackupRoleSql` through a socket `IPostgresAdmin`), `LinuxEnsureService` (+ registry write),
+  register-app on Linux (env file 0640 `root:<app group>`, peer line per app), 5.2a (`FileModeProtector` only after `/etc/atrium/admin` 0700 + 0600 keys are enforced),
+  backup/restore/status on Linux, `atrium-speech.service`, 5.5 (two apps on one server), the Hostinger manual run via PC 1.
 - **Done P5:** CI `linux` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
 
 ## P6 Docker (W9; size M) — tier D only
