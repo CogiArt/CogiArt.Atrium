@@ -62,7 +62,8 @@ public static class Program
                 deleteData => Remove(deleteData, log),
                 DevProvision(log),
                 options => Models(options, log),
-                options => Backup(options, log)),
+                options => Backup(options, log),
+                options => Restore(options, log)),
             Console.Error);
 
 #if DEBUG
@@ -89,6 +90,11 @@ public static class Program
     private static int Backup(BackupOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsBackupComposition.Run(options, log.Redactor, Console.Error)
+            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+
+    private static int Restore(Atrium.Tool.Restore.RestoreOptions options, AtriumLog log) =>
+        OperatingSystem.IsWindows()
+            ? Atrium.Tool.Restore.WindowsRestoreComposition.Run(options, log.Redactor, Console.Error)
             : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
 
     private static int Remove(bool deleteData, AtriumLog log) =>

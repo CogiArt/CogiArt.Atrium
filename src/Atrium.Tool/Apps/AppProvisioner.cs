@@ -57,14 +57,14 @@ public sealed class AppProvisioner(IPostgresAdmin admin, SecretRedactor redactor
         return new AppCredentials(role, database, password);
     }
 
-    public async Task ApplyAccessAsync(string dataDir, IEnumerable<AppDatabase> apps, CancellationToken cancellationToken)
+    public async Task ApplyAccessAsync(string dataDir, IEnumerable<AppDatabase> apps, CancellationToken cancellationToken, IEnumerable<HbaEntry>? extra = null)
     {
         var previous = HbaFile.Read(dataDir);
         HbaFile.Write(dataDir, apps.SelectMany(app => new[]
         {
             new HbaEntry(app.Database.Value, app.Role),
             new HbaEntry(app.Database.Value, AtriumNames.BackupRole),
-        }));
+        }).Concat(extra ?? []));
         try
         {
             var errors = await CountAsync(HbaErrorsSql, cancellationToken).ConfigureAwait(false);

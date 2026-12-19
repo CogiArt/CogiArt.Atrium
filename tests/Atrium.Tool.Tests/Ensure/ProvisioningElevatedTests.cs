@@ -459,6 +459,29 @@ public class ProvisioningElevatedTests
         (await restoredLo.ExecuteScalarAsync()).ShouldBe(1L);
         File.Delete(dumpFile);
 
+        await using (var after = NpgsqlDataSource.Create(connectionString))
+        {
+            await using var marker = after.CreateCommand("INSERT INTO busy (payload) VALUES ('after-backup')");
+            await marker.ExecuteNonQueryAsync();
+        }
+
+        var restored = Atrium("restore", "--app", "rpa", "--backup", file);
+        restored.Code.ShouldBe(0, restored.Output);
+        await using (var back = NpgsqlDataSource.Create(connectionString))
+        {
+            await using var gone = back.CreateCommand("SELECT count(*) FROM busy WHERE payload = 'after-backup'");
+            (await gone.ExecuteScalarAsync()).ShouldBe(0L);
+            await using var total = back.CreateCommand("SELECT count(*) FROM busy");
+            (await total.ExecuteScalarAsync()).ShouldBe(busyRows);
+        }
+
+        var cluster = Admin(registry.Postgres.Port);
+        (await cluster.ScalarAsync("SELECT count(*) FROM pg_database WHERE datname LIKE 'rpa\\_prerestore\\_%'", CancellationToken.None)).ShouldBe(1L);
+        (await cluster.ScalarAsync("SELECT count(*) FROM pg_database WHERE datname = 'rpa_restore'", CancellationToken.None)).ShouldBe(0L);
+        (await cluster.ScalarAsync($"SELECT count(*) FROM pg_roles WHERE rolname = '{AtriumNames.RestoreRole}'", CancellationToken.None)).ShouldBe(0L);
+        var bad = Atrium("restore", "--app", "rpa", "--backup", Path.Combine(parent, "missing.atrbak"));
+        bad.Code.ShouldBe(1);
+
         var index = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, AtriumNames.BackupIndexFile)))!;
         index["backups"]!.AsArray().Count.ShouldBe(1);
         index["backups"]![0]!["verifyState"]!.GetValue<string>().ShouldBe("verified");

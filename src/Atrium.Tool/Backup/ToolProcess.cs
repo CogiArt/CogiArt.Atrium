@@ -49,7 +49,7 @@ public sealed class ToolProcess(ILogger<ToolProcess> logger)
             throw new AtriumToolException(AtriumExitCode.Error, $"{tool} did not finish within {timeout}.");
         }
 
-        var result = new ProcessResult(process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(false));
+        var result = new ProcessResult(process.ExitCode, ToolText.Clean(await output.ConfigureAwait(false)), ToolText.Clean(await error.ConfigureAwait(false)));
         logger.LogInformation("{Program} exited with {ExitCode}: {Error}", tool, result.ExitCode, result.Error);
         return result.ExitCode == 0
             ? result

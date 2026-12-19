@@ -36,6 +36,7 @@ public static class AtriumNames
     public const string EventSource = "Atrium";
     public const string AdminRole = "atrium_admin";
     public const string BackupRole = "atrium_backup";
+    public const string RestoreRole = "atrium_restore";
     public const string SignInIdentifier = "atrium_signin";
     public const string SignInRegistryKey = "signIn";
     public const string ReadAllDataRole = "pg_read_all_data";

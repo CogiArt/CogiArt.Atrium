@@ -67,6 +67,11 @@ public static class AtriumCommandLine
             root.Subcommands.Add(BackupCommand.Create(backup));
         }
 
+        if (commands.Restore is { } restore)
+        {
+            root.Subcommands.Add(RestoreCommand.Create(restore));
+        }
+
         if (commands.DevProvision is { } devProvision)
         {
             root.Subcommands.Add(DevProvisionCommand.Create(devProvision));
@@ -97,6 +102,7 @@ public static class AtriumCommandLine
             error.WriteLine("       " + UnregisterAppCommand.Usage);
             error.WriteLine("       " + ModelsCommand.Usage);
             error.WriteLine("       " + BackupCommand.Usage);
+            error.WriteLine("       " + RestoreCommand.Usage);
             error.WriteLine("       " + RemoveCommand.Usage);
             error.WriteLine("       " + DevProvisionCommand.Usage);
             return (int)AtriumExitCode.Usage;
