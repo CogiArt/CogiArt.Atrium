@@ -483,7 +483,10 @@ Idempotent: existing role → password reset only when `--rotate-password` (else
 
 - [ ] Tests U: `Sql_quotes_identifiers`; `Sql_contains_revoke_connect_from_public`; `Sql_never_grants_superuser_or_createdb`.
 - [ ] Tests E (spec §10): `App_A_cannot_connect_to_B_database` (Npgsql as A on B → `28000`/`42501`); `Public_has_no_connect`
-  (`has_database_privilege('public', 'b', 'CONNECT') = false`); `Role_flags_are_restricted` (`pg_roles`).
+  (`has_database_privilege('public', 'b', 'CONNECT') = false`); `Role_flags_are_restricted` (`pg_roles`);
+  `App_role_runs_an_ef_style_migration` (agreed with PC 1 2026-12-19: as the app role only, create `__EFMigrationsHistory` in
+  `public`, a table with an identity column, `ALTER TABLE`, an index, and an `UPDATE`; Pennino's migrations use no extension, so none
+  is created; an app that ever needs one makes `register-app` create it, since a NOSUPERUSER owner can only create trusted ones).
 - [ ] Commit `feat(apps): role and database provisioning`.
 
 ### Task 2.2: App key escrow + per-app folders — size S, tier U+E, **[SEC]**
@@ -509,7 +512,7 @@ Keys (file names, key-per-file): `ConnectionStrings__Default`, `Speech__ApiKey`,
 
 **Files:** `src/Atrium.Tool/Cli/RegisterAppCommand.cs`, `src/Atrium.Tool/Apps/RegisterAppService.cs`, `RegisterAppOptions.cs`.
 Options exactly as §8.6: `--app --service-account --service-name --secrets-out [--models] [--database] [--keyring-dir] [--keyring-cert]
-[--keyring-cert-password] [--app-version]`. Flow under lock: validate → retained DB of this app present → re-attach (rename back,
+[--keyring-cert-password-file] [--app-version]`. Flow under lock: validate → retained DB of this app present → re-attach (rename back,
 `LOGIN`, new password, same app key) → else 2.1 → 2.2 → 2.3 → (P3 hook: client key + models) → registry entry (refcount +1).
 Re-register of a registered app = repair (no second entry).
 

@@ -280,7 +280,8 @@ Commands (all idempotent, all non-interactive unless stated, all elevated except
 | `dev-provision --app <id>` | Developer machines only (§8.14) |
 
 Further options: `register-app --database <name>` (default = app id; used for the Distill copy, §8.15), `--keyring-dir <dir>`
-(the app's key ring folder, included in its backups), `--app-version <v>`; `ensure --allow-legacy-distill` (below).
+(the app's key ring folder, included in its backups), `--keyring-cert <file>` and `--keyring-cert-password-file <file>` (F3; the
+password is always read from a file, never passed as a value, agreed with PC 1 2026-12-19), `--app-version <v>`; `ensure --allow-legacy-distill` (below).
 
 - Exit codes: 0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer registry/Atrium present, 6 old Distill
   structure detected, 7 port problem, 8 PostgreSQL or Stt unhealthy, 9 recovery key mismatch, 10 restore verification failed.
@@ -388,7 +389,7 @@ Further options: `register-app --database <name>` (default = app id; used for th
   key ring folder (if the app registers one, `--keyring-dir`) is added as a second encrypted section, because a DB without its key
   ring is useless (Distill rule, `DL:backup.sh:9-11` [read]).
 - F3 (owner 2026-12-18): the app's key ring **certificate and its password** (files named at `register-app --keyring-cert <file>
-  --keyring-cert-password <file>`, read by the elevated nightly task) go into a further **separate** section with its own data key,
+  --keyring-cert-password-file <file>`, read by the elevated nightly task) go into a further **separate** section with its own data key,
   sealed **only** by wrap 1 (machine key) and wrap 2 (recovery key), never by the app key: an app (or a thief of its secrets) can
   open its DB history but not the certificate. A restore on a new machine with the recovery key brings DB, key ring folder and
   certificate back; the app-side restore (§8.8) never needs that section (the certificate is still in place). The setup page and the
