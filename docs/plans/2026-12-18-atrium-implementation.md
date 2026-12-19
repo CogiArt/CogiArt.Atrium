@@ -631,6 +631,10 @@ Refine step first (signatures into this file). Tasks:
   smoke test incl. 401 without key) and 3.2 (70f3600, ce8ea57, f7f0824: `speech\` folder, AtriumSpeech as `NT SERVICE\AtriumSpeech`,
   token only after the port owner is checked, models folder refused with a junction inside, Stop waits for the process to exit).
   Elevated CI green on win-x64 and win-arm64. Open from the review: unit tests for Relabel of AtriumSpeech and the installer stopping it.
+- **Done 2026-12-19:** 3.3 (cd06fae, cb6929f: `speech\clients` with hashes only, `Speech__ApiKey` + `Speech__LocalSttUrl` in the app
+  secrets, new key when new/re-attached/missing/not matching its hash, malformed lines dropped, `_` refused while speech is installed,
+  unregister drops the line in both modes). Elevated: client key reads `/version`, gets 401 on the install route. The arm64 flake of
+  ce8ea57 (version folder still in use after remove) did not recur in 5 runs of f7f0824.
 - **3.1 Stt payload** (S, U+manual, [ARCH]): `pins/stt-version` = `1.3.0`, `pins/stt-commit` = commit of tag `v1.3.0` (`ac5a352`); `Save-AtriumPayload.ps1`
   builds Klacks.Stt at that commit for the RID (as Distill builds it) and records it in `payload.json`. Test `Stt_pin_is_at_least_floor`.
 - **3.2 Admin key + service** (M, U+E, **[SEC]**): admin key in `admin\stt-admin-key`, never in the service's registry environment.
