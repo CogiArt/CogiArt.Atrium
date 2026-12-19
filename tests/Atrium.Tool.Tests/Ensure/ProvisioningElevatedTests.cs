@@ -434,22 +434,25 @@ public class ProvisioningElevatedTests
         busyRows.ShouldBeGreaterThanOrEqualTo(20000);
 
         var registry = RegistryJson.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile)));
-        var admin = Admin(registry.Postgres.Port);
-        await admin.ExecuteAsync("CREATE DATABASE rpa_verify", CancellationToken.None);
-        var password = SecretFile.Read(Path.Combine(_root, AtriumPaths.AdminFolder, AtriumPaths.PgSuperuserFile));
+        var target = new NpgsqlConnectionStringBuilder(File.ReadAllText(Path.Combine(parent, "rpb", SecretNames.ConnectionString)));
         using var restore = Process.Start(new ProcessStartInfo(Path.Combine(registry.Postgres.BinDir!, "pg_restore.exe"))
         {
             UseShellExecute = false,
             RedirectStandardError = true,
-            ArgumentList = { "--no-owner", "--no-privileges", "--exit-on-error", $"--host={AtriumDefaults.LoopbackAddress}", $"--port={registry.Postgres.Port}", $"--username={AtriumNames.AdminRole}", "--dbname=rpa_verify", dumpFile },
-            Environment = { ["PGPASSWORD"] = password },
+            ArgumentList = { "--no-owner", "--no-privileges", "--exit-on-error", $"--host={target.Host}", $"--port={target.Port}", $"--username={target.Username}", $"--dbname={target.Database}", dumpFile },
+            Environment = { ["PGPASSWORD"] = target.Password },
         })!;
         var restoreError = await restore.StandardError.ReadToEndAsync();
         restore.WaitForExit();
         restore.ExitCode.ShouldBe(0, restoreError);
-        await using var verify = NpgsqlDataSource.Create(NpgsqlPostgresAdmin.ConnectionString(registry.Postgres.Port, password, "rpa_verify"));
+        await using var verify = NpgsqlDataSource.Create(target.ConnectionString);
         await using var restoredBusy = verify.CreateCommand("SELECT count(*) FROM busy");
         (await restoredBusy.ExecuteScalarAsync()).ShouldBe(busyRows);
+        await using (var open = verify.CreateCommand("ALTER TABLE secured NO FORCE ROW LEVEL SECURITY; ALTER TABLE secured DISABLE ROW LEVEL SECURITY"))
+        {
+            await open.ExecuteNonQueryAsync();
+        }
+
         await using var restoredSecured = verify.CreateCommand("SELECT count(*) FROM ONLY secured");
         (await restoredSecured.ExecuteScalarAsync()).ShouldBe(3L);
         await using var restoredLo = verify.CreateCommand("SELECT count(*) FROM pg_largeobject_metadata");
