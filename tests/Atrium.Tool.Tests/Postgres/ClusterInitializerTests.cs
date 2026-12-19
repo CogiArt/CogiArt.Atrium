@@ -102,6 +102,32 @@ public class ClusterInitializerTests
     }
 
     [Test]
+    public void Network_service_gets_access_only_after_the_cluster_is_complete()
+    {
+        var initializer = Create();
+        initializer.CreateDataDirIfMissing(_layout).ShouldBeTrue();
+        initializer.InitializeIfMissing(_layout, BinDir, 5580, InstallId);
+
+        var dataCalls = _acl.Calls.Where(call => call.Path == DataDir).Select(call => call.Spec).ToList();
+        dataCalls[..^1].ShouldAllBe(spec => spec.ModifySids.Count == 0);
+        dataCalls[^1].ModifySids.ShouldBe([WellKnownSids.NetworkService]);
+    }
+
+    [Test]
+    public void Discard_keeps_a_marked_folder_and_removes_an_unmarked_one()
+    {
+        var initializer = Create();
+        initializer.InitializeIfMissing(_layout, BinDir, 5580, InstallId);
+        initializer.DiscardIncompleteDataDir(_layout);
+        Directory.Exists(DataDir).ShouldBeTrue();
+
+        File.Delete(Path.Combine(DataDir, AtriumNames.ClusterMarkerFile));
+        initializer.DiscardIncompleteDataDir(_layout);
+
+        Directory.Exists(DataDir).ShouldBeFalse();
+    }
+
+    [Test]
     public void Data_and_password_folders_get_a_high_integrity_label_before_initdb()
     {
         List<string>? eventsAtInitdb = null;

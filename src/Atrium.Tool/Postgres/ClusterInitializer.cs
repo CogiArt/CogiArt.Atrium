@@ -13,7 +13,8 @@ namespace Atrium.Tool.Postgres;
 /// <summary>
 /// Creates the Atrium PostgreSQL cluster once: superuser password into the admin folder, initdb with a password file in a folder
 /// only SYSTEM and the installing account can read (initdb drops the Administrators group from its token, so the account itself
-/// needs access), Atrium's postgresql.conf and pg_hba.conf, the final data folder ACL (NetworkService modify) and, last, the
+/// needs access), Atrium's postgresql.conf and pg_hba.conf, the final data folder ACL (NetworkService modify, granted only now,
+/// so nothing the service account could have placed is ever deleted by an administrator-run cleanup) and, last, the
 /// ownership marker. A folder that already holds this installation's marker is returned untouched; any other non-empty folder is
 /// refused.
 /// </summary>
@@ -45,6 +46,8 @@ public sealed class ClusterInitializer(
     public static AclSpec DataAcl { get; } =
         new([WellKnownSids.LocalSystem, WellKnownSids.Administrators], [WellKnownSids.NetworkService], [], WellKnownSids.Administrators);
 
+    private static AclSpec CreationAcl { get; } = DataAcl with { ModifySids = [] };
+
     public bool CreateDataDirIfMissing(AtriumLayout layout)
     {
         var dataDir = layout.PgData(AtriumDefaults.PostgresMajor);
@@ -54,7 +57,7 @@ public sealed class ClusterInitializer(
             return false;
         }
 
-        acl.SetExclusive(dataDir, DataAcl);
+        acl.SetExclusive(dataDir, CreationAcl);
         return true;
     }
 
@@ -86,9 +89,9 @@ public sealed class ClusterInitializer(
         acl.SetExclusive(layout.Admin, WindowsAtriumLayout.AdminAcl);
         var password = PasswordGenerator.New(redactor);
         SecretFile.Write(Path.Combine(layout.Admin, AtriumPaths.PgSuperuserFile), password);
-        acl.SetExclusive(dataDir, DataAcl);
+        acl.SetExclusive(dataDir, CreationAcl);
         acl.LabelHighIntegrity(dataDir, noReadUp: true);
-        acl.SetExclusive(dataDir, DataAcl with { FullControlSids = [.. DataAcl.FullControlSids, installingUserSid] });
+        acl.SetExclusive(dataDir, CreationAcl with { FullControlSids = [.. CreationAcl.FullControlSids, installingUserSid] });
         ClusterMarker marker;
         try
         {
