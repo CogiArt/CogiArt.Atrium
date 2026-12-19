@@ -71,7 +71,8 @@ public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServ
         }
         catch (AtriumToolException different)
         {
-            logger.LogWarning("The program files in {Folder} differ from the payload ({Problem}); they are replaced once a fresh copy verifies.", versionDir, different.Message);
+            logger.LogInformation("The program files in {Folder} are another build of the same version; they are replaced by the payload's copy.", versionDir);
+            logger.LogDebug("Difference found: {Problem}", different.Message);
             return false;
         }
     }
