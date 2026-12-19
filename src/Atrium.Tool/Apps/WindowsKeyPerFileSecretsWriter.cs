@@ -36,11 +36,11 @@ public sealed class WindowsKeyPerFileSecretsWriter(AtriumLayout layout, IAclWrit
 
     public override bool HasConnectionString(string target) => File.Exists(ConnectionStringPath(target));
 
-    public override bool Has(string target, string name)
+    public override string? Read(string target, string name)
     {
         var path = Path.Combine(target, name);
         PathGuard.EnsureNoReparsePoint(path);
-        return File.Exists(path);
+        return File.Exists(path) ? File.ReadAllText(path, Utf8WithoutBom) : null;
     }
 
     public override void DeleteConnectionString(string target) => File.Delete(ConnectionStringPath(target));

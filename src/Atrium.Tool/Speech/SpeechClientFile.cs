@@ -11,7 +11,8 @@ namespace Atrium.Tool.Speech;
 /// <summary>
 /// The speech service's client key file: one line "&lt;app&gt; &lt;sha256-hex of its key&gt;" per registered app below a comment header,
 /// rendered whole and atomically and kept to the speech folder's ACL. Only hashes are stored; the plain key goes to the app's secrets.
-/// The speech service drops the whole list on one bad line, so names follow its rule (lowercase letter, then 1-31 letters or digits).
+/// The speech service drops the whole list on one bad line, so names follow its rule (lowercase letter, then 1-31 letters or digits),
+/// hashes are 64 lowercase hex digits, and a line that breaks either rule is dropped at the next write.
 /// </summary>
 /// <param name="layout">Folders of this installation.</param>
 /// <param name="acl">Sets the file's ACL after each write.</param>
@@ -31,11 +32,18 @@ public sealed partial class SpeechClientFile(AtriumLayout layout, IAclWriter acl
 
     public bool Contains(string app) => Read().ContainsKey(app);
 
+    public bool Matches(string app, string key) => Read().TryGetValue(app, out var hash) && string.Equals(hash, Hash(key), StringComparison.Ordinal);
+
     public void Set(string app, string hash)
     {
         if (!IsValidName(app))
         {
             throw new ArgumentException($"'{app}' is not a valid speech client name.", nameof(app));
+        }
+
+        if (!HashPattern().IsMatch(hash))
+        {
+            throw new ArgumentException("The speech client hash must be 64 lowercase hex digits.", nameof(hash));
         }
 
         var clients = Read();
@@ -75,7 +83,7 @@ public sealed partial class SpeechClientFile(AtriumLayout layout, IAclWriter acl
             }
 
             var parts = text.Split(Separator, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == FieldsPerLine && IsValidName(parts[0]))
+            if (parts.Length == FieldsPerLine && IsValidName(parts[0]) && HashPattern().IsMatch(parts[1]))
             {
                 clients[parts[0]] = parts[1];
             }
@@ -98,4 +106,7 @@ public sealed partial class SpeechClientFile(AtriumLayout layout, IAclWriter acl
 
     [GeneratedRegex("^[a-z][a-z0-9]{1,31}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex ClientName();
+
+    [GeneratedRegex("^[0-9a-f]{64}\\z", RegexOptions.CultureInvariant)]
+    private static partial Regex HashPattern();
 }

@@ -49,7 +49,7 @@ public abstract class SecretsWriter(AtriumLayout layout)
 
     public abstract bool HasConnectionString(string target);
 
-    public abstract bool Has(string target, string name);
+    public abstract string? Read(string target, string name);
 
     public abstract void DeleteConnectionString(string target);
 

@@ -107,7 +107,13 @@ public sealed partial class RegisterAppService(
     private void AddSpeech(Dictionary<string, string> values, AppId app, SttSection stt, string target, bool newClient)
     {
         var clients = new SpeechClientFile(layout, acl);
-        if (newClient || !clients.Contains(app.Value) || !Directory.Exists(target) || !secrets.Has(target, SecretNames.SpeechApiKey))
+        var current = !newClient && Directory.Exists(target) ? secrets.Read(target, SecretNames.SpeechApiKey) : null;
+        if (current is not null)
+        {
+            redactor.Register(current);
+        }
+
+        if (current is null || !clients.Matches(app.Value, current))
         {
             var speechKey = PasswordGenerator.New(redactor);
             clients.Set(app.Value, SpeechClientFile.Hash(speechKey));

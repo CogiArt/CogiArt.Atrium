@@ -348,6 +348,22 @@ public class RegisterAppServiceTests
         File.Exists(Path.Combine(_secrets, SecretNames.SpeechLocalSttUrl)).ShouldBeFalse();
     }
 
+    [Test]
+    public async Task Speech_key_that_no_longer_matches_its_hash_is_replaced()
+    {
+        InstallSpeech();
+        await Service().RunAsync(Options(), CancellationToken.None);
+        File.WriteAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey), "edited-by-hand");
+        _roles = 1;
+        _databases["pennino"] = "pennino";
+
+        await Service().RunAsync(Options(), CancellationToken.None);
+
+        var fresh = File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey));
+        fresh.ShouldNotBe("edited-by-hand");
+        new SpeechClientFile(_layout, _acl).Matches("pennino", fresh).ShouldBeTrue();
+    }
+
     private void InstallSpeech()
     {
         Directory.CreateDirectory(_layout.Speech);
