@@ -468,6 +468,16 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
   Cost: downtime ~ dump + restore time; acceptable for single-user DB sizes [not verified: sizes]. `pg_upgrade --link` remains an
   option later for large DBs.
 
+### 8.11a Release versions and the app pin (2026-12-19, plan Task 2.7)
+
+- The Atrium version comes from a tag `vX.Y.Z` on Klacks.Atrium, set by CI; tags only go up. Untagged builds are `channel: dev`.
+- `ensure`: newer payload updates; older payload keeps the newer Atrium (exit 0, never a downgrade); same version repairs. A
+  `release` payload replaces an installed copy of the same version only when that copy fails its own `payload.json` (damaged); an
+  intact copy with different files is refused (exit 1), so two builds never share a version on a customer machine. `dev` payloads
+  replace it, which keeps CI and trial installs working.
+- Apps pin a minimum Atrium version: their installer bundles a payload at least that new and passes
+  `register-app --atrium-min-version X.Y.Z` (stored as `atriumMinVersion`); an older installed Atrium → exit 11, nothing changed.
+
 ### 8.12 Per-platform thin installers (PC2-11)
 
 - **Windows (Inno, x64 + arm64):** the app setup bundles `atrium-payload-<rid>` and runs `atrium ensure`, then `register-app`; on

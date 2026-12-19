@@ -562,6 +562,23 @@ project path `--project <csproj>`; never touches `atrium.json`/admin folder. Not
 - [ ] Tests: `Password_in_target_argument_exits_2`; `Atrium_marked_cluster_is_refused`; `Registry_untouched`.
 - [ ] Commit `feat(dev): dev-provision`.
 
+### Task 2.7: Release versioning and the app pin contract (spec §8.11a) — size S, tier U, plan only now
+
+Decided 2026-12-19 (PC 1 asked for it before P10); implement before the first Atrium release / Pennino installer (P10), not now.
+- Version source: tag `vX.Y.Z` on Klacks.Atrium; CI passes it to `-p:Version` and `Save-AtriumPayload.ps1 -AtriumVersion`, like Stt
+  and the Updater. Untagged builds keep `Directory.Build.props` (`0.1.0`) and write `"channel": "dev"` into payload.json; tag builds
+  write `"channel": "release"`. A tag must be newer than every earlier tag (CI refuses otherwise).
+- Payload keeps `payload.json` in `versions\<v>\` so an installed copy can be checked against its own manifest.
+- Same version, different files: `dev` payload → repair path as today. `release` payload → repair only when the installed copy
+  fails its own manifest (damaged); an intact copy with other hashes is refused (exit 1, "two different builds carry X.Y.Z").
+- Downgrade stays "kept newer", exit 0 (unchanged, not an error): an older app installer must still work on a machine with a newer Atrium.
+- App pin: `register-app --atrium-min-version X.Y.Z` (stored as the entry's `atriumMinVersion`, today it records the installed
+  version); installed Atrium older → new exit 11 `AtriumTooOld`, nothing changed. App installers pass the pin and bundle a payload
+  at least that new, so on Windows `ensure` has already updated; the check covers Linux/Docker and manual runs.
+- Tests: `Release_payload_refuses_intact_same_version_build`; `Release_payload_repairs_damaged_same_version_copy`;
+  `Dev_payload_replaces_same_version_build`; `Register_with_min_version_above_installed_exits_11`; CI tag-order check.
+- Commit `feat(release): versioning from tags and the app pin`.
+
 **Done P2 (first useful cut):** On PC 2: `atrium ensure` + `atrium register-app --app pennino …` gives a working DB connection from the
 secrets folder; A/B isolation proven in CI x64 + arm64; uninstall/refcount sequence green. Hand-off note to PC 1: Pennino can start its
 installer against P2 (DB only, no speech/backup yet).
