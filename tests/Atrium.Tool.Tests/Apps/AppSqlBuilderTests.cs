@@ -16,19 +16,25 @@ public class AppSqlBuilderTests
     {
         AppSqlBuilder.CreateRole("pennino", Verifier).ShouldStartWith("CREATE ROLE \"pennino\" ");
         AppSqlBuilder.CreateDatabase("pennino", "pennino").ShouldBe("CREATE DATABASE \"pennino\" OWNER \"pennino\" TEMPLATE template0");
-        AppSqlBuilder.Privileges("pennino", "pennino").ShouldAllBe(sql => sql.Contains("\"pennino\""));
+        AppSqlBuilder.Privileges("pennino", "pennino", grantBackupRole: true).ShouldAllBe(sql => sql.Contains("\"pennino\""));
+    }
+
+    [Test]
+    public void Sql_leaves_out_the_backup_role_grant_on_request()
+    {
+        AppSqlBuilder.Privileges("pennino", "pennino", grantBackupRole: false).ShouldNotContain(sql => sql.Contains("atrium_backup", StringComparison.Ordinal));
     }
 
     [Test]
     public void Sql_revokes_all_database_privileges_from_public()
     {
-        AppSqlBuilder.Privileges("pennino", "pennino").ShouldContain("REVOKE ALL ON DATABASE \"pennino\" FROM PUBLIC");
+        AppSqlBuilder.Privileges("pennino", "pennino", grantBackupRole: true).ShouldContain("REVOKE ALL ON DATABASE \"pennino\" FROM PUBLIC");
     }
 
     [Test]
     public void Sql_grants_connect_to_the_app_and_the_backup_role_only()
     {
-        var grants = AppSqlBuilder.Privileges("pennino", "pennino").Where(sql => sql.StartsWith("GRANT", StringComparison.Ordinal)).ToList();
+        var grants = AppSqlBuilder.Privileges("pennino", "pennino", grantBackupRole: true).Where(sql => sql.StartsWith("GRANT", StringComparison.Ordinal)).ToList();
 
         grants.ShouldBe(
         [

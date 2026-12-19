@@ -20,19 +20,11 @@ public sealed class NpgsqlPostgresAdmin(int port, string password, string databa
     private const int ConnectTimeoutSeconds = 5;
     private const string ScramOnly = "ScramSHA256";
 
-    public async Task ExecuteAsync(string sql, CancellationToken cancellationToken)
-    {
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
+    private readonly ConnectionStringPostgresAdmin _inner = new(ConnectionString(port, password, database));
 
-    public async Task<object?> ScalarAsync(string sql, CancellationToken cancellationToken)
-    {
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(sql, connection);
-        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-    }
+    public Task ExecuteAsync(string sql, CancellationToken cancellationToken) => _inner.ExecuteAsync(sql, cancellationToken);
+
+    public Task<object?> ScalarAsync(string sql, CancellationToken cancellationToken) => _inner.ScalarAsync(sql, cancellationToken);
 
     public static string ConnectionString(int port, string password, string database) =>
         new NpgsqlConnectionStringBuilder
@@ -47,11 +39,4 @@ public sealed class NpgsqlPostgresAdmin(int port, string password, string databa
             Pooling = false,
             RequireAuth = ScramOnly,
         }.ConnectionString;
-
-    private async Task<NpgsqlConnection> OpenAsync(CancellationToken cancellationToken)
-    {
-        var connection = new NpgsqlConnection(ConnectionString(port, password, database));
-        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-        return connection;
-    }
 }

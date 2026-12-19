@@ -59,8 +59,15 @@ public static class Program
                 LockProbe,
                 options => RegisterApp(options, log),
                 (app, deleteData) => UnregisterApp(app, deleteData, log),
-                deleteData => Remove(deleteData, log)),
+                deleteData => Remove(deleteData, log),
+                DevProvision(log)),
             Console.Error);
+
+#if DEBUG
+    private static Func<DevProvisionOptions, int>? DevProvision(AtriumLog log) => options => DevProvisionComposition.Run(options, log);
+#else
+    private static Func<DevProvisionOptions, int>? DevProvision(AtriumLog log) => null;
+#endif
 
     private static int RegisterApp(RegisterAppOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()

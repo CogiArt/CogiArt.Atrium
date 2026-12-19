@@ -561,6 +561,12 @@ project path `--project <csproj>`; never touches `atrium.json`/admin folder. Not
 
 - [ ] Tests: `Password_in_target_argument_exits_2`; `Atrium_marked_cluster_is_refused`; `Registry_untouched`.
 - [ ] Commit `feat(dev): dev-provision`.
+  Done 2026-12-19: runs unelevated on Windows and Linux; the admin user defaults to `postgres` (`Username=` in the target allowed);
+  the user secret `ConnectionStrings:Default` is written straight into the project's `secrets.json` (path from `<UserSecretsId>`,
+  merged with existing keys) instead of calling `dotnet user-secrets`, so the password never appears in a process command line; no
+  backup-role grant on a dev server; the Atrium check refuses any server with an `atrium_*` role and, for a loopback host, a data
+  folder with the cluster marker. The target may only name Host (exactly one), Port and Username; a remote host gets TLS required.
+  The command exists only in Debug builds (like dev-lock-probe), so release payloads do not carry it; developers build from source.
 
 ### Task 2.7: Release versioning and the app pin contract (spec §8.11a) — size S, tier U, plan only now
 

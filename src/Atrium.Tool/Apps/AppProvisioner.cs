@@ -18,7 +18,8 @@ namespace Atrium.Tool.Apps;
 /// </summary>
 /// <param name="admin">Superuser connection to the Atrium cluster.</param>
 /// <param name="redactor">Receives every generated password before it can reach a log.</param>
-public sealed class AppProvisioner(IPostgresAdmin admin, SecretRedactor redactor)
+/// <param name="grantBackupRole">Grants CONNECT to atrium_backup; false on a developer server, which has no such role.</param>
+public sealed class AppProvisioner(IPostgresAdmin admin, SecretRedactor redactor, bool grantBackupRole = true)
 {
     private const string ReloadSql = "SELECT pg_catalog.pg_reload_conf()";
     private const string HbaErrorsSql = "SELECT count(*) FROM pg_catalog.pg_hba_file_rules WHERE error IS NOT NULL";
@@ -48,7 +49,7 @@ public sealed class AppProvisioner(IPostgresAdmin admin, SecretRedactor redactor
             await admin.ExecuteAsync(AppSqlBuilder.CreateDatabase(database.Value, role), cancellationToken).ConfigureAwait(false);
         }
 
-        foreach (var sql in AppSqlBuilder.Privileges(database.Value, role))
+        foreach (var sql in AppSqlBuilder.Privileges(database.Value, role, grantBackupRole))
         {
             await admin.ExecuteAsync(sql, cancellationToken).ConfigureAwait(false);
         }

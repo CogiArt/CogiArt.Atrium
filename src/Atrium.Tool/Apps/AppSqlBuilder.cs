@@ -51,12 +51,20 @@ public static partial class AppSqlBuilder
     public static string RenameDatabase(string from, string to) =>
         $"ALTER DATABASE {SqlIdentifier.Quoted(from)} RENAME TO {SqlIdentifier.Quoted(to)}";
 
-    public static IReadOnlyList<string> Privileges(string database, string role) =>
-    [
-        $"REVOKE ALL ON DATABASE {SqlIdentifier.Quoted(database)} FROM PUBLIC",
-        $"GRANT CONNECT, TEMPORARY ON DATABASE {SqlIdentifier.Quoted(database)} TO {SqlIdentifier.Quoted(role)}",
-        $"GRANT CONNECT ON DATABASE {SqlIdentifier.Quoted(database)} TO {SqlIdentifier.Quoted(AtriumNames.BackupRole)}",
-    ];
+    public static IReadOnlyList<string> Privileges(string database, string role, bool grantBackupRole)
+    {
+        var statements = new List<string>
+        {
+            $"REVOKE ALL ON DATABASE {SqlIdentifier.Quoted(database)} FROM PUBLIC",
+            $"GRANT CONNECT, TEMPORARY ON DATABASE {SqlIdentifier.Quoted(database)} TO {SqlIdentifier.Quoted(role)}",
+        };
+        if (grantBackupRole)
+        {
+            statements.Add($"GRANT CONNECT ON DATABASE {SqlIdentifier.Quoted(database)} TO {SqlIdentifier.Quoted(AtriumNames.BackupRole)}");
+        }
+
+        return statements;
+    }
 
     private static string Literal(string name) =>
         PlainName().IsMatch(name) ? $"'{name}'" : throw new ArgumentException($"'{name}' is not a plain lower case name.", nameof(name));

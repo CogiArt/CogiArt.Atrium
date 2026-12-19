@@ -57,6 +57,11 @@ public static class AtriumCommandLine
             root.Subcommands.Add(RemoveCommand.Create(remove));
         }
 
+        if (commands.DevProvision is { } devProvision)
+        {
+            root.Subcommands.Add(DevProvisionCommand.Create(devProvision));
+        }
+
 #if DEBUG
         if (commands.LockProbe is { } lockProbe)
         {
@@ -81,6 +86,7 @@ public static class AtriumCommandLine
             error.WriteLine("       " + RegisterAppCommand.Usage);
             error.WriteLine("       " + UnregisterAppCommand.Usage);
             error.WriteLine("       " + RemoveCommand.Usage);
+            error.WriteLine("       " + DevProvisionCommand.Usage);
             return (int)AtriumExitCode.Usage;
         }
 
