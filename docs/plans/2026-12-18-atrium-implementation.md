@@ -595,6 +595,38 @@ installer against P2 (DB only, no speech/backup yet).
 
 Refine step first (signatures into this file). Tasks:
 
+**Refine (2026-12-19, checked against Klacks.Stt v1.3.0 source via `gh api`; overrides the task text below where they differ):**
+- Stt facts that shape P3: config only `Stt:*` (`ModelDirectory`, `IdleUnloadSeconds`, `ApiKeyFile`, `ClientKeyFile`, …); no port
+  option (Kestrel `ASPNETCORE_URLS`); `AllowedHosts` = localhost/127.0.0.1; any `Origin` header → 403; wrong or client key on the
+  install route → 401. Admin key file: strict UTF-8, one optional trailing newline, no ACE for Users/Authenticated Users/Everyone
+  (inherited included), else Stt does not start. Client key file: `<name> <sha256-hex of the plain token>`, name
+  `^[a-z][a-z0-9]{1,31}$`, one bad line or a duplicate empties the whole list, re-read at most once a second (no restart). Stt is
+  **fully open** when neither key is configured. Models: install = server-side download behind the admin key
+  (`POST /v1/models/{id}`; Parakeet ~488 MB, Ribbon ~508 MB, from GitHub / Hugging Face, SHA-256 pinned in Stt); **no delete
+  endpoint, no archive version** (an incomplete folder counts as not installed and is replaced). `UseWindowsService` is built in.
+- 3.1: `pins/stt.json` `{version 1.3.0, commit ac5a352…}`; `Save-AtriumPayload.ps1` clones Klacks.Stt at `v<version>`, refuses a
+  tag that is not the pinned commit (as Distill), publishes `-r <rid> --self-contained true` (Atrium cannot assume a .NET runtime on
+  the PC; Distill's `--self-contained false` relies on its own installer), keeps only `appsettings.json`, payload folder `stt\`,
+  `payload.json` gets `stt {version, commit}` and every Stt file hashed. CI caches the Stt publish by commit + RID.
+- 3.2: own folder `speech\` (SYSTEM/Administrators full, `NT SERVICE\AtriumSpeech` read, inheritance off) holds `admin-token`
+  (admin key, 32 random bytes Base64, SecretFile format) and `clients` (client key file); not the `admin\` folder, which the speech
+  account must not list. Service `AtriumSpeech`, binary `versions\<v>\stt\Klacks.Stt.exe`, account `NT SERVICE\AtriumSpeech`,
+  environment only paths and the URL: `ASPNETCORE_URLS=http://127.0.0.1:<port>`, `Stt__ApiKeyFile`, `Stt__ClientKeyFile`,
+  `Stt__ModelDirectory=<root>\stt-models` (Modify for the speech SID), `Stt__IdleUnloadSeconds=300`. Port window 5575–5579 like PG,
+  kept in `stt.port`. Both key files exist before the service is created or started; `ensure` refuses to start AtriumSpeech without
+  them. Health probes send no `Origin`. Registry `stt {version, port, url}` (schema unchanged; no field name with "key").
+- 3.3: the client name is the app id; `register-app` refuses an app id with `_` (exit 2), because Stt's name rule has none and one
+  bad line would cut speech for every app. Hashes live only in `speech\clients` (rendered atomically from the current file, kept to
+  registered apps); a new plain key (32 random bytes Base64) when the app is new, re-attached, its `Speech__ApiKey` secret is missing
+  or rotation is asked; `Speech__LocalSttUrl=http://127.0.0.1:<port>/`. `unregister-app` drops the line in both modes.
+- 3.4: `register-app` records model needs (default both, O9) under the provisioning lock; downloads run **after** that lock is
+  released, under a separate models mutex, through `POST /v1/models/{id}` with the admin key (long timeout, progress in the log), so
+  other installers do not wait 10 minutes for a 1 GB download. `atrium models add|remove`. Removal: Atrium deletes the model folder
+  itself (Stt has no endpoint) when no registered app needs the model, with the service stopped for the delete; folder names come
+  from a pinned map per Stt version. R7 (archive version check) is obsolete with 1.3.0. Supertonic (TTS) only when an app asks.
+- Tests added by the refine: `App_id_with_underscore_is_refused_for_speech`, `Speech_service_never_starts_without_key_files`,
+  `Admin_token_acl_has_no_broad_group`, `Unregister_drops_client_line_in_both_modes`, `Reattach_issues_new_client_key`.
+
 - **3.1 Stt payload** (S, U+manual, [ARCH]): `pins/stt-version` = `1.3.0`, `pins/stt-commit` = commit of tag `v1.3.0` (`ac5a352`); `Save-AtriumPayload.ps1`
   builds Klacks.Stt at that commit for the RID (as Distill builds it) and records it in `payload.json`. Test `Stt_pin_is_at_least_floor`.
 - **3.2 Admin key + service** (M, U+E, **[SEC]**): admin key in `admin\stt-admin-key`, never in the service's registry environment.
