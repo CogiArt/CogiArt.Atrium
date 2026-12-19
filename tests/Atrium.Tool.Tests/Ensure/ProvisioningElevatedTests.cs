@@ -541,6 +541,7 @@ public class ProvisioningElevatedTests
         var registry = RegistryJson.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile)));
         registry.Apps.ShouldNotContain(entry => entry.Id == "rpa");
         registry.Retained.ShouldHaveSingleItem().Database.ShouldStartWith("rpa_retained_");
+        Directory.EnumerateFiles(Path.Combine(_root, AtriumPaths.BackupsFolder, "rpa"), "*-pre-delete.atrbak").ShouldHaveSingleItem();
         File.Exists(Path.Combine(parent, "rpa", SecretNames.ConnectionString)).ShouldBeFalse();
 
         Register(parent, "rpa").Code.ShouldBe(0);

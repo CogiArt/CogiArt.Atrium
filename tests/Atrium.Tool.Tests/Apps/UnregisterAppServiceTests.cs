@@ -43,6 +43,8 @@ public class UnregisterAppServiceTests
     [SetUp]
     public void SetUp()
     {
+        _preDelete.Clear();
+        _preDeleteFailure = null;
         _root = Directory.CreateTempSubdirectory().FullName;
         _layout = new WindowsAtriumLayout(Path.Combine(_root, "data"), Path.Combine(_root, "program"));
         Directory.CreateDirectory(_layout.Admin);
@@ -68,6 +70,42 @@ public class UnregisterAppServiceTests
     {
         _log.Dispose();
         Directory.Delete(_root, true);
+    }
+
+    private readonly List<string> _preDelete = [];
+    private Exception? _preDeleteFailure;
+
+    private Task PreDeleteBackup(AtriumRegistry registry, AppId app, CancellationToken cancellationToken)
+    {
+        _preDelete.Add(app.Value + ":" + _admin.Statements.Count);
+        return _preDeleteFailure is null ? Task.CompletedTask : Task.FromException(_preDeleteFailure);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Pre_delete_backup_runs_before_anything_changes(bool deleteData)
+    {
+        await RegisterAsync("pennino");
+        var statementsBefore = _admin.Statements.Count;
+
+        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData, CancellationToken.None);
+
+        _preDelete.ShouldBe([$"pennino:{statementsBefore}"]);
+    }
+
+    [Test]
+    public async Task Failed_pre_delete_backup_stops_unregister_and_changes_nothing()
+    {
+        await RegisterAsync("pennino");
+        var before = File.ReadAllText(_layout.RegistryFile);
+        var statementsBefore = _admin.Statements.Count;
+        _preDeleteFailure = new AtriumToolException(AtriumExitCode.Error, "Backup failed for: pennino.");
+
+        var failure = await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("pennino"), false, CancellationToken.None));
+
+        failure.Message.ShouldContain("Backup failed");
+        File.ReadAllText(_layout.RegistryFile).ShouldBe(before);
+        _admin.Statements.Count.ShouldBe(statementsBefore);
     }
 
     [Test]
@@ -447,7 +485,8 @@ public class UnregisterAppServiceTests
         Remove(),
         new SecretRedactor(),
         new FixedTimeProvider(Now, TimeZoneInfo.Utc),
-        NullLogger<UnregisterAppService>.Instance);
+        NullLogger<UnregisterAppService>.Instance,
+        PreDeleteBackup);
 
     private RemoveService Remove() => new(
         _layout,

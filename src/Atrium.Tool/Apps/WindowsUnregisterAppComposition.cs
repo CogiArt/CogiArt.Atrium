@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using Atrium.Tool.Backup;
 using System.Runtime.Versioning;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Ensure;
@@ -43,7 +44,9 @@ public static class WindowsUnregisterAppComposition
             WindowsRemoveComposition.Build(layout, factory, Console.Out),
             redactor,
             TimeProvider.System,
-            factory.CreateLogger<UnregisterAppService>());
+            factory.CreateLogger<UnregisterAppService>(),
+            (registry, id, token) => WindowsBackupComposition.Create(layout, factory, redactor)
+                .RunWithRegistryAsync(registry, [id], BackupReasons.PreDelete, token));
         try
         {
             service.RunAsync(app, deleteData, CancellationToken.None).GetAwaiter().GetResult();

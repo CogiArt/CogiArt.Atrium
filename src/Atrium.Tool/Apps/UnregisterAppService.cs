@@ -22,7 +22,7 @@ namespace Atrium.Tool.Apps;
 /// the live and every retained database of the app and its role are dropped before the registry forgets them, so a repeat run finishes
 /// the job; for an app with only retained entries this clears them, including a database a crash left under the live name. A retained
 /// entry must name this app's role and a database that no other registered app uses, so a changed registry cannot reach another app. Both delete the app's connection string and keep its backup key and
-/// backups for the retention. When no app is left, Atrium itself is removed with its data kept.
+/// backups for the retention. Before anything changes, an app that is still registered gets a <c>pre-delete</c> backup (a retained database has no pg_hba line for the backup role, so this is the last chance); if that backup fails nothing is unregistered. When no app is left, Atrium itself is removed with its data kept.
 /// </summary>
 /// <param name="layout">Folders of this installation.</param>
 /// <param name="provisioningLock">Serialises all provisioning on this machine.</param>
@@ -34,6 +34,7 @@ namespace Atrium.Tool.Apps;
 /// <param name="redactor">Receives every secret before it can reach a log.</param>
 /// <param name="time">Clock for the retained name and date.</param>
 /// <param name="logger">Progress log.</param>
+/// <param name="preDeleteBackup">Takes a pre-delete backup of the live app before anything is changed; a failure stops the unregister. Null skips it (tests).</param>
 public sealed class UnregisterAppService(
     AtriumLayout layout,
     IProvisioningLock provisioningLock,
@@ -44,7 +45,8 @@ public sealed class UnregisterAppService(
     RemoveService remove,
     SecretRedactor redactor,
     TimeProvider time,
-    ILogger<UnregisterAppService> logger)
+    ILogger<UnregisterAppService> logger,
+    Func<AtriumRegistry, AppId, CancellationToken, Task>? preDeleteBackup = null)
 {
     public async Task RunAsync(AppId app, bool deleteData, CancellationToken cancellationToken)
     {
@@ -72,6 +74,11 @@ public sealed class UnregisterAppService(
         if (deleteData && badRetained is not null)
         {
             throw new AtriumToolException(AtriumExitCode.Error, $"The retained entry names '{badRetained.Database}', which is not a retained database of this app. Nothing was changed.");
+        }
+
+        if (existing is not null && preDeleteBackup is not null)
+        {
+            await preDeleteBackup(registry, app, cancellationToken).ConfigureAwait(false);
         }
 
         var password = SecretFile.Read(Path.Combine(layout.Admin, AtriumPaths.PgSuperuserFile));

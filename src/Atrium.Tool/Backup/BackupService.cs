@@ -64,6 +64,24 @@ public sealed class BackupService(
         }
 
         var registry = ReadRegistry();
+        await RunWithRegistryAsync(registry, apps, reason, cancellationToken).ConfigureAwait(false);
+        if (reason == BackupReasons.Nightly && apps is null)
+        {
+            RecordNightlySuccess();
+        }
+    }
+
+    /// <summary>
+    /// The same backup for a caller that already holds the provisioning lock and has read the registry (unregister-app): the lock is not
+    /// taken again, only the backup lock, which is always the second lock.
+    /// </summary>
+    public async Task RunWithRegistryAsync(AtriumRegistry registry, IReadOnlyList<AppId>? apps, string reason, CancellationToken cancellationToken)
+    {
+        if (!BackupReasons.All.Contains(reason) || reason == BackupReasons.AppMade)
+        {
+            throw new AtriumToolException(AtriumExitCode.Usage, $"'{reason}' is not a reason the tool can back up for.");
+        }
+
         var wanted = apps is null ? registry.Apps : [.. apps.Select(app => registry.Apps.FirstOrDefault(entry => entry.Id == app.Value)
             ?? throw new AtriumToolException(AtriumExitCode.Error, $"'{app.Value}' is not registered. Nothing was backed up."))];
         var failed = new List<string>();
@@ -89,10 +107,6 @@ public sealed class BackupService(
             throw new AtriumToolException(AtriumExitCode.Error, $"Backup failed for: {string.Join(", ", failed)}. Older backups were left as they are.");
         }
 
-        if (reason == BackupReasons.Nightly && apps is null)
-        {
-            RecordNightlySuccess();
-        }
     }
 
     private AtriumRegistry ReadRegistry()
