@@ -14,6 +14,7 @@ namespace Atrium.Tool.Registry;
 /// <param name="KeyringDir">The app's key ring folder, included in its backups.</param>
 /// <param name="KeyringCertFile">File of the key ring certificate, read by the nightly task.</param>
 /// <param name="KeyringCertPasswordFile">File holding the certificate password, read by the nightly task.</param>
+/// <param name="CredentialsDir">The app's --secrets-out target; recorded so no other app's secrets can be written into it.</param>
 public sealed record AppEntry(
     string Id,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Instance,
@@ -28,4 +29,5 @@ public sealed record AppEntry(
     string AtriumMinVersion,
     string? KeyringDir = null,
     string? KeyringCertFile = null,
-    string? KeyringCertPasswordFile = null);
+    string? KeyringCertPasswordFile = null,
+    string? CredentialsDir = null);

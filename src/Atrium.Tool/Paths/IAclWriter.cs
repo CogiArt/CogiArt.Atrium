@@ -11,4 +11,8 @@ public interface IAclWriter
     void LabelHighIntegrity(string path, bool noReadUp);
 
     void ResetTree(string path);
+
+    void EnsureOnlyTrustedWriters(string path);
+
+    void EnsureParentsCannotBeReplaced(string path);
 }

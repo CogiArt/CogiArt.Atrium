@@ -286,7 +286,11 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
 - Exit codes: 0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer registry/Atrium present, 6 old Distill
   structure detected, 7 port problem, 8 PostgreSQL or Stt unhealthy, 9 recovery key mismatch, 10 restore verification failed.
 - Secrets out: Windows key-per-file folder (e.g. `ConnectionStrings__Default`, `Speech__ApiKey`, `Speech__LocalSttUrl`), ACL: SYSTEM,
-  Administrators, the app's service SID read; Linux: env file 0640 `root:<app group>`, with a password-less connection string over
+  Administrators, the app's service SID read; values UTF-8 without BOM or trailing newline; `ConnectionStrings__Default` is written
+  only when a new password was set, the speech values only from P3 on, files Atrium did not write are kept; an existing folder is
+  refused unless only SYSTEM and Administrators can write it (inherited entries included: a folder created under `C:\ProgramData`
+  inherits `Users` create rights, so the app installer lets `register-app` create the folder or creates it with a protected ACL); the
+  target is recorded as `credentialsDir` in the registry and may not overlap another app's; Linux: env file 0640 `root:<app group>`, with a password-less connection string over
   the socket (PC2-8: peer authentication mapped by `pg_ident.conf` from the app's OS user to its role, as Distill's
   `DL:server-setup.sh:12` [read]); Docker: files written into the app's secrets volume by the provision job.
 - Logs: `ProgramData\Atrium\logs\atrium-<date>.log` / journal; values matching a secret are never written; connection strings are
@@ -323,7 +327,7 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
      app-written input, which is the broker of approach B in disguise.
 - Option 1 in detail (library code in Klacks.Common `Atrium/`, Atrium only prepares the keys and ACLs):
   - At `register-app` the tool creates a random 256-bit **per-app backup key** and writes it only to the app's secrets
-    (`Atrium__BackupKey`, readable only by the app's service account). Every backup of that app carries a third wrap of its data key
+    (`Atrium__BackupKey`, standard Base64 of the 32 bytes, readable only by the app's service account). Every backup of that app carries a third wrap of its data key
     under this app key (§8.10). The tool also keeps the app key in `admin\app-keys\<app>.key` (DPAPI LocalMachine on Windows, 0600
     on Linux, inside the `atrium-admin` secret volume on Docker), because the app's secrets go with an uninstall: a re-attach of a
     retained DB (§8.7) writes the same key back, so old backups open again.

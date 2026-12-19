@@ -262,8 +262,40 @@ public class ProvisioningElevatedTests
         }
     }
 
+    [Test]
+    [Order(13)]
+    public void Secrets_readable_by_service_sid_only()
+    {
+        var layout = new WindowsAtriumLayout(_root, _root + "-program");
+        var parent = Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AtriumIT-" + Guid.NewGuid().ToString("N"))).FullName;
+        var target = Path.Combine(parent, "ita-secrets");
+        var service = new System.Security.Principal.SecurityIdentifier(WellKnownSids.LocalService);
+        var writer = new WindowsKeyPerFileSecretsWriter(layout, new WindowsAclWriter());
+        var values = new Dictionary<string, string> { [SecretNames.BackupKey] = "a2V5", [SecretNames.RegistryPath] = @"C:\x\atrium.json" };
+
+        writer.Validate(target, AppId.Parse("ita"), []);
+        writer.Write(target, service.Value, values);
+        writer.Validate(target, AppId.Parse("ita"), []);
+
+        var entries = new[] { target }.Concat(Directory.GetFiles(target)).ToList();
+        entries.Count.ShouldBe(3);
+        foreach (var entry in entries)
+        {
+            FileSystemSecurityOf(entry).GetOwner(typeof(System.Security.Principal.SecurityIdentifier))!.Value.ShouldBe(WellKnownSids.Administrators);
+            FileSystemSecurityOf(entry).AreAccessRulesProtected.ShouldBeTrue();
+            RightsOf(entry, service).ShouldBe(System.Security.AccessControl.FileSystemRights.ReadAndExecute);
+            RightsOf(entry, new System.Security.Principal.SecurityIdentifier(WellKnownSids.Users)).ShouldBe(default);
+            RightsOf(entry, new System.Security.Principal.SecurityIdentifier(WellKnownSids.AuthenticatedUsers)).ShouldBe(default);
+        }
+
+        Directory.Delete(parent, true);
+    }
+
+    private static System.Security.AccessControl.FileSystemSecurity FileSystemSecurityOf(string path) =>
+        Directory.Exists(path) ? new DirectoryInfo(path).GetAccessControl() : new FileInfo(path).GetAccessControl();
+
     private static System.Security.AccessControl.FileSystemRights RightsOf(string folder, System.Security.Principal.SecurityIdentifier sid) =>
-        new DirectoryInfo(folder).GetAccessControl()
+        FileSystemSecurityOf(folder)
             .GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
             .Cast<System.Security.AccessControl.FileSystemAccessRule>()
             .Where(rule => rule.IdentityReference == sid && rule.AccessControlType == System.Security.AccessControl.AccessControlType.Allow)

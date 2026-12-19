@@ -127,7 +127,8 @@
         "atriumMinVersion": { "$ref": "#/$defs/version" },
         "keyringDir": { "type": "string", "minLength": 1 },
         "keyringCertFile": { "type": "string", "minLength": 1 },
-        "keyringCertPasswordFile": { "type": "string", "minLength": 1 }
+        "keyringCertPasswordFile": { "type": "string", "minLength": 1 },
+        "credentialsDir": { "type": "string", "minLength": 1 }
       }
     }
   }

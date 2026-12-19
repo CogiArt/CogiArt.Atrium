@@ -504,6 +504,9 @@ Idempotent: existing role → password reset only when `--rotate-password` (else
 **Files:** `src/Atrium.Tool/Apps/{SecretsWriter,WindowsKeyPerFileSecretsWriter,SecretNames}.cs`.
 Keys (file names, key-per-file): `ConnectionStrings__Default`, `Speech__ApiKey`, `Speech__LocalSttUrl` (P3 fills), `Atrium__BackupKey`,
 `Atrium__RegistryPath`. Folder ACL: SYSTEM, Administrators full, service SID read only. Write via `.partial` + rename per file.
+Done 2026-12-19 as `SecretsWriter.Validate` (changes nothing, called before any database change) and `Write`; target recorded
+in the registry as `apps[].credentialsDir`; existing folder checked with `IAclWriter.EnsureOnlyTrustedWriters`; `HasConnectionString`
+/ `DeleteConnectionString` for 2.4 (delete the old connection string before a rotation, so a crash leaves "missing", never a stale file).
 
 - [ ] Tests (Review Focus 5): `Reparse_point_target_exits_1`; `Folder_writable_by_users_exits_1` (pre-existing folder with `Users:Modify`);
   `Folder_belonging_to_other_registered_app_exits_1`; `Connection_string_contains_port_from_registry`; E: `Secrets_readable_by_service_sid_only`.

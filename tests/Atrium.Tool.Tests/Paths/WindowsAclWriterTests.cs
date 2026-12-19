@@ -150,8 +150,88 @@ public class WindowsAclWriterTests
             .ShouldNotContain(rule => rule.IdentityReference.Value == WellKnownSids.Users && rule.FileSystemRights.HasFlag(FileSystemRights.WriteData));
     }
 
+    [Test]
+    public void Folder_only_trusted_accounts_can_write_passes_the_write_check()
+    {
+        var path = Directory.CreateDirectory(Path.Combine(_directory, "secrets")).FullName;
+        Grant(path, WellKnownSids.Users, FileSystemRights.ReadAndExecute, InheritanceFlags.None);
+
+        Should.NotThrow(() => Writer().EnsureOnlyTrustedWriters(path));
+    }
+
+    [TestCase(FileSystemRights.Modify)]
+    [TestCase(FileSystemRights.CreateFiles)]
+    [TestCase(FileSystemRights.ChangePermissions)]
+    [TestCase(FileSystemRights.TakeOwnership)]
+    [TestCase(FileSystemRights.DeleteSubdirectoriesAndFiles)]
+    public void Folder_writable_by_users_fails_the_write_check(FileSystemRights rights)
+    {
+        var path = Directory.CreateDirectory(Path.Combine(_directory, "secrets")).FullName;
+        Grant(path, WellKnownSids.Users, rights, InheritanceFlags.None);
+
+        Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Writer().EnsureOnlyTrustedWriters(path)).Code.ShouldBe(AtriumExitCode.Error);
+    }
+
+    [Test]
+    public void Write_access_inherited_from_the_parent_fails_the_write_check()
+    {
+        Grant(_directory, WellKnownSids.AuthenticatedUsers, FileSystemRights.Modify, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit);
+        var path = Directory.CreateDirectory(Path.Combine(_directory, "secrets")).FullName;
+
+        Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Writer().EnsureOnlyTrustedWriters(path));
+    }
+
+    [Test]
+    public void Folder_with_an_untrusted_owner_fails_the_write_check()
+    {
+        var path = Directory.CreateDirectory(Path.Combine(_directory, "secrets")).FullName;
+
+        Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => new WindowsAclWriter([WellKnownSids.LocalSystem]).EnsureOnlyTrustedWriters(path));
+    }
+
+    [Test]
+    public void Parent_where_users_may_only_create_passes_the_parent_check()
+    {
+        var parent = Directory.CreateDirectory(Path.Combine(_directory, "Pennino")).FullName;
+        Grant(parent, WellKnownSids.Users, FileSystemRights.CreateFiles | FileSystemRights.CreateDirectories | FileSystemRights.WriteAttributes, InheritanceFlags.ContainerInherit);
+
+        Should.NotThrow(() => Writer().EnsureParentsCannotBeReplaced(Path.Combine(parent, "secrets")));
+    }
+
+    [TestCase(FileSystemRights.DeleteSubdirectoriesAndFiles)]
+    [TestCase(FileSystemRights.Delete)]
+    [TestCase(FileSystemRights.ChangePermissions)]
+    public void Parent_users_may_replace_fails_the_parent_check(FileSystemRights rights)
+    {
+        var parent = Directory.CreateDirectory(Path.Combine(_directory, "Pennino")).FullName;
+        Grant(parent, WellKnownSids.Users, rights, InheritanceFlags.None);
+
+        Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Writer().EnsureParentsCannotBeReplaced(Path.Combine(parent, "secrets", "inner")));
+    }
+
+    [Test]
+    public void File_writable_by_users_fails_the_write_check()
+    {
+        var file = Path.Combine(_directory, "Logging__LogLevel");
+        File.WriteAllText(file, "x");
+        var info = new FileInfo(file);
+        var acl = info.GetAccessControl();
+        acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSids.Users), FileSystemRights.Write, AccessControlType.Allow));
+        info.SetAccessControl(acl);
+
+        Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Writer().EnsureOnlyTrustedWriters(file));
+    }
+
+    private static void Grant(string path, string sid, FileSystemRights rights, InheritanceFlags inheritance)
+    {
+        var info = new DirectoryInfo(path);
+        var acl = info.GetAccessControl();
+        acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid), rights, inheritance, PropagationFlags.None, AccessControlType.Allow));
+        info.SetAccessControl(acl);
+    }
+
     private static WindowsAclWriter Writer() =>
-        new([WellKnownSids.LocalSystem, WellKnownSids.Administrators, WindowsIdentity.GetCurrent().User!.Value]);
+        new([WellKnownSids.LocalSystem, WellKnownSids.Administrators, WellKnownSids.TrustedInstaller, WindowsIdentity.GetCurrent().User!.Value]);
 
     private static List<(string Sid, FileSystemRights Rights)> Entries(DirectorySecurity acl) =>
         acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>()

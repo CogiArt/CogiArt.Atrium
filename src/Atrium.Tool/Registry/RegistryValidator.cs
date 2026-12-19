@@ -48,6 +48,7 @@ public static partial class RegistryValidator
                 Folder(app.KeyringDir);
                 Folder(app.KeyringCertFile);
                 Folder(app.KeyringCertPasswordFile);
+                Folder(app.CredentialsDir);
             }
 
             foreach (var retained in registry.Retained)

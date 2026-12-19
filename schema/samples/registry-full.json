@@ -41,7 +41,8 @@
       "atriumMinVersion": "1.0.0",
       "keyringDir": "C:\\ProgramData\\Distill\\keyring",
       "keyringCertFile": "C:\\ProgramData\\Distill\\keyring\\keyring.pfx",
-      "keyringCertPasswordFile": "C:\\ProgramData\\Distill\\secrets\\keyring-password"
+      "keyringCertPasswordFile": "C:\\ProgramData\\Distill\\secrets\\keyring-password",
+      "credentialsDir": "C:\\ProgramData\\Distill\\secrets"
     }
   ],
   "retained": [

@@ -16,11 +16,23 @@ namespace Atrium.Tool.Paths;
 /// links inside. The owner is checked after creation as well, so a folder planted between the existence check and the creation is
 /// refused too.
 /// </summary>
-/// <param name="trustedOwners">Owners an existing folder may have; tests add the running account.</param>
+/// <remarks>The write check refuses a folder in which any account outside the trusted owners holds a write, delete, permission
+/// or ownership right, inherited entries included, so an existing folder or file is never taken over with someone else's content in
+/// it; the parent check refuses a parent that anyone else may delete, rename, re-permission or own, so a checked folder cannot be
+/// swapped later. Create rights on a parent (as <c>Users</c> inherit under <c>C:\ProgramData</c>) are allowed there.</remarks>
+/// <param name="trustedOwners">Owners an existing folder may have and the only accounts allowed to write into a checked folder; tests
+/// add the running account.</param>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsAclWriter(IReadOnlyList<string>? trustedOwners = null) : IAclWriter
 {
     private const InheritanceFlags Inherited = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+    private const int GenericAll = 0x10000000;
+    private const int GenericWrite = 0x40000000;
+    private const int WriteMask = (int)(FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.WriteExtendedAttributes
+        | FileSystemRights.WriteAttributes | FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles
+        | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership) | GenericAll | GenericWrite;
+    private const int ReplaceMask = (int)(FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles
+        | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership) | GenericAll;
 
     private readonly IReadOnlyList<string> _trustedOwners =
         trustedOwners ?? [WellKnownSids.LocalSystem, WellKnownSids.Administrators, WellKnownSids.TrustedInstaller];
@@ -93,6 +105,45 @@ public sealed class WindowsAclWriter(IReadOnlyList<string>? trustedOwners = null
         }
     }
 
+    public void EnsureOnlyTrustedWriters(string path)
+    {
+        PathGuard.EnsureNoReparsePoint(path);
+        EnsureNoUntrustedRights(path, WriteMask, "write");
+    }
+
+    public void EnsureParentsCannotBeReplaced(string path)
+    {
+        PathGuard.EnsureNoReparsePoint(path);
+        for (var parent = Path.GetDirectoryName(Path.GetFullPath(path)); parent is not null; parent = Path.GetDirectoryName(parent))
+        {
+            if (Directory.Exists(parent))
+            {
+                EnsureNoUntrustedRights(parent, ReplaceMask, "delete, rename or re-permission");
+            }
+        }
+    }
+
+    private void EnsureNoUntrustedRights(string path, int mask, string what)
+    {
+        FileSystemSecurity security = Directory.Exists(path)
+            ? new DirectoryInfo(path).GetAccessControl(AccessControlSections.Owner | AccessControlSections.Access)
+            : new FileInfo(path).GetAccessControl(AccessControlSections.Owner | AccessControlSections.Access);
+        EnsureTrustedOwner(path, security);
+        var holders = security.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>()
+            .Where(rule => rule.AccessControlType == AccessControlType.Allow
+                && !rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly)
+                && ((int)rule.FileSystemRights & mask) != 0)
+            .Select(rule => rule.IdentityReference.Value)
+            .Where(sid => !_trustedOwners.Contains(sid, StringComparer.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (holders.Count > 0)
+        {
+            throw new AtriumToolException(
+                AtriumExitCode.Error,
+                $"'{path}' lets {string.Join(", ", holders)} {what} it; only SYSTEM and Administrators may. Nothing was changed.");
+        }
+    }
     private static void Fill(FileSystemSecurity security, AclSpec spec, InheritanceFlags inheritance)
     {
         security.SetAccessRuleProtection(true, false);
