@@ -581,7 +581,7 @@ public class EnsureServiceTests
     private Task<EnsureOutcome> Run(
         string payload, string? language = null, string? appHint = null, bool allowLegacy = false, bool relabel = false, int? firstPortFree = null)
     {
-        var platform = new EnsurePlatform(_services, _acl, _arp, _events, _legacy, _probe, _ => _portOwner);
+        var platform = new EnsurePlatform(_services, _acl, _arp, _events, _legacy, _probe, _ => _portOwner, new FakeSpeechProbe());
         var service = new EnsureService(
             _layout,
             Rid,

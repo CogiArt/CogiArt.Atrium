@@ -14,6 +14,7 @@ using Atrium.Tool.Logging;
 using Atrium.Tool.Paths;
 using Atrium.Tool.Platform.Windows;
 using Atrium.Tool.Ports;
+using Atrium.Tool.Speech;
 using Atrium.Tool.Postgres;
 using Atrium.Tool.Processes;
 using Atrium.Tool.Registry;
@@ -47,7 +48,8 @@ public static class WindowsEnsureComposition
             new EventLogSource(),
             new LegacyDistillDetector(services.Exists, Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)),
             new TcpPortProbe(),
-            owner.Of);
+            owner.Of,
+            new HttpSpeechProbe());
         var cluster = new ClusterInitializer(
             new ProcessRunner(Logger<ProcessRunner>(log)),
             acl,

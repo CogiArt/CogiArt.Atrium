@@ -50,6 +50,8 @@ public sealed partial class WindowsAtriumLayout : AtriumLayout
 
     public override string SttModels => Path.Combine(_data, AtriumPaths.SttModelsFolder);
 
+    public override string Speech => Path.Combine(_data, AtriumPaths.SpeechFolder);
+
     public override string RegistryFile => Path.Combine(_data, AtriumNames.RegistryFile);
 
     public override string LockFile => Path.Combine(_data, AtriumPaths.LockFile);

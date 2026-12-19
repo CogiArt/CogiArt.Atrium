@@ -6,8 +6,8 @@ using Atrium.Tool.Constants;
 namespace Atrium.Tool.Ports;
 
 /// <summary>
-/// Names who listens on a port: the Atrium PostgreSQL service when every listener is a postgres.exe below the Atrium program folder
-/// (the service process is pg_ctl, the listener its postgres child), otherwise the file name of the first foreign listener, or
+/// Names who listens on a port: an Atrium service when every listener is its executable below the Atrium program folder (postgres.exe
+/// for AtriumPostgres, whose service process is pg_ctl and the listener its postgres child; the speech executable for AtriumSpeech), otherwise the file name of the first foreign listener, or
 /// "process &lt;id&gt;" when its image cannot be read; null when nobody listens.
 /// </summary>
 /// <param name="listeners">Process ids listening on a port.</param>
@@ -16,6 +16,11 @@ namespace Atrium.Tool.Ports;
 public sealed class PortOwner(Func<int, IReadOnlyList<int>> listeners, Func<int, string?> imagePathOf, string programBase)
 {
     private const string PostgresExecutable = "postgres.exe";
+    private static readonly Dictionary<string, string> ServiceOfExecutable = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [PostgresExecutable] = AtriumNames.PostgresService,
+        [ForeignServiceNames.SpeechExecutable] = AtriumNames.SpeechService,
+    };
     private const string UnknownProcess = "process ";
     private const char WindowsSeparator = '\\';
 
@@ -28,6 +33,7 @@ public sealed class PortOwner(Func<int, IReadOnlyList<int>> listeners, Func<int,
         }
 
         var programPrefix = programBase.TrimEnd(WindowsSeparator) + WindowsSeparator;
+        string? service = null;
         foreach (var pid in pids)
         {
             var image = imagePathOf(pid);
@@ -37,14 +43,15 @@ public sealed class PortOwner(Func<int, IReadOnlyList<int>> listeners, Func<int,
             }
 
             var fileName = image[(image.LastIndexOf(WindowsSeparator) + 1)..];
-            var ours = image.StartsWith(programPrefix, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(fileName, PostgresExecutable, StringComparison.OrdinalIgnoreCase);
-            if (!ours)
+            if (!image.StartsWith(programPrefix, StringComparison.OrdinalIgnoreCase) || !ServiceOfExecutable.TryGetValue(fileName, out var listener)
+                || (service is not null && !string.Equals(service, listener, StringComparison.Ordinal)))
             {
                 return fileName;
             }
+
+            service = listener;
         }
 
-        return AtriumNames.PostgresService;
+        return service;
     }
 }

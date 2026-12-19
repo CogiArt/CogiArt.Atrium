@@ -1,0 +1,149 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Globalization;
+using System.Text;
+using Atrium.Tool.Apps;
+using Atrium.Tool.Cli;
+using Atrium.Tool.Constants;
+using Atrium.Tool.Ensure;
+using Atrium.Tool.Localization;
+using Atrium.Tool.Logging;
+using Atrium.Tool.Paths;
+using Atrium.Tool.Payload;
+using Atrium.Tool.Platform.Windows;
+using Atrium.Tool.Ports;
+using Atrium.Tool.Postgres;
+using Atrium.Tool.Registry;
+using Atrium.Tool.Secrets;
+using Microsoft.Extensions.Logging;
+
+namespace Atrium.Tool.Speech;
+
+/// <summary>
+/// Sets up AtriumSpeech during ensure: the speech folder (admins full, the speech account read, nothing for Users) with the admin token
+/// and the client key file, both written before the service is configured, Modify on the models folder for the speech account, the port
+/// (kept, or the first free one of 5575-5579), the service as NT SERVICE\AtriumSpeech whose environment names only paths and the URL,
+/// and the proof that it runs the payload's version and refuses a request without a key. A failure stops ensure (exit 1).
+/// </summary>
+/// <param name="layout">Folders of this installation.</param>
+/// <param name="platform">Services, ACLs and port checks.</param>
+/// <param name="probe">HTTP checks against the running service.</param>
+/// <param name="displayNames">Localised service names.</param>
+/// <param name="redactor">Receives the admin token.</param>
+/// <param name="logger">Progress log (redacted).</param>
+public sealed class SpeechServiceProvisioner(
+    AtriumLayout layout,
+    EnsurePlatform platform,
+    ISpeechProbe probe,
+    DisplayNameTable displayNames,
+    SecretRedactor redactor,
+    ILogger logger)
+{
+    public const string ClientsHeader = "# Atrium speech clients: <app> <sha256 of its key>. Written by atrium; do not edit.\n";
+    private const string Loopback = "127.0.0.1";
+    private const string ServiceAccountPrefix = @"NT SERVICE\";
+    private static readonly TimeSpan ServiceTimeout = TimeSpan.FromMinutes(AtriumDefaults.ServiceTimeoutMinutes);
+    private static readonly TimeSpan HealthTimeout = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan HealthInterval = TimeSpan.FromMilliseconds(500);
+
+    public static readonly string ServiceSid = ServiceAccountSid.VirtualServiceSid(AtriumNames.SpeechService);
+
+    public static readonly AclSpec SpeechFolderAcl = new(
+        [WellKnownSids.LocalSystem, WellKnownSids.Administrators], [], [ServiceSid], WellKnownSids.Administrators);
+
+    public static readonly AclSpec ModelsAcl = new(
+        [WellKnownSids.LocalSystem, WellKnownSids.Administrators], [ServiceSid], [], WellKnownSids.Administrators);
+
+    public string AdminTokenFile => Path.Combine(layout.Speech, AtriumPaths.SpeechAdminTokenFile);
+
+    public string ClientsFile => Path.Combine(layout.Speech, AtriumPaths.SpeechClientsFile);
+
+    public async Task<SttSection> EnsureAsync(string versionDir, PayloadStt stt, SttSection? previous, EnsureOptions options, CancellationToken cancellationToken)
+    {
+        var token = PrepareFiles();
+        var port = previous is { Port: var recorded }
+            ? PortAllocator.Keep(recorded, platform.PortProbe, platform.PortOwner, AtriumNames.SpeechService)
+            : PortAllocator.Allocate(AtriumDefaults.SpeechFirstPort, AtriumDefaults.SpeechPortSearchWidth, platform.PortProbe);
+        var url = string.Create(CultureInfo.InvariantCulture, $"http://{Loopback}:{port}/");
+        ConfigureService(versionDir, port, url, previous, options);
+
+        var baseUrl = new Uri(url);
+        await WaitUntilHealthyAsync(baseUrl, cancellationToken).ConfigureAwait(false);
+        var withoutKey = await probe.StatusAsync(new Uri(baseUrl, HttpSpeechProbe.VersionPath), null, cancellationToken).ConfigureAwait(false);
+        if (withoutKey != StatusCodes.Unauthorized)
+        {
+            throw Fail($"{AtriumNames.SpeechService} answered a request without a key with {withoutKey?.ToString(CultureInfo.InvariantCulture) ?? "nothing"}, not 401.");
+        }
+
+        var running = await probe.VersionAsync(baseUrl, token, cancellationToken).ConfigureAwait(false);
+        if (!string.Equals(running, stt.Version, StringComparison.Ordinal))
+        {
+            throw Fail($"{AtriumNames.SpeechService} reports version {running ?? "nothing"}, the payload brings {stt.Version}.");
+        }
+
+        logger.LogInformation("{Service} {Version} runs on port {Port}.", AtriumNames.SpeechService, stt.Version, port);
+        return new SttSection(stt.Version, port, url);
+    }
+
+    private string PrepareFiles()
+    {
+        platform.Acl.SetExclusive(layout.Speech, SpeechFolderAcl);
+        if (!File.Exists(AdminTokenFile))
+        {
+            SecretFile.Write(AdminTokenFile, PasswordGenerator.New(redactor));
+        }
+
+        var token = SecretFile.Read(AdminTokenFile);
+        redactor.Register(token);
+        AtomicFile.Write(ClientsFile, Encoding.UTF8.GetBytes(ClientsHeader), overwrite: false);
+        platform.Acl.SetExclusive(layout.SttModels, ModelsAcl);
+        return token;
+    }
+
+    private void ConfigureService(string versionDir, int port, string url, SttSection? previous, EnsureOptions options)
+    {
+        var binaryPath = $"\"{Path.Combine(versionDir, AtriumDefaults.SttPayloadFolder, ForeignServiceNames.SpeechExecutable)}\"";
+        var exists = platform.Services.Exists(AtriumNames.SpeechService);
+        var names = !exists || options.Relabel ? displayNames.For(options.Language) : null;
+        var moved = previous is not null && previous.Port != port;
+        if (exists && (moved || !string.Equals(platform.Services.BinaryPath(AtriumNames.SpeechService), binaryPath, StringComparison.OrdinalIgnoreCase)))
+        {
+            platform.Services.Stop(AtriumNames.SpeechService, ServiceTimeout);
+        }
+
+        IReadOnlyList<string> environment =
+        [
+            "ASPNETCORE_URLS=" + url.TrimEnd('/'),
+            "Stt__ApiKeyFile=" + AdminTokenFile,
+            "Stt__ClientKeyFile=" + ClientsFile,
+            "Stt__ModelDirectory=" + layout.SttModels,
+            "Stt__IdleUnloadSeconds=" + AtriumDefaults.SttIdleUnloadSeconds.ToString(CultureInfo.InvariantCulture),
+        ];
+        platform.Services.CreateOrUpdate(new ServiceSpec(
+            AtriumNames.SpeechService, names?.Speech, names?.SpeechDescription, binaryPath, ServiceAccountPrefix + AtriumNames.SpeechService, environment));
+        platform.Services.Start(AtriumNames.SpeechService, ServiceTimeout);
+    }
+
+    private async Task WaitUntilHealthyAsync(Uri baseUrl, CancellationToken cancellationToken)
+    {
+        var health = new Uri(baseUrl, HttpSpeechProbe.HealthPath);
+        var deadline = DateTime.UtcNow + HealthTimeout;
+        while (await probe.StatusAsync(health, null, cancellationToken).ConfigureAwait(false) != StatusCodes.Ok)
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw Fail($"{AtriumNames.SpeechService} did not answer {health} within {HealthTimeout.TotalSeconds.ToString(CultureInfo.InvariantCulture)} seconds.");
+            }
+
+            await Task.Delay(HealthInterval, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static AtriumToolException Fail(string message) => new(AtriumExitCode.Error, message + " Nothing else was changed after the speech service.");
+
+    private static class StatusCodes
+    {
+        public const int Ok = 200;
+        public const int Unauthorized = 401;
+    }
+}

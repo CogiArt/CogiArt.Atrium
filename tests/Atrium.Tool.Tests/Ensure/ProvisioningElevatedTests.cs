@@ -100,6 +100,28 @@ public class ProvisioningElevatedTests
         arp.GetValue("DisplayName").ShouldBe("Atrium");
         ForeignServicesUnchanged();
         ClusterFilesBelongToAdministrators();
+        await SpeechRunsLockedDown(registry);
+    }
+
+    private async Task SpeechRunsLockedDown(JsonNode registry)
+    {
+        var url = new Uri(registry["stt"]!["url"]!.GetValue<string>());
+        registry["stt"]!["port"]!.GetValue<int>().ShouldBeInRange(AtriumDefaults.SpeechFirstPort, AtriumDefaults.SpeechFirstPort + AtriumDefaults.SpeechPortSearchWidth - 1);
+        ServiceValue(AtriumNames.SpeechService, "ObjectName").ShouldBe(@"NT SERVICE\AtriumSpeech");
+        var probe = new Atrium.Tool.Speech.HttpSpeechProbe();
+        (await probe.StatusAsync(new Uri(url, "health"), null, CancellationToken.None)).ShouldBe(200);
+        (await probe.StatusAsync(new Uri(url, "version"), null, CancellationToken.None)).ShouldBe(401);
+        var tokenFile = Path.Combine(_root, AtriumPaths.SpeechFolder, AtriumPaths.SpeechAdminTokenFile);
+        var token = File.ReadAllText(tokenFile);
+        (await probe.VersionAsync(url, token, CancellationToken.None)).ShouldBe(registry["stt"]!["version"]!.GetValue<string>());
+        var environment = (string[])ServiceValue(AtriumNames.SpeechService, "Environment")!;
+        environment.ShouldContain("Stt__ApiKeyFile=" + tokenFile);
+        environment.ShouldAllBe(line => !line.Contains(token));
+        var broad = new[] { WellKnownSids.Users, WellKnownSids.AuthenticatedUsers, "S-1-1-0" };
+        new FileInfo(tokenFile).GetAccessControl()
+            .GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
+            .Cast<System.Security.AccessControl.FileSystemAccessRule>()
+            .ShouldAllBe(rule => !broad.Contains(rule.IdentityReference.Value));
     }
 
     [Test]
@@ -378,6 +400,7 @@ public class ProvisioningElevatedTests
         removed.Retained.ShouldHaveSingleItem().App.ShouldBe("rpa");
         Microsoft.Win32.Registry.LocalMachine.OpenSubKey(ArpKey).ShouldBeNull();
         Sc("query", AtriumNames.PostgresService).ShouldNotBe(0);
+        Sc("query", AtriumNames.SpeechService).ShouldNotBe(0);
         File.Exists(installed).ShouldBeFalse();
         var programBase = _root + "-program";
         if (Directory.Exists(programBase))

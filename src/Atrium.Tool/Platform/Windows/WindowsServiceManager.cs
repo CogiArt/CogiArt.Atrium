@@ -15,6 +15,8 @@ namespace Atrium.Tool.Platform.Windows;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsServiceManager : IServiceManager
 {
+    private const string ServicesKey = @"SYSTEM\CurrentControlSet\Services\";
+    private const string EnvironmentValue = "Environment";
     private static readonly string[] OwnServices = [AtriumNames.PostgresService, AtriumNames.SpeechService];
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
@@ -50,6 +52,7 @@ public sealed class WindowsServiceManager : IServiceManager
 
         using (service)
         {
+            WriteEnvironment(spec);
             if (spec.Description is not null)
             {
                 var description = new ScmNative.ServiceDescription { Description = spec.Description };
@@ -133,6 +136,20 @@ public sealed class WindowsServiceManager : IServiceManager
         finally
         {
             Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    private static void WriteEnvironment(ServiceSpec spec)
+    {
+        using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(ServicesKey + spec.Name, writable: true)
+            ?? throw new InvalidOperationException($"The registry key of service {spec.Name} is missing.");
+        if (spec.Environment is null)
+        {
+            key.DeleteValue(EnvironmentValue, throwOnMissingValue: false);
+        }
+        else
+        {
+            key.SetValue(EnvironmentValue, spec.Environment.ToArray(), Microsoft.Win32.RegistryValueKind.MultiString);
         }
     }
 

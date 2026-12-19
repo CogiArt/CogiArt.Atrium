@@ -24,9 +24,12 @@ public sealed class FakeServiceManager : IServiceManager
             : spec;
     }
 
+    public Action<string>? OnStart { get; set; }
+
     public void Start(string name, TimeSpan timeout)
     {
         Log.Add("start " + name);
+        OnStart?.Invoke(name);
         Running.Add(name);
     }
 

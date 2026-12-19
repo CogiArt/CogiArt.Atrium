@@ -17,6 +17,8 @@ public abstract class AtriumLayout
 
     public abstract string SttModels { get; }
 
+    public abstract string Speech { get; }
+
     public abstract string RegistryFile { get; }
 
     public abstract string LockFile { get; }

@@ -126,7 +126,7 @@ public sealed class RemoveService(
             }
         }
 
-        foreach (var folder in new[] { layout.PgDataRoot, layout.BackupsRoot, layout.SttModels, layout.Admin }.Where(Directory.Exists))
+        foreach (var folder in new[] { layout.PgDataRoot, layout.BackupsRoot, layout.SttModels, layout.Speech, layout.Admin }.Where(Directory.Exists))
         {
             ReparseSafeTree.Delete(folder);
         }

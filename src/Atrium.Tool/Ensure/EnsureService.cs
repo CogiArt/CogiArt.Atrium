@@ -12,6 +12,7 @@ using Atrium.Tool.Ports;
 using Atrium.Tool.Postgres;
 using Atrium.Tool.Registry;
 using Atrium.Tool.Secrets;
+using Atrium.Tool.Speech;
 using Microsoft.Extensions.Logging;
 
 namespace Atrium.Tool.Ensure;
@@ -20,7 +21,7 @@ namespace Atrium.Tool.Ensure;
 /// atrium ensure on Windows: verifies the payload before anything changes, stops early for an old Distill structure (exit 6) or an
 /// older payload (exit 0, "kept newer"), then, under the provisioning lock, installs the program files of the payload version, creates
 /// the cluster once on its recorded port (exit 7 when a foreign process holds it), configures and starts AtriumPostgres, waits for
-/// health, creates the backup role, writes the "Installed apps" entry and the event source, and writes the registry last.
+/// health, creates the backup role, sets up AtriumSpeech when the payload brings it, writes the "Installed apps" entry and the event source, and writes the registry last.
 /// </summary>
 /// <param name="layout">Folders of this installation.</param>
 /// <param name="rid">Runtime identifier of this machine (win-x64 or win-arm64).</param>
@@ -120,11 +121,15 @@ public sealed class EnsureService(
         await PostgresHealth.WaitUntilHealthyAsync(admin, HealthTimeout, HealthInterval, cancellationToken).ConfigureAwait(false);
         await admin.ExecuteAsync(BackupRoleSql.Create, cancellationToken).ConfigureAwait(false);
         await admin.ExecuteAsync(BackupRoleSql.GrantReadAll, cancellationToken).ConfigureAwait(false);
+        var speech = manifest.Stt is { } stt
+            ? await new SpeechServiceProvisioner(layout, platform, platform.SpeechProbe, displayNames, redactor, logger)
+                .EnsureAsync(versionDir, stt, registry?.Stt, options, cancellationToken).ConfigureAwait(false)
+            : registry?.Stt;
 
         var tool = Path.Combine(versionDir, AtriumPaths.PayloadToolFolder, AtriumPaths.PayloadToolExecutable);
         platform.Arp.Write(new ArpEntry(manifest.AtriumVersion, $"\"{tool}\" {RemoveCommand.Name}", versionDir));
         platform.EventSource.EnsureRegistered();
-        store.Write(NextRegistry(registry, manifest, installId, port, binDir));
+        store.Write(NextRegistry(registry, manifest, installId, port, binDir, speech));
         platform.Acl.SetExclusiveFile(layout.RegistryFile, WindowsAtriumLayout.RegistryFileAcl);
         PendingInstall.Delete(layout);
 
@@ -157,7 +162,7 @@ public sealed class EnsureService(
         platform.Services.Start(AtriumNames.PostgresService, ServiceTimeout);
     }
 
-    private AtriumRegistry NextRegistry(AtriumRegistry? previous, PayloadManifest manifest, Guid installId, int port, string binDir)
+    private AtriumRegistry NextRegistry(AtriumRegistry? previous, PayloadManifest manifest, Guid installId, int port, string binDir, SttSection? speech)
     {
         var postgres = new PostgresSection(
             AtriumDefaults.PostgresMajor,
@@ -174,7 +179,7 @@ public sealed class EnsureService(
             manifest.AtriumVersion,
             installId,
             postgres,
-            previous?.Stt,
+            speech,
             previous?.Apps ?? [],
             previous?.Retained ?? [],
             backup);

@@ -17,11 +17,13 @@ namespace Atrium.Tool.Payload;
 /// </summary>
 /// <param name="layout">Folders of this installation.</param>
 /// <param name="rid">Runtime identifier of this machine.</param>
-/// <param name="services">Stops the PostgreSQL service before its folder is replaced.</param>
+/// <param name="services">Stops the PostgreSQL and speech services running from a folder before it is replaced.</param>
 /// <param name="acl">Sets the program folder ACLs.</param>
 /// <param name="logger">Progress log.</param>
 public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServiceManager services, IAclWriter acl, ILogger logger)
 {
+    private static readonly string[] ServicesInVersion = [AtriumNames.PostgresService, AtriumNames.SpeechService];
+
     private static readonly TimeSpan ServiceTimeout = TimeSpan.FromMinutes(2);
 
     public string Install(string payloadDir, PayloadManifest manifest)
@@ -79,14 +81,15 @@ public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServ
 
     private void Replace(string versionDir, string staging)
     {
-        var binaryPath = services.BinaryPath(AtriumNames.PostgresService);
-        var runsFromThere = binaryPath?.Contains(versionDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true;
+        var runsFromThere = ServicesInVersion
+            .Where(name => services.BinaryPath(name)?.Contains(versionDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true)
+            .ToList();
         var aside = Path.Combine(layout.VersionsRoot, AtriumPaths.AsidePrefix + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
-            if (runsFromThere)
+            foreach (var name in runsFromThere)
             {
-                services.Stop(AtriumNames.PostgresService, ServiceTimeout);
+                services.Stop(name, ServiceTimeout);
             }
 
             Directory.Move(versionDir, aside);
@@ -123,20 +126,18 @@ public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServ
         }
     }
 
-    private void RestartIf(bool wasRunningFromThere)
+    private void RestartIf(IReadOnlyList<string> wereRunningFromThere)
     {
-        if (!wasRunningFromThere)
+        foreach (var name in wereRunningFromThere)
         {
-            return;
-        }
-
-        try
-        {
-            services.Start(AtriumNames.PostgresService, ServiceTimeout);
-        }
-        catch (Exception failure) when (failure is AtriumToolException or InvalidOperationException)
-        {
-            logger.LogError("{Service} could not be started again ({Problem}).", AtriumNames.PostgresService, failure.Message);
+            try
+            {
+                services.Start(name, ServiceTimeout);
+            }
+            catch (Exception failure) when (failure is AtriumToolException or InvalidOperationException)
+            {
+                logger.LogError("{Service} could not be started again ({Problem}).", name, failure.Message);
+            }
         }
     }
 
