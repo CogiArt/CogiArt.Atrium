@@ -8,6 +8,7 @@ using Atrium.Tool.Paths;
 using Atrium.Tool.Platform.Windows;
 using Atrium.Tool.Postgres;
 using Atrium.Tool.Registry;
+using Atrium.Tool.Speech;
 using Microsoft.Extensions.Logging;
 
 namespace Atrium.Tool.Apps;
@@ -47,6 +48,10 @@ public static class WindowsRegisterAppComposition
         try
         {
             service.RunAsync(options, CancellationToken.None).GetAwaiter().GetResult();
+            if (options.Models is { Count: > 0 } models && !options.NoModelDownload)
+            {
+                WindowsSpeechModels.Installer(layout, factory, redactor).EnsureInstalledAsync(models, CancellationToken.None).GetAwaiter().GetResult();
+            }
         }
         catch (Exception failure)
         {

@@ -650,6 +650,7 @@ Refine step first (signatures into this file). Tasks:
   archive version checked before deleting (§8.9, R7). Registry `stt.version` written after install. Tests:
   `Model_kept_while_other_app_needs_it`, `Remove_deletes_unneeded_model`, `Older_archive_version_not_deleted_before_new_installed`;
   E: transcription with app client key works, install with client key → 401/403.
+- **Done 2026-12-19:** 3.4 as refined with PC 1: `--models` is explicit (no implicit download; omitted keeps an app's registered needs), `--no-model-download`, exit 11 `ModelsNotInstalled` (app stays registered), pinned catalog of three models, install after the provisioning lock under `Global\Atrium.Models`, `atrium models add|remove`, removal deletes only models this command dropped (service stopped, link-safe delete, registry re-read, not from the backup copy). R7 / `Older_archive_version_not_deleted_before_new_installed` is obsolete with Stt 1.3.0 (an incomplete folder counts as not installed). Open: `unregister-app` does not delete models of the departing app; mutex DACL (reviewer note, DoS only).
 - **Done P3:** E2E on PC 2: register app → `POST /transcriptions` with the app key returns text; model install with that key refused.
 
 ## P4 Backups, restore, recovery key, keyhelper (W5, W6; size L)

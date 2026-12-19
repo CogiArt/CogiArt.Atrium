@@ -14,7 +14,7 @@ public static class RegisterAppCommand
     public const string Usage =
         "atrium register-app --app <id> --service-account <sid|account> --service-name <name> --secrets-out <folder> [--models a,b] "
         + "[--database <name>] [--keyring-dir <folder>] [--keyring-cert <file>] [--keyring-cert-password-file <file>] [--app-version <v>] "
-        + "[--rotate-password]";
+        + "[--no-model-download] [--rotate-password]";
 
     private const string Name = "register-app";
     private const char ModelSeparator = ',';
@@ -26,29 +26,31 @@ public static class RegisterAppCommand
         var account = new Option<string>("--service-account") { Required = true, Description = "SID or account of the app's service." };
         var service = new Option<string>("--service-name") { Required = true, Description = "Name of the app's service." };
         var secretsOut = new Option<string>("--secrets-out") { Required = true, Description = "Folder for the app's own credentials." };
-        var models = new Option<string?>("--models") { Description = "Speech models the app needs, comma separated." };
+        var models = new Option<string?>("--models") { Description = "Speech models the app needs, comma separated; downloaded when given; omitted keeps the registered ones." };
         var database = new Option<string?>("--database") { Description = "Database name; the app id by default." };
         var keyringDir = new Option<string?>("--keyring-dir") { Description = "The app's key ring folder." };
         var keyringCert = new Option<string?>("--keyring-cert") { Description = "The key ring certificate file." };
         var keyringPassword = new Option<string?>("--keyring-cert-password-file") { Description = "File holding the certificate password." };
         var appVersion = new Option<string?>("--app-version") { Description = "Version of the app being installed." };
+        var noDownload = new Option<bool>("--no-model-download") { Description = "Record the models but download nothing." };
         var rotate = new Option<bool>("--rotate-password") { Description = "Set a new database password." };
         var command = new Command(Name, "Create or repair an app's database, role, secrets and registry entry.")
         {
-            app, account, service, secretsOut, models, database, keyringDir, keyringCert, keyringPassword, appVersion, rotate,
+            app, account, service, secretsOut, models, database, keyringDir, keyringCert, keyringPassword, appVersion, noDownload, rotate,
         };
         command.SetAction(parsed => run(new RegisterAppOptions(
             AppId.Parse(parsed.GetValue(app)!),
             parsed.GetValue(account)!,
             parsed.GetValue(service)!,
             parsed.GetValue(secretsOut)!,
-            (parsed.GetValue(models) ?? string.Empty).Split(ModelSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            parsed.GetValue(models)?.Split(ModelSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             parsed.GetValue(database) is { } name ? DatabaseName.Parse(name) : null,
             parsed.GetValue(keyringDir),
             parsed.GetValue(keyringCert),
             parsed.GetValue(keyringPassword),
             parsed.GetValue(appVersion),
-            parsed.GetValue(rotate))));
+            parsed.GetValue(rotate),
+            parsed.GetValue(noDownload))));
         return command;
     }
 }

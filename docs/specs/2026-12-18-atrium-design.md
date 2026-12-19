@@ -284,7 +284,7 @@ Further options: `register-app --database <name>` (default = app id; used for th
 password is always read from a file, never passed as a value, agreed with PC 1 2026-12-19), `--app-version <v>`; `ensure --allow-legacy-distill` (below).
 
 - Exit codes: 0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer registry/Atrium present, 6 old Distill
-  structure detected, 7 port problem, 8 PostgreSQL or Stt unhealthy, 9 recovery key mismatch, 10 restore verification failed.
+  structure detected, 7 port problem, 8 PostgreSQL or Stt unhealthy, 9 recovery key mismatch, 10 restore verification failed, 11 registered but models not installed (the app stays registered; repeat `register-app` or run `models add`).
 - Secrets out: Windows key-per-file folder (e.g. `ConnectionStrings__Default`, `Speech__ApiKey`, `Speech__LocalSttUrl`), ACL: SYSTEM,
   Administrators, the app's service SID read; values UTF-8 without BOM or trailing newline; `ConnectionStrings__Default` is written
   only when a new password was set, the speech values only from P3 on, files Atrium did not write are kept; an existing folder is

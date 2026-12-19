@@ -57,6 +57,11 @@ public static class AtriumCommandLine
             root.Subcommands.Add(RemoveCommand.Create(remove));
         }
 
+        if (commands.Models is { } models)
+        {
+            root.Subcommands.Add(ModelsCommand.Create(models));
+        }
+
         if (commands.DevProvision is { } devProvision)
         {
             root.Subcommands.Add(DevProvisionCommand.Create(devProvision));
@@ -85,6 +90,7 @@ public static class AtriumCommandLine
             error.WriteLine("       atrium status [--public] [--json]");
             error.WriteLine("       " + RegisterAppCommand.Usage);
             error.WriteLine("       " + UnregisterAppCommand.Usage);
+            error.WriteLine("       " + ModelsCommand.Usage);
             error.WriteLine("       " + RemoveCommand.Usage);
             error.WriteLine("       " + DevProvisionCommand.Usage);
             return (int)AtriumExitCode.Usage;

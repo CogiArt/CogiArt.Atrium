@@ -13,6 +13,7 @@ namespace Atrium.Tool.Cli;
 /// <param name="RegisterApp">register-app; null leaves the command out.</param>
 /// <param name="UnregisterApp">unregister-app (app, delete data); null leaves the command out.</param>
 /// <param name="Remove">remove (delete data); null leaves the command out.</param>
+/// <param name="Models">models add|remove; null leaves the command out.</param>
 /// <param name="DevProvision">dev-provision; null leaves the command out.</param>
 public sealed record AtriumCommands(
     Func<EnsureOptions, int> Ensure,
@@ -21,4 +22,5 @@ public sealed record AtriumCommands(
     Func<RegisterAppOptions, int>? RegisterApp = null,
     Func<AppId, bool, int>? UnregisterApp = null,
     Func<bool, int>? Remove = null,
-    Func<DevProvisionOptions, int>? DevProvision = null);
+    Func<DevProvisionOptions, int>? DevProvision = null,
+    Func<ModelsOptions, int>? Models = null);

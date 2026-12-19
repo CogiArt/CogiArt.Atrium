@@ -83,7 +83,7 @@ public static class WindowsEnsureComposition
         return (int)AtriumExitCode.Ok;
     }
 
-    private static string? ImagePathOf(int pid)
+    internal static string? ImagePathOf(int pid)
     {
         try
         {

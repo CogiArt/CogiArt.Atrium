@@ -201,6 +201,26 @@ public class RegisterAppServiceTests
     }
 
     [Test]
+    public async Task Repair_without_models_keeps_the_registered_needs_and_a_new_app_has_none()
+    {
+        await Service().RunAsync(Options(), CancellationToken.None);
+        _roles = 1;
+        _databases["pennino"] = "pennino";
+
+        await Service().RunAsync(Options() with { Models = null }, CancellationToken.None);
+
+        _store.Read()!.Apps.Single().Models.ShouldBe(["parakeet-tdt-0.6b-v3-int8"]);
+    }
+
+    [Test]
+    public async Task New_app_without_models_has_no_needs()
+    {
+        await Service().RunAsync(Options() with { Models = null }, CancellationToken.None);
+
+        _store.Read()!.Apps.Single().Models.ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task Repair_with_another_database_is_refused()
     {
         await Service().RunAsync(Options(), CancellationToken.None);

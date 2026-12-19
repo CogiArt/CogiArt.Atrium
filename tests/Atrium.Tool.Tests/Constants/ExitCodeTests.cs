@@ -22,15 +22,16 @@ public class ExitCodeTests
     [TestCase(AtriumExitCode.Unhealthy, 8)]
     [TestCase(AtriumExitCode.RecoveryKeyMismatch, 9)]
     [TestCase(AtriumExitCode.RestoreVerificationFailed, 10)]
+    [TestCase(AtriumExitCode.ModelsNotInstalled, 11)]
     public void Exit_codes_match_spec(AtriumExitCode code, int expected)
     {
         ((int)code).ShouldBe(expected);
     }
 
     [Test]
-    public void Spec_defines_exactly_eleven_exit_codes()
+    public void Spec_defines_exactly_twelve_exit_codes()
     {
-        Enum.GetValues<AtriumExitCode>().Length.ShouldBe(11);
+        Enum.GetValues<AtriumExitCode>().Length.ShouldBe(12);
     }
 
     [Test]
@@ -48,11 +49,5 @@ public class ExitCodeTests
         new[] { "atrium_signin", "atrium_admin", "atrium_backup", "postgres", "public", "template0", "template1", "all", "none", "nul" }
             .ShouldBeSubsetOf(ReservedNames.Identifiers);
         ReservedNames.IdentifierPrefixes.ShouldBe(["pg_", "atrium"], ignoreOrder: true);
-    }
-
-    [Test]
-    public void Required_speech_models_are_parakeet_and_ribbon_int8()
-    {
-        AtriumNames.RequiredSpeechModels.ShouldBe(["parakeet-tdt-0.6b-v3-int8", "ribbon-1-int8"]);
     }
 }

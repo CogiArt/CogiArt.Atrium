@@ -27,6 +27,7 @@ public static class AtriumNames
     public const string RestoreJob = "atrium-restore";
     public const string LinuxClusterName = "atrium";
     public const string ProvisioningMutex = "Global\\Atrium.Provisioning";
+    public const string ModelsMutex = "Global\\Atrium.Models";
     public const string KeyHelperMutex = "Global\\Atrium.KeyHelper";
     public const string NightlyTaskPath = "\\Atrium\\";
     public const string NightlyTaskName = "Nightly backup";
@@ -49,6 +50,5 @@ public static class AtriumNames
     public const string PartialSuffix = ".partial";
     public const string ParakeetModel = "parakeet-tdt-0.6b-v3-int8";
     public const string RibbonModel = "ribbon-1-int8";
-
-    public static readonly IReadOnlyList<string> RequiredSpeechModels = [ParakeetModel, RibbonModel];
+    public const string SupertonicModel = "supertonic-3-int8";
 }

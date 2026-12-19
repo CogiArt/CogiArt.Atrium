@@ -60,7 +60,8 @@ public static class Program
                 options => RegisterApp(options, log),
                 (app, deleteData) => UnregisterApp(app, deleteData, log),
                 deleteData => Remove(deleteData, log),
-                DevProvision(log)),
+                DevProvision(log),
+                options => Models(options, log)),
             Console.Error);
 
 #if DEBUG
@@ -77,6 +78,11 @@ public static class Program
     private static int UnregisterApp(AppId app, bool deleteData, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsUnregisterAppComposition.Run(app, deleteData, log.Redactor, Console.Error)
+            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+
+    private static int Models(ModelsOptions options, AtriumLog log) =>
+        OperatingSystem.IsWindows()
+            ? WindowsModelsComposition.Run(options, log.Redactor, Console.Error)
             : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
 
     private static int Remove(bool deleteData, AtriumLog log) =>

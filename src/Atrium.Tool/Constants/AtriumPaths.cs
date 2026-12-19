@@ -23,6 +23,7 @@ public static class AtriumPaths
     public const string SpeechAdminTokenFile = "admin-token";
     public const string SpeechClientsFile = "clients";
     public const string LockFile = "atrium.lock";
+    public const string ModelsLockFile = "atrium-models.lock";
     public const string PayloadToolFolder = "tool";
     public const string PayloadToolExecutable = "atrium.exe";
     public const string PayloadPgsqlFolder = "pgsql";

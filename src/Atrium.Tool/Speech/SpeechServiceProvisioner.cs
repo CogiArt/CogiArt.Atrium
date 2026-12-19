@@ -111,31 +111,8 @@ public sealed class SpeechServiceProvisioner(
     private void PrepareFolders()
     {
         acl.SetExclusive(layout.Speech, SpeechFolderAcl);
-        RefuseReparsePoints(layout.SttModels);
+        ModelFolderGuard.RefuseReparsePoints(layout.SttModels);
         acl.SetExclusive(layout.SttModels, ModelsAcl);
-    }
-
-    private static void RefuseReparsePoints(string folder)
-    {
-        PathGuard.EnsureNoReparsePoint(folder);
-        if (!Directory.Exists(folder))
-        {
-            return;
-        }
-
-        foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos())
-        {
-            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
-            {
-                throw new AtriumToolException(
-                    AtriumExitCode.Error, $"{entry.FullName} is a junction or link inside the models folder; Atrium does not change its rights. Nothing was changed.");
-            }
-
-            if (entry is DirectoryInfo child)
-            {
-                RefuseReparsePoints(child.FullName);
-            }
-        }
     }
 
     private static string Printable(string? text)

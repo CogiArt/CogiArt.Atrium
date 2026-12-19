@@ -15,4 +15,5 @@ public enum AtriumExitCode
     Unhealthy = 8,
     RecoveryKeyMismatch = 9,
     RestoreVerificationFailed = 10,
+    ModelsNotInstalled = 11,
 }

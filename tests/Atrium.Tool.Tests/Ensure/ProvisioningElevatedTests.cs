@@ -362,7 +362,30 @@ public class ProvisioningElevatedTests
             "--secrets-out", Path.Combine(parent, "rpa"));
         second.Code.ShouldBe(0, second.Output);
         RegistryJson.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile))).Apps.Count.ShouldBe(2);
+        await ModelNeedsInstallAndRemove(parent);
         Directory.Delete(parent, true);
+    }
+
+    private async Task ModelNeedsInstallAndRemove(string parent)
+    {
+        var folder = Path.Combine(_root, AtriumPaths.SttModelsFolder, "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8");
+        Directory.CreateDirectory(folder);
+        foreach (var file in new[] { "encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt", "bpe.vocab" })
+        {
+            File.WriteAllText(Path.Combine(folder, file), "stub");
+        }
+
+        var added = Atrium("models", "add", "--app", "rpa", "--model", AtriumNames.ParakeetModel);
+        added.Code.ShouldBe(0, added.Output);
+        RegistryJson.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile))).Apps.Single(app => app.Id == "rpa").Models.ShouldBe([AtriumNames.ParakeetModel]);
+        var needed = Atrium("models", "remove", "--app", "rpb", "--model", AtriumNames.ParakeetModel);
+        needed.Code.ShouldBe(0, needed.Output);
+        Directory.Exists(folder).ShouldBeTrue();
+        var removed = Atrium("models", "remove", "--app", "rpa", "--model", AtriumNames.ParakeetModel);
+        removed.Code.ShouldBe(0, removed.Output);
+        Directory.Exists(folder).ShouldBeFalse();
+        var url = new Uri(RegistryJson.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile))).Stt!.Url);
+        (await new Atrium.Tool.Speech.HttpSpeechProbe().StatusAsync(new Uri(url, "health"), null, CancellationToken.None)).ShouldBe(System.Net.HttpStatusCode.OK);
     }
 
     [Test]

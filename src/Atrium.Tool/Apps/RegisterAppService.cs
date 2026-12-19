@@ -156,12 +156,12 @@ public sealed partial class RegisterAppService(
                 $"'{options.App.Value}' is registered with the database '{existing.Database}'; its database cannot change. Nothing was changed.");
         }
 
-        var badModel = options.Models.FirstOrDefault(model => !ModelName().IsMatch(model));
+        var badModel = options.Models?.FirstOrDefault(model => !SpeechModelCatalog.IsKnown(model));
         var badText = new[] { options.ServiceAccount, options.ServiceName }.FirstOrDefault(text => text.Length > MaxTextLength || text.Any(char.IsControl));
         var badPath = new[] { options.KeyringDir, options.KeyringCertFile, options.KeyringCertPasswordFile, options.SecretsOut }
             .OfType<string>()
             .FirstOrDefault(path => !PathGuard.IsLocalAbsolute(path));
-        var problem = badModel is not null ? $"'{badModel}' is not a model name."
+        var problem = badModel is not null ? $"'{badModel}' is not a model of the speech service."
             : badText is not null ? "The service account and service name must be plain text of at most 256 characters."
             : options.AppVersion is { } version && !AppVersion().IsMatch(version) ? $"'{version}' is not a version (major.minor.patch)."
             : !ServiceName().IsMatch(options.ServiceName) ? $"'{options.ServiceName}' is not a service name."
@@ -228,16 +228,13 @@ public sealed partial class RegisterAppService(
         ServiceName: options.ServiceName,
         ServiceAccount: options.ServiceAccount,
         SttClient: options.App.Value,
-        Models: options.Models,
+        Models: options.Models ?? existing?.Models ?? [],
         RegisteredAt: existing?.RegisteredAt ?? time.GetUtcNow(),
         AtriumMinVersion: existing?.AtriumMinVersion ?? registry.AtriumVersion,
         KeyringDir: options.KeyringDir,
         KeyringCertFile: options.KeyringCertFile,
         KeyringCertPasswordFile: options.KeyringCertPasswordFile,
         CredentialsDir: target);
-
-    [GeneratedRegex(@"^(?!.*\.\.)[a-z0-9][a-z0-9._-]{0,63}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex ModelName();
 
     [GeneratedRegex(@"^[0-9]+\.[0-9]+\.[0-9]+\z", RegexOptions.CultureInvariant)]
     private static partial Regex AppVersion();
