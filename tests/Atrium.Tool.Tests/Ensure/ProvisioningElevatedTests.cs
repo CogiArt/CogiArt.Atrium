@@ -378,8 +378,13 @@ public class ProvisioningElevatedTests
         removed.Retained.ShouldHaveSingleItem().App.ShouldBe("rpa");
         Microsoft.Win32.Registry.LocalMachine.OpenSubKey(ArpKey).ShouldBeNull();
         Sc("query", AtriumNames.PostgresService).ShouldNotBe(0);
-        File.Exists(installed).ShouldBeFalse();
-        Directory.Exists(_root + "-program").ShouldBeFalse();
+        var programBase = _root + "-program";
+        if (Directory.Exists(programBase))
+        {
+            var pending = PendingDeletes();
+            Directory.EnumerateFiles(programBase, "*", SearchOption.AllDirectories)
+                .ShouldAllBe(file => pending.Contains(file), "files left in the program folder must be marked for deletion at restart");
+        }
         File.Exists(Path.Combine(DataDir(), "PG_VERSION")).ShouldBeTrue();
 
         var ensured = Atrium("ensure", "--payload", _payload);
@@ -399,6 +404,14 @@ public class ProvisioningElevatedTests
         await using var data = Npgsql.NpgsqlDataSource.Create(File.ReadAllText(Path.Combine(parent, "rpa", SecretNames.ConnectionString)));
         await using var command = data.CreateCommand("SELECT value FROM kept_marker");
         return (int)(await command.ExecuteScalarAsync())!;
+    }
+
+    private static HashSet<string> PendingDeletes()
+    {
+        using var session = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager")!;
+        var entries = session.GetValue("PendingFileRenameOperations") as string[] ?? [];
+        return entries.Where(entry => entry.Length > 0).Select(entry => entry.Replace(@"\??\", string.Empty, StringComparison.Ordinal))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     private static string InstalledTool()

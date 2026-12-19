@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Atrium.Tool.Cli;
 using Atrium.Tool.Ensure;
 using Atrium.Tool.Paths;
 using Microsoft.Extensions.Logging;
@@ -13,17 +14,22 @@ namespace Atrium.Tool.Platform.Windows;
 /// Deletes Atrium's program files without following junctions or links. A file that cannot be deleted because it is running (the
 /// atrium.exe that "Installed apps" started for the removal) is moved out to a folder on the same volume (the Windows temp folder, or
 /// beside the program folder when that is on another volume, because a running file cannot move across volumes) and marked for
-/// deletion at the next restart, so the program folder itself disappears now; a file that cannot even be moved is marked in place.
+/// deletion at the next restart, so the program folder itself disappears now; a file that cannot even be moved is marked in place. The
+/// aside folder is new (never an existing one), gets an SYSTEM/Administrators-only ACL before anything moves in, and its parent must be
+/// no junction and writable only by trusted accounts; otherwise in-use files are only marked in place.
 /// </summary>
+/// <param name="acl">Checks the aside parent and locks the aside folder to SYSTEM and Administrators.</param>
 /// <param name="logger">Notes files left for the next restart.</param>
 [SupportedOSPlatform("windows")]
-public sealed class WindowsProgramFilesRemover(ILogger<WindowsProgramFilesRemover> logger) : IProgramFilesRemover
+public sealed class WindowsProgramFilesRemover(IAclWriter acl, ILogger<WindowsProgramFilesRemover> logger) : IProgramFilesRemover
 {
     private const int DelayUntilReboot = 0x4;
     private const string AsideFolderPrefix = "atrium-remove-";
     private const string TempFolder = "Temp";
     private const string UniqueFormat = "N";
     private const string NameSeparator = "-";
+
+    private bool? _asideReady;
 
     public void Remove(string programBase)
     {
@@ -34,6 +40,7 @@ public sealed class WindowsProgramFilesRemover(ILogger<WindowsProgramFilesRemove
 
         PathGuard.EnsureNoReparsePoint(programBase);
         var aside = Path.Combine(AsideParent(programBase), AsideFolderPrefix + Guid.NewGuid().ToString(UniqueFormat, CultureInfo.InvariantCulture));
+        _asideReady = null;
         var complete = RemoveTree(new DirectoryInfo(programBase), aside);
         if (Directory.Exists(aside))
         {
@@ -94,11 +101,47 @@ public sealed class WindowsProgramFilesRemover(ILogger<WindowsProgramFilesRemove
         }
     }
 
-    private static string MoveAside(FileInfo file, string aside)
+    private bool PrepareAside(string aside)
     {
+        if (_asideReady is { } ready)
+        {
+            return ready;
+        }
+
         try
         {
+            var parent = Path.GetDirectoryName(aside)!;
+            PathGuard.EnsureNoReparsePoint(parent);
+            acl.EnsureOnlyTrustedWriters(parent);
+            if (Directory.Exists(aside) || File.Exists(aside))
+            {
+                _asideReady = false;
+                return false;
+            }
+
             Directory.CreateDirectory(aside);
+            PathGuard.EnsureNoReparsePoint(aside);
+            acl.SetExclusive(aside, WindowsAtriumLayout.AdminAcl);
+            _asideReady = true;
+        }
+        catch (Exception refused) when (refused is IOException or UnauthorizedAccessException or AtriumToolException)
+        {
+            logger.LogWarning("In-use program files stay in place until the next restart: {Message}", refused.Message);
+            _asideReady = false;
+        }
+
+        return _asideReady.Value;
+    }
+
+    private string MoveAside(FileInfo file, string aside)
+    {
+        if (!PrepareAside(aside))
+        {
+            return file.FullName;
+        }
+
+        try
+        {
             var target = Path.Combine(aside, Guid.NewGuid().ToString(UniqueFormat, CultureInfo.InvariantCulture) + NameSeparator + file.Name);
             file.MoveTo(target);
             return target;
