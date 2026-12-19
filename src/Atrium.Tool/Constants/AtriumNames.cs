@@ -17,6 +17,7 @@ public static class AtriumNames
     public const string PostgresService = "AtriumPostgres";
     public const string SpeechService = "AtriumSpeech";
     public const string PostgresUnit = "atrium-postgres";
+    public const string PostgresUnitName = "atrium-postgres.service";
     public const string SpeechUnit = "atrium-speech";
     public const string SpeechUser = "atrium-speech";
     public const string BackupUnit = "atrium-backup";

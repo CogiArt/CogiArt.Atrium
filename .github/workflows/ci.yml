@@ -40,6 +40,17 @@ jobs:
       - name: Unit tests
         run: dotnet test Atrium.slnx -c Release --no-build --filter "TestCategory!=Elevated"
 
+  shellcheck:
+    name: shellcheck (installer scripts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck
+        run: shellcheck installer/linux/*.sh
+
   pack-format:
     name: pack-format (never published)
     runs-on: ubuntu-latest

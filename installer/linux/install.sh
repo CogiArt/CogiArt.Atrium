@@ -1,0 +1,42 @@
+#!/bin/sh
+# Installs Atrium on Debian/Ubuntu (with postgresql-common): PostgreSQL 19 from PGDG, the tool in /usr/lib/atrium, a link in
+# /usr/local/sbin, then `atrium ensure` from the payload folder next to this script. Run as root. Safe to run again.
+set -eu
+
+PG_MAJOR=19
+PAYLOAD_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+TOOL_SOURCE="$PAYLOAD_DIR/tool/atrium"
+TOOL_TARGET=/usr/lib/atrium/atrium
+TOOL_LINK=/usr/local/sbin/atrium
+PGDG_SCRIPT=/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
+
+fail() {
+    printf 'atrium install: %s\n' "$1" >&2
+    exit 1
+}
+
+[ "$(id -u)" -eq 0 ] || fail "run this script as root"
+[ -r /etc/os-release ] || fail "cannot read /etc/os-release"
+# shellcheck disable=SC1091
+. /etc/os-release
+case "${ID:-} ${ID_LIKE:-}" in
+    *debian* | *ubuntu*) ;;
+    *) fail "only Debian and Ubuntu are supported (found ${ID:-unknown})" ;;
+esac
+command -v apt-get >/dev/null 2>&1 || fail "apt-get not found"
+[ -x "$TOOL_SOURCE" ] || fail "the payload has no tool at $TOOL_SOURCE"
+
+export DEBIAN_FRONTEND=noninteractive
+if [ ! -x "$PGDG_SCRIPT" ]; then
+    apt-get update
+    apt-get install -y postgresql-common
+fi
+[ -x "$PGDG_SCRIPT" ] || fail "postgresql-common did not provide $PGDG_SCRIPT"
+"$PGDG_SCRIPT" -y
+apt-get install -y "postgresql-$PG_MAJOR"
+
+install -d -m 0755 /usr/lib/atrium
+install -m 0755 "$TOOL_SOURCE" "$TOOL_TARGET"
+ln -sfn "$TOOL_TARGET" "$TOOL_LINK"
+
+exec "$TOOL_TARGET" ensure --payload "$PAYLOAD_DIR" "$@"
