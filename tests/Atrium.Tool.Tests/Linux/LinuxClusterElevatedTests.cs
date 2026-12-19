@@ -69,8 +69,9 @@ public class LinuxClusterElevatedTests
         var backup = _runner.Run("psql", ["-h", Socket, "-p", Port.ToString(), "-U", AtriumNames.BackupRole, "-d", "postgres", "-At", "-c", "select pg_has_role(current_user, 'pg_read_all_data', 'member')"], Wait);
         backup.ExitCode.ShouldBe(0, backup.Error);
         backup.Output.Trim().ShouldBe("t");
-        var stranger = _runner.Run("runuser", ["-u", "nobody", "--", "psql", "-h", Socket, "-p", Port.ToString(), "-U", AtriumNames.BackupRole, "-d", "postgres", "-c", "select 1"], Wait);
-        stranger.ExitCode.ShouldNotBe(0);
+        var stranger = Should.Throw<Atrium.Tool.Cli.AtriumToolException>(
+            () => _runner.Run("runuser", ["-u", "nobody", "--", "psql", "-h", Socket, "-p", Port.ToString(), "-U", AtriumNames.BackupRole, "-d", "postgres", "-c", "select 1"], Wait));
+        stranger.Message.ShouldContain("FATAL");
         var after = _runner.Run("pg_lsclusters", ["--no-header"], Wait).Output;
         after.ShouldContain("main");
         after.ShouldContain(AtriumNames.LinuxClusterName);
@@ -85,9 +86,15 @@ public class LinuxClusterElevatedTests
         var deadline = DateTime.UtcNow + Wait;
         while (DateTime.UtcNow < deadline)
         {
-            if (_runner.Run("pg_isready", ["-h", Socket, "-p", Port.ToString()], Wait).ExitCode == 0)
+            try
             {
-                return true;
+                if (_runner.Run("pg_isready", ["-h", Socket, "-p", Port.ToString()], Wait).ExitCode == 0)
+                {
+                    return true;
+                }
+            }
+            catch (Atrium.Tool.Cli.AtriumToolException)
+            {
             }
 
             Thread.Sleep(TimeSpan.FromSeconds(1));
