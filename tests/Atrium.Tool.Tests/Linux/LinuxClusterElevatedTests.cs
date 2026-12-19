@@ -68,9 +68,11 @@ public class LinuxClusterElevatedTests
         var after = _runner.Run("pg_lsclusters", ["--no-header"], Wait).Output;
         after.ShouldContain("main");
         after.ShouldContain(AtriumNames.LinuxClusterName);
-        var mainLine = after.Split('\n').Single(line => line.Contains(" main ", StringComparison.Ordinal));
-        mainLine.ShouldBe(before.Split('\n').Single(line => line.Contains(" main ", StringComparison.Ordinal)).Replace("online", "online"));
+        MainLine(after).ShouldBe(MainLine(before));
     }
+
+    private static string MainLine(string clusters) =>
+        string.Join(' ', clusters.Split('\n').Single(line => line.Contains(" main ", StringComparison.Ordinal)).Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     private bool Ready()
     {
