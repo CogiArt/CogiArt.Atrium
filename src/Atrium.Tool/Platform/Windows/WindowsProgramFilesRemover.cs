@@ -11,7 +11,8 @@ namespace Atrium.Tool.Platform.Windows;
 
 /// <summary>
 /// Deletes Atrium's program files without following junctions or links. A file that cannot be deleted because it is running (the
-/// atrium.exe that "Installed apps" started for the removal) is moved out to a folder under the Windows temp folder and marked for
+/// atrium.exe that "Installed apps" started for the removal) is moved out to a folder on the same volume (the Windows temp folder, or
+/// beside the program folder when that is on another volume, because a running file cannot move across volumes) and marked for
 /// deletion at the next restart, so the program folder itself disappears now; a file that cannot even be moved is marked in place.
 /// </summary>
 /// <param name="logger">Notes files left for the next restart.</param>
@@ -32,7 +33,7 @@ public sealed class WindowsProgramFilesRemover(ILogger<WindowsProgramFilesRemove
         }
 
         PathGuard.EnsureNoReparsePoint(programBase);
-        var aside = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), TempFolder, AsideFolderPrefix + Guid.NewGuid().ToString(UniqueFormat, CultureInfo.InvariantCulture));
+        var aside = Path.Combine(AsideParent(programBase), AsideFolderPrefix + Guid.NewGuid().ToString(UniqueFormat, CultureInfo.InvariantCulture));
         var complete = RemoveTree(new DirectoryInfo(programBase), aside);
         if (Directory.Exists(aside))
         {
@@ -43,6 +44,13 @@ public sealed class WindowsProgramFilesRemover(ILogger<WindowsProgramFilesRemove
         {
             logger.LogWarning("Some program files of Atrium are in use and are deleted at the next restart.");
         }
+    }
+
+    private static string AsideParent(string programBase)
+    {
+        var windowsTemp = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), TempFolder);
+        var sameVolume = string.Equals(Path.GetPathRoot(windowsTemp), Path.GetPathRoot(Path.GetFullPath(programBase)), StringComparison.OrdinalIgnoreCase);
+        return sameVolume ? windowsTemp : Path.GetDirectoryName(Path.GetFullPath(programBase))!;
     }
 
     private bool RemoveTree(DirectoryInfo folder, string aside)
