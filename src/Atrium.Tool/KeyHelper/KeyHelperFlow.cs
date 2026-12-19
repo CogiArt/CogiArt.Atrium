@@ -44,8 +44,23 @@ public sealed class KeyHelperFlow(Func<bool> isElevated, IRegistryStore store, R
             throw new AtriumToolException(AtriumExitCode.Error, "The key helper can only create the first recovery key; nothing was changed.");
         }
 
-        return keys.Begin();
+        var pending = keys.Begin();
+        if (pending.ReplacesKey)
+        {
+            pending.Dispose();
+            throw new AtriumToolException(AtriumExitCode.Error, "A recovery key exists already; the key helper never replaces it. Nothing was changed.");
+        }
+
+        return pending;
     }
 
-    public RotationReport Complete(PendingRecoveryKey pending, string typedLastGroup) => keys.Complete(pending, typedLastGroup);
+    public RotationReport Complete(PendingRecoveryKey pending, string typedLastGroup)
+    {
+        if (pending.ReplacesKey)
+        {
+            throw new AtriumToolException(AtriumExitCode.Error, "A recovery key exists already; the key helper never replaces it. Nothing was changed.");
+        }
+
+        return keys.Complete(pending, typedLastGroup);
+    }
 }

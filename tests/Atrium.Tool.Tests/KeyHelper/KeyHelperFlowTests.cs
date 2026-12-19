@@ -103,6 +103,22 @@ public class KeyHelperFlowTests
     }
 
     [Test]
+    public void A_key_confirmed_after_the_inspection_is_not_replaced()
+    {
+        var flow = Flow();
+        flow.Inspect().State.ShouldBe(KeyHelperState.ReadyToCreate);
+        var other = Flow();
+        using (var first = other.Begin())
+        {
+            other.Complete(first, first.LastGroup);
+        }
+
+        var before = File.ReadAllText(_layout.RegistryFile);
+        Should.Throw<AtriumToolException>(() => flow.Begin());
+        File.ReadAllText(_layout.RegistryFile).ShouldBe(before);
+    }
+
+    [Test]
     public void Second_instance_finds_the_mutex_taken()
     {
         var name = @"Local\Atrium.KeyHelper.Test." + Guid.NewGuid().ToString("N");

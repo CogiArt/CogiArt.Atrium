@@ -93,7 +93,7 @@ internal sealed class KeyHelperForm : Form
         {
             _pending = _flow.Begin();
         }
-        catch (AtriumToolException failure)
+        catch (Exception failure) when (failure is AtriumToolException or IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
         {
             _message.Text = string.Format(System.Globalization.CultureInfo.InvariantCulture, KeyHelperTexts.Failed, failure.Message);
             _primary.Visible = false;
@@ -120,16 +120,18 @@ internal sealed class KeyHelperForm : Form
             var report = _flow.Complete(pending, _typed.Text);
             _message.Text = string.Format(System.Globalization.CultureInfo.InvariantCulture, KeyHelperTexts.Done, report.Describe());
         }
-        catch (AtriumToolException failure)
+        catch (Exception failure) when (failure is AtriumToolException or IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
         {
             _message.Text = string.Format(System.Globalization.CultureInfo.InvariantCulture, KeyHelperTexts.Failed, failure.Message);
         }
-
-        _key.Text = string.Empty;
-        _typed.Clear();
-        _typed.Visible = false;
-        _primary.Visible = false;
-        pending.Dispose();
-        _pending = null;
+        finally
+        {
+            _key.Text = string.Empty;
+            _typed.Clear();
+            _typed.Visible = false;
+            _primary.Visible = false;
+            pending.Dispose();
+            _pending = null;
+        }
     }
 }

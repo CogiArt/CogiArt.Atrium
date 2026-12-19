@@ -20,7 +20,16 @@ public sealed class SingleInstance : IDisposable
 
     public static SingleInstance? TryAcquire(string name = MutexName)
     {
-        var mutex = new Mutex(false, name, out _);
+        Mutex mutex;
+        try
+        {
+            mutex = new Mutex(false, name, out _);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+
         try
         {
             if (mutex.WaitOne(0))

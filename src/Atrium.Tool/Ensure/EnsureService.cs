@@ -135,6 +135,11 @@ public sealed class EnsureService(
         {
             platform.UrlScheme.Register(keyHelper);
         }
+        else
+        {
+            platform.UrlScheme.Remove();
+            logger.LogWarning("The payload has no key helper, so the atrium-keyhelper: URL scheme was not registered.");
+        }
 
         platform.Arp.Write(new ArpEntry(manifest.AtriumVersion, $"\"{tool}\" {RemoveCommand.Name}", versionDir));
         platform.EventSource.EnsureRegistered();
