@@ -50,7 +50,9 @@ public static class FakePayload
         WriteManifest(root, rid);
     }
 
-    public static void WriteManifest(string root, string rid, params string[] skip)
+    public static void WriteManifest(string root, string rid, params string[] skip) => WriteManifest(root, rid, null, skip);
+
+    public static void WriteManifest(string root, string rid, JsonObject? stt, params string[] skip)
     {
         var files = new JsonArray();
         foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
@@ -71,6 +73,11 @@ public static class FakePayload
             ["postgres"] = new JsonObject { ["major"] = 19, ["version"] = "19.0", ["sha256"] = new string('a', 64) },
             ["files"] = files,
         };
+        if (stt is not null)
+        {
+            manifest["stt"] = stt;
+        }
+
         File.WriteAllText(Path.Combine(root, "payload.json"), manifest.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 

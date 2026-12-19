@@ -2,6 +2,7 @@
 
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Paths;
@@ -14,9 +15,10 @@ namespace Atrium.Tool.Payload;
 /// inside the folder, and every .exe/.dll built for the machine of the runtime identifier. Any problem is exit 1.
 /// <see cref="VerifyAgainst"/> checks a folder against a manifest already held in memory (an installed copy, after the copy).
 /// </summary>
-public static class PayloadVerifier
+public static partial class PayloadVerifier
 {
     private const char Separator = '/';
+    private const string SttExecutablePath = AtriumDefaults.SttPayloadFolder + "/" + ForeignServiceNames.SpeechExecutable;
     private static readonly string[] PeExtensions = [".exe", ".dll"];
     private static readonly string[] ForbiddenSegments = [string.Empty, ".", ".."];
     private static readonly char[] ForbiddenCharacters = ['\\', ':'];
@@ -54,9 +56,28 @@ public static class PayloadVerifier
             throw Fail($"The payload holds files payload.json does not list: {string.Join(", ", unlisted)}.");
         }
 
+        CheckStt(manifest);
         foreach (var file in manifest.Files)
         {
             CheckFile(Path.Combine(root, file.Path), file, expectedRid);
+        }
+    }
+
+    private static void CheckStt(PayloadManifest manifest)
+    {
+        if (manifest.Stt is not { } stt)
+        {
+            return;
+        }
+
+        var problem = !CommitPattern().IsMatch(stt.Commit ?? string.Empty) ? $"names the speech service commit '{stt.Commit}', which is no full commit hash"
+            : !PayloadVersion.TryParse(stt.Version, out var version) || version < PayloadVersion.Parse(AtriumDefaults.SttFloorVersion)
+                ? $"brings the speech service {stt.Version}, below the floor {AtriumDefaults.SttFloorVersion}"
+            : !manifest.Files.Any(file => string.Equals(file.Path, SttExecutablePath, StringComparison.OrdinalIgnoreCase)) ? $"lists no {SttExecutablePath}"
+            : null;
+        if (problem is not null)
+        {
+            throw Fail($"payload.json {problem}.");
         }
     }
 
@@ -129,4 +150,7 @@ public static class PayloadVerifier
 
     private static AtriumToolException Fail(string reason) =>
         new(AtriumExitCode.Error, $"Payload refused: {reason} Nothing was changed.");
+
+    [GeneratedRegex("^[0-9a-f]{40}\\z", RegexOptions.CultureInvariant)]
+    private static partial Regex CommitPattern();
 }

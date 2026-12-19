@@ -163,4 +163,48 @@ public class PayloadVerifierTests
         failure.Code.ShouldBe(AtriumExitCode.Error);
         return failure;
     }
+
+    private const string PinnedCommit = "ac5a35205262116bbb9b1b686224e0b7fe433b68";
+
+    private void WriteStt(string version, string commit, bool withExe = true)
+    {
+        if (withExe)
+        {
+            FakePayload.WritePe(Path.Combine(_root, "stt", "Klacks.Stt.exe"), FakePayload.X64);
+        }
+
+        FakePayload.WriteManifest(_root, "win-x64", new JsonObject { ["version"] = version, ["commit"] = commit });
+    }
+
+    [Test]
+    public void Payload_with_stt_at_the_floor_passes()
+    {
+        WriteStt("1.3.0", PinnedCommit);
+
+        PayloadVerifier.Verify(_root, "win-x64").Stt!.Commit.ShouldBe(PinnedCommit);
+    }
+
+    [Test]
+    public void Stt_without_its_executable_exits_1()
+    {
+        WriteStt("1.3.0", PinnedCommit, withExe: false);
+
+        ShouldFail().Message.ShouldContain("stt/Klacks.Stt.exe");
+    }
+
+    [Test]
+    public void Stt_below_the_floor_exits_1()
+    {
+        WriteStt("1.2.0", PinnedCommit);
+
+        ShouldFail().Message.ShouldContain("below the floor");
+    }
+
+    [Test]
+    public void Stt_with_a_short_commit_exits_1()
+    {
+        WriteStt("1.3.0", "ac5a352");
+
+        ShouldFail().Message.ShouldContain("no full commit hash");
+    }
 }

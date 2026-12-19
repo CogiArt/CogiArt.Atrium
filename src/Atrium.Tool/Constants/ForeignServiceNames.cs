@@ -14,6 +14,7 @@ public static class ForeignServiceNames
     public const string DistillSpeech = "KlacksDistillStt";
     public const string DistillPrefix = "KlacksDistill";
     public const string PenninoPrefix = "KlacksPennino";
+    public const string SpeechExecutable = "Klacks.Stt.exe";
     public const string DistillDataFolder = "KlacksDistill";
     public const string LinuxDistillConfigRoot = "/etc/distill";
 }

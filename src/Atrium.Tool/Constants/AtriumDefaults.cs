@@ -24,6 +24,7 @@ public static class AtriumDefaults
     public const int RegistrySchemaVersion = 1;
     public const int PostgresMajor = 19;
     public const string SttFloorVersion = "1.3.0";
+    public const string SttPayloadFolder = "stt";
     public const string LoopbackAddress = "127.0.0.1";
     public const int PasswordBytes = 32;
     public const int AppKeyBytes = 32;

@@ -21,6 +21,13 @@ public readonly partial record struct PayloadVersion(int Major, int Minor, int P
         return new PayloadVersion(Part(match, nameof(Major)), Part(match, nameof(Minor)), Part(match, nameof(Patch)));
     }
 
+    public static bool TryParse(string? raw, out PayloadVersion version)
+    {
+        var match = Pattern().Match(raw ?? string.Empty);
+        version = match.Success ? new PayloadVersion(Part(match, nameof(Major)), Part(match, nameof(Minor)), Part(match, nameof(Patch))) : default;
+        return match.Success;
+    }
+
     public static bool operator >(PayloadVersion left, PayloadVersion right) => left.CompareTo(right) > 0;
 
     public static bool operator <(PayloadVersion left, PayloadVersion right) => left.CompareTo(right) < 0;
