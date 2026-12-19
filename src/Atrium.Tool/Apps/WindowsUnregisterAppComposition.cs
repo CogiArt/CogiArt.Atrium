@@ -39,6 +39,7 @@ public static class WindowsUnregisterAppComposition
             new RegistryStore(layout.Root, factory.CreateLogger<RegistryStore>()),
             (port, password) => new NpgsqlPostgresAdmin(port, password),
             new WindowsKeyPerFileSecretsWriter(layout, new WindowsAclWriter()),
+            new WindowsAclWriter(),
             WindowsRemoveComposition.Build(layout, factory, Console.Out),
             redactor,
             TimeProvider.System,

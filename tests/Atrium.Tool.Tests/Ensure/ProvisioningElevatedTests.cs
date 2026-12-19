@@ -103,6 +103,18 @@ public class ProvisioningElevatedTests
         await SpeechRunsLockedDown(registry);
     }
 
+    private static async Task ClientKeyReadsButCannotInstall(string secrets)
+    {
+        var url = new Uri(File.ReadAllText(Path.Combine(secrets, SecretNames.SpeechLocalSttUrl)));
+        var key = File.ReadAllText(Path.Combine(secrets, SecretNames.SpeechApiKey));
+        (await new Atrium.Tool.Speech.HttpSpeechProbe().VersionAsync(url, key, CancellationToken.None)).ShouldBe("1.3.0");
+        using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false });
+        using var install = new HttpRequestMessage(HttpMethod.Post, new Uri(url, "v1/models/" + AtriumNames.ParakeetModel));
+        install.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);
+        using var refused = await client.SendAsync(install);
+        refused.StatusCode.ShouldBe(System.Net.HttpStatusCode.Unauthorized);
+    }
+
     private async Task SpeechRunsLockedDown(JsonNode registry)
     {
         var url = new Uri(registry["stt"]!["url"]!.GetValue<string>());
@@ -341,6 +353,7 @@ public class ProvisioningElevatedTests
             await using var command = data.CreateCommand("SELECT current_user");
             (await command.ExecuteScalarAsync()).ShouldBe(app);
             File.Exists(Path.Combine(parent, app, SecretNames.BackupKey)).ShouldBeTrue();
+            await ClientKeyReadsButCannotInstall(Path.Combine(parent, app));
         }
 
         ServiceAccountSid.VirtualServiceSid("AtriumPostgres")

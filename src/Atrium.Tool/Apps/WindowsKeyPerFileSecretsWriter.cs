@@ -36,6 +36,13 @@ public sealed class WindowsKeyPerFileSecretsWriter(AtriumLayout layout, IAclWrit
 
     public override bool HasConnectionString(string target) => File.Exists(ConnectionStringPath(target));
 
+    public override bool Has(string target, string name)
+    {
+        var path = Path.Combine(target, name);
+        PathGuard.EnsureNoReparsePoint(path);
+        return File.Exists(path);
+    }
+
     public override void DeleteConnectionString(string target) => File.Delete(ConnectionStringPath(target));
 
     protected override void ValidatePlatform(string target)

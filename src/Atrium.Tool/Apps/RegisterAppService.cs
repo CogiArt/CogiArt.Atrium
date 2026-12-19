@@ -9,6 +9,7 @@ using Atrium.Tool.Paths;
 using Atrium.Tool.Postgres;
 using Atrium.Tool.Registry;
 using Atrium.Tool.Secrets;
+using Atrium.Tool.Speech;
 using Microsoft.Extensions.Logging;
 
 namespace Atrium.Tool.Apps;
@@ -61,6 +62,13 @@ public sealed partial class RegisterAppService(
         var database = options.Database ?? DatabaseName.From(app);
         var existing = registry.Apps.FirstOrDefault(entry => string.Equals(entry.Id, app.Value, StringComparison.Ordinal));
         CheckArguments(options, existing, database);
+        if (registry.Stt is not null && !SpeechClientFile.IsValidName(app.Value))
+        {
+            throw new AtriumToolException(
+                AtriumExitCode.Usage,
+                $"The app id '{app.Value}' cannot use the speech service: it allows only a lowercase letter followed by letters or digits (no '_'). Nothing was changed.");
+        }
+
         var serviceSid = RequireServiceSid(options.ServiceAccount);
         CheckKeyringFolders(options, registry);
         secrets.Validate(options.SecretsOut, app, registry.Apps);
@@ -79,7 +87,14 @@ public sealed partial class RegisterAppService(
             registry.Postgres.DataDir,
             apps.Select(other => new AppDatabase(DatabaseName.Parse(other.Database), other.Role)).ToList(),
             cancellationToken).ConfigureAwait(false);
-        secrets.Write(target, serviceSid, AppSecrets.BuildAndRegister(registry.Postgres.Port, credentials, key, layout.RegistryFile, redactor));
+        var values = new Dictionary<string, string>(
+            AppSecrets.BuildAndRegister(registry.Postgres.Port, credentials, key, layout.RegistryFile, redactor), StringComparer.Ordinal);
+        if (registry.Stt is { } stt)
+        {
+            AddSpeech(values, app, stt, target, newClient: existing is null);
+        }
+
+        secrets.Write(target, serviceSid, values);
         store.Write(registry with
         {
             Apps = apps,
@@ -87,6 +102,19 @@ public sealed partial class RegisterAppService(
         });
         logger.LogInformation("Registered app {App}: {Credentials}, {Kind}.", app.Value, credentials, existing is null ? "new" : "repaired");
         return credentials;
+    }
+
+    private void AddSpeech(Dictionary<string, string> values, AppId app, SttSection stt, string target, bool newClient)
+    {
+        var clients = new SpeechClientFile(layout, acl);
+        if (newClient || !clients.Contains(app.Value) || !Directory.Exists(target) || !secrets.Has(target, SecretNames.SpeechApiKey))
+        {
+            var speechKey = PasswordGenerator.New(redactor);
+            clients.Set(app.Value, SpeechClientFile.Hash(speechKey));
+            values[SecretNames.SpeechApiKey] = speechKey;
+        }
+
+        values[SecretNames.SpeechLocalSttUrl] = stt.Url;
     }
 
     private string RequireServiceSid(string account)

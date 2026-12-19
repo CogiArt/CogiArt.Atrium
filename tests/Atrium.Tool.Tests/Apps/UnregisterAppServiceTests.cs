@@ -16,6 +16,7 @@ using Atrium.Tool.Tests.Logging;
 using Atrium.Tool.Tests.Schema;
 using Atrium.Tool.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
+using Atrium.Tool.Speech;
 using Shouldly;
 
 namespace Atrium.Tool.Tests.Apps;
@@ -382,6 +383,43 @@ public class UnregisterAppServiceTests
         _arp.Deleted.ShouldBeFalse();
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Unregister_drops_client_line_in_both_modes(bool deleteData)
+    {
+        InstallSpeech();
+        await RegisterAsync("pennino");
+        await RegisterAsync("regista");
+
+        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData, CancellationToken.None);
+
+        var clients = new SpeechClientFile(_layout, _acl);
+        clients.Contains("pennino").ShouldBeFalse();
+        clients.Contains("regista").ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Reattach_issues_new_client_key()
+    {
+        InstallSpeech();
+        await RegisterAsync("pennino");
+        await RegisterAsync("regista");
+        var before = File.ReadAllText(Path.Combine(Secrets("pennino"), SecretNames.SpeechApiKey));
+        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None);
+
+        await RegisterAsync("pennino");
+
+        var after = File.ReadAllText(Path.Combine(Secrets("pennino"), SecretNames.SpeechApiKey));
+        after.ShouldNotBe(before);
+        File.ReadAllText(new SpeechClientFile(_layout, _acl).Path).ShouldContain("pennino " + SpeechClientFile.Hash(after));
+    }
+
+    private void InstallSpeech()
+    {
+        Directory.CreateDirectory(_layout.Speech);
+        _store.Write(_store.Read()! with { Stt = new SttSection("1.3.0", 5575, "http://127.0.0.1:5575/") });
+    }
+
     private string Secrets(string app) => Path.Combine(_root, app, "secrets");
 
     private Task RegisterAsync(string app) => new RegisterAppService(
@@ -405,6 +443,7 @@ public class UnregisterAppServiceTests
         _store,
         (_, _) => _admin,
         new WindowsKeyPerFileSecretsWriter(_layout, _acl),
+        _acl,
         Remove(),
         new SecretRedactor(),
         new FixedTimeProvider(Now, TimeZoneInfo.Utc),

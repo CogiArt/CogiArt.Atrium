@@ -12,6 +12,7 @@ using Atrium.Tool.Tests.Ensure;
 using Atrium.Tool.Tests.Schema;
 using Atrium.Tool.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
+using Atrium.Tool.Speech;
 using Shouldly;
 
 namespace Atrium.Tool.Tests.Apps;
@@ -277,6 +278,80 @@ public class RegisterAppServiceTests
     public void Virtual_service_sid_matches_the_one_windows_derives()
     {
         ServiceAccountSid.VirtualServiceSid("TrustedInstaller").ShouldBe(WellKnownSids.TrustedInstaller);
+    }
+
+    [Test]
+    public async Task Register_with_speech_writes_key_and_url_and_only_the_hash_to_the_client_file()
+    {
+        InstallSpeech();
+
+        await Service().RunAsync(Options(), CancellationToken.None);
+
+        var key = File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey));
+        key.Length.ShouldBeGreaterThan(30);
+        File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechLocalSttUrl)).ShouldBe("http://127.0.0.1:5575/");
+        var clients = File.ReadAllText(new SpeechClientFile(_layout, _acl).Path);
+        clients.ShouldContain("pennino " + SpeechClientFile.Hash(key) + "\n");
+        clients.ShouldNotContain(key);
+    }
+
+    [Test]
+    public async Task Repair_keeps_the_speech_key()
+    {
+        InstallSpeech();
+        await Service().RunAsync(Options(), CancellationToken.None);
+        var key = File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey));
+        _roles = 1;
+        _databases["pennino"] = "pennino";
+
+        await Service().RunAsync(Options(), CancellationToken.None);
+
+        File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey)).ShouldBe(key);
+    }
+
+    [Test]
+    public async Task Lost_speech_key_secret_gets_a_new_key_and_hash()
+    {
+        InstallSpeech();
+        await Service().RunAsync(Options(), CancellationToken.None);
+        var key = File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey));
+        File.Delete(Path.Combine(_secrets, SecretNames.SpeechApiKey));
+        _roles = 1;
+        _databases["pennino"] = "pennino";
+
+        await Service().RunAsync(Options(), CancellationToken.None);
+
+        var fresh = File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey));
+        fresh.ShouldNotBe(key);
+        File.ReadAllText(new SpeechClientFile(_layout, _acl).Path).ShouldContain("pennino " + SpeechClientFile.Hash(fresh));
+    }
+
+    [Test]
+    public async Task App_id_with_underscore_is_refused_for_speech()
+    {
+        InstallSpeech();
+
+        var failure = await Should.ThrowAsync<AtriumToolException>(
+            () => Service().RunAsync(Options() with { App = AppId.Parse("pennino_two") }, CancellationToken.None));
+
+        failure.Code.ShouldBe(AtriumExitCode.Usage);
+        _store.Read()!.Apps.ShouldBeEmpty();
+        _admin.Statements.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Without_speech_no_speech_values_are_written()
+    {
+        await Service().RunAsync(Options(), CancellationToken.None);
+
+        File.Exists(Path.Combine(_secrets, SecretNames.SpeechApiKey)).ShouldBeFalse();
+        File.Exists(Path.Combine(_secrets, SecretNames.SpeechLocalSttUrl)).ShouldBeFalse();
+    }
+
+    private void InstallSpeech()
+    {
+        Directory.CreateDirectory(_layout.Speech);
+        _store.Write(_store.Read()! with { Stt = new SttSection("1.3.0", 5575, "http://127.0.0.1:5575/") });
     }
 
     private RegisterAppOptions Options() => new(AppId.Parse("pennino"), @"NT SERVICE\KlacksPennino", "KlacksPennino", _secrets, ["parakeet-tdt-0.6b-v3-int8"]);

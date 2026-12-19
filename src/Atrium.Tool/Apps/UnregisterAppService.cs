@@ -10,6 +10,7 @@ using Atrium.Tool.Paths;
 using Atrium.Tool.Postgres;
 using Atrium.Tool.Registry;
 using Atrium.Tool.Secrets;
+using Atrium.Tool.Speech;
 using Microsoft.Extensions.Logging;
 
 namespace Atrium.Tool.Apps;
@@ -28,6 +29,7 @@ namespace Atrium.Tool.Apps;
 /// <param name="store">The registry.</param>
 /// <param name="adminFactory">Superuser connection for a port and password.</param>
 /// <param name="secrets">Deletes the app's connection string.</param>
+/// <param name="acl">Keeps the speech client file's ACL when an app's line is dropped.</param>
 /// <param name="remove">Removes Atrium when the last app is gone.</param>
 /// <param name="redactor">Receives every secret before it can reach a log.</param>
 /// <param name="time">Clock for the retained name and date.</param>
@@ -38,6 +40,7 @@ public sealed class UnregisterAppService(
     IRegistryStore store,
     Func<int, string, IPostgresAdmin> adminFactory,
     SecretsWriter secrets,
+    IAclWriter acl,
     RemoveService remove,
     SecretRedactor redactor,
     TimeProvider time,
@@ -166,6 +169,7 @@ public sealed class UnregisterAppService(
 
     private void DeleteConnectionString(AppEntry existing)
     {
+        new SpeechClientFile(layout, acl).Remove(existing.Id);
         if (existing.CredentialsDir is { } target && Directory.Exists(target) && secrets.HasConnectionString(target))
         {
             PathGuard.EnsureNoReparsePoint(target);
