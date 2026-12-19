@@ -12,6 +12,7 @@ namespace Atrium.Tool.Tests.Linux;
 [TestFixture]
 [Category(LinuxCategory)]
 [Platform("Linux")]
+[System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 [NonParallelizable]
 public class LinuxClusterElevatedTests
 {
@@ -46,8 +47,22 @@ public class LinuxClusterElevatedTests
         }
 
         _runner.Run("systemctl", ["disable", "--now", AtriumNames.PostgresUnitName], Wait);
+        _runner.Run("systemctl", ["disable", "--now", AtriumNames.BackupTimer], Wait);
+        foreach (var unit in new[] { AtriumNames.BackupTimer, AtriumNames.BackupService })
+        {
+            if (_systemd.UnitExists(unit))
+            {
+                _systemd.RemoveUnit(unit);
+            }
+        }
+
         _runner.Run("pg_dropcluster", ["--stop", "19", AtriumNames.LinuxClusterName], Wait);
-        _systemd.RemoveUnit(AtriumNames.PostgresUnitName);
+        if (_systemd.UnitExists(AtriumNames.PostgresUnitName))
+        {
+            _systemd.RemoveUnit(AtriumNames.PostgresUnitName);
+        }
+
+        Directory.Delete(LinuxAtriumLayout.Production().Root, true);
         _log.Dispose();
     }
 
@@ -80,6 +95,36 @@ public class LinuxClusterElevatedTests
 
     private static string MainLine(string clusters) =>
         string.Join(' ', clusters.Split('\n').Single(line => line.Contains(" main ", StringComparison.Ordinal)).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    [Test]
+    public async Task Ensure_installs_cluster_registry_and_backup_timer_and_a_second_run_repairs()
+    {
+        var layout = LinuxAtriumLayout.Production();
+        EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult().ShouldBe(Atrium.Tool.Ensure.EnsureOutcome.Installed);
+
+        var registryText = await File.ReadAllTextAsync(layout.RegistryFile);
+        registryText.ShouldContain("\"port\": 5580");
+        File.GetUnixFileMode(layout.RegistryFile).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        File.GetUnixFileMode(layout.Admin).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        _systemd.IsActive(AtriumNames.PostgresUnitName).ShouldBeTrue();
+        _systemd.IsActive(AtriumNames.BackupTimer).ShouldBeTrue();
+        _runner.Run("pg_lsclusters", ["--no-header"], Wait).Output.ShouldContain(AtriumNames.LinuxClusterName);
+
+        EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult().ShouldBe(Atrium.Tool.Ensure.EnsureOutcome.Repaired);
+        (await File.ReadAllTextAsync(layout.RegistryFile)).ShouldContain("\"port\": 5580");
+    }
+
+    private LinuxEnsureService EnsureService() => new(
+        LinuxAtriumLayout.Production(),
+        "0.1.0",
+        new LinuxClusterProvisioner(LinuxAtriumLayout.Production(), _runner, _systemd, TimeProvider.System, _log.For<LinuxClusterProvisioner>()),
+        _systemd,
+        port => new SocketPostgresAdmin(port),
+        new Atrium.Tool.Locking.LinuxProvisioningLock(LinuxAtriumLayout.Production().LockFile),
+        new Atrium.Tool.Registry.RegistryStore(LinuxAtriumLayout.Production().Root, _log.For<Atrium.Tool.Registry.RegistryStore>()),
+        new Atrium.Tool.Ports.TcpPortProbe(),
+        "/usr/lib/atrium/atrium",
+        _log.For<LinuxEnsureService>());
 
     private bool Ready()
     {
