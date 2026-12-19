@@ -27,7 +27,7 @@ public class LinuxClusterElevatedTests
     [SetUp]
     public void SetUp()
     {
-        if (Environment.GetEnvironmentVariable("ATRIUM_IT") != "1" || Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" || Environment.UserName != "root")
+        if (Environment.GetEnvironmentVariable("ATRIUM_IT") != "1" || Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" || !Environment.IsPrivilegedProcess)
         {
             Assert.Ignore("Linux elevated tests run only as root on a disposable CI runner with ATRIUM_IT=1.");
         }
