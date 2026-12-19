@@ -45,17 +45,38 @@ public sealed class RecoveryKeyService(
 
     public RotationReport CreateOrRotate(TextReader input, TextWriter output)
     {
-        var registry = ReadRegistry();
-        var hadKey = registry.Backup.RecoveryKey.State == RecoveryKeyState.Confirmed;
-        using var pair = RecoveryKeyPair.Generate();
-        var text = RecoveryKeyText.Format(pair.Scalar);
-        redactor.Register(text);
-        Confirm(text, hadKey, input, output);
-        SaveKey(pair, registry.Backup.RecoveryKey.Id);
-        logger.LogInformation("Recovery key {Fingerprint} {Action}.", pair.Fingerprint, hadKey ? "replaced" : "created");
-        var report = Rewrap(registry, pair);
+        using var pending = Begin();
+        Confirm(pending, input, output);
+        var report = Complete(pending, pending.LastGroup);
         output.WriteLine(report.Describe());
         return report;
+    }
+
+    /// <summary>
+    /// Generates a key and returns it unsaved. Nothing is written until <see cref="Complete"/> receives the last group typed back.
+    /// </summary>
+    public PendingRecoveryKey Begin()
+    {
+        var registry = ReadRegistry();
+        var pair = RecoveryKeyPair.Generate();
+        var text = RecoveryKeyText.Format(pair.Scalar);
+        redactor.Register(text);
+        return new PendingRecoveryKey(registry, pair, text);
+    }
+
+    /// <summary>
+    /// Saves the public half and re-wraps the backups, but only when the typed last group matches. Anything else changes nothing.
+    /// </summary>
+    public RotationReport Complete(PendingRecoveryKey pending, string typedLastGroup)
+    {
+        if (!pending.Matches(typedLastGroup))
+        {
+            throw new AtriumToolException(AtriumExitCode.Error, "The key was not confirmed, so no recovery key was created or changed.");
+        }
+
+        SaveKey(pending.Pair, pending.Registry.Backup.RecoveryKey.Id);
+        logger.LogInformation("Recovery key {Fingerprint} {Action}.", pending.Pair.Fingerprint, pending.ReplacesKey ? "replaced" : "created");
+        return Rewrap(pending.Registry, pending.Pair);
     }
 
     private AtriumRegistry ReadRegistry()
@@ -68,17 +89,16 @@ public sealed class RecoveryKeyService(
             : registry;
     }
 
-    private static void Confirm(string text, bool hadKey, TextReader input, TextWriter output)
+    private static void Confirm(PendingRecoveryKey pending, TextReader input, TextWriter output)
     {
-        output.WriteLine(hadKey
+        output.WriteLine(pending.ReplacesKey
             ? "This replaces the current recovery key. Backups already copied elsewhere keep the old wrap and still need the OLD key."
             : "Atrium has no recovery key yet.");
         output.WriteLine("The recovery key is as sensitive as a master password. Without it a backup cannot be restored on another computer.");
         output.WriteLine("Write it down or print it and keep it somewhere safe. Atrium does not store it and shows it only now:");
         output.WriteLine();
-        output.WriteLine("    " + text);
+        output.WriteLine("    " + pending.Text);
         output.WriteLine();
-        var last = text[(text.LastIndexOf(RecoveryKeyText.Separator) + 1)..];
         for (var attempt = 1; attempt <= ConfirmAttempts; attempt++)
         {
             output.Write("Type the last group to confirm that you stored the key: ");
@@ -88,7 +108,7 @@ public sealed class RecoveryKeyService(
                 break;
             }
 
-            if (string.Equals(typed.Trim(), last, StringComparison.OrdinalIgnoreCase))
+            if (pending.Matches(typed))
             {
                 return;
             }
