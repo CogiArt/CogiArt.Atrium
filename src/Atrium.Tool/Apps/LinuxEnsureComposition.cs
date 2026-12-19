@@ -1,0 +1,61 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Reflection;
+using System.Runtime.Versioning;
+using Atrium.Tool.Cli;
+using Atrium.Tool.Constants;
+using Atrium.Tool.Ensure;
+using Atrium.Tool.Locking;
+using Atrium.Tool.Logging;
+using Atrium.Tool.Paths;
+using Atrium.Tool.Platform.Linux;
+using Atrium.Tool.Ports;
+using Atrium.Tool.Processes;
+using Atrium.Tool.Registry;
+using Microsoft.Extensions.Logging;
+
+namespace Atrium.Tool.Apps;
+
+/// <summary>
+/// Runs <c>atrium ensure</c> on Debian/Ubuntu: refuses to run unless root, builds the Linux services on the real system and runs them.
+/// </summary>
+[UnsupportedOSPlatform("windows")]
+public static class LinuxEnsureComposition
+{
+    private const string VersionSeparator = "+";
+    private const string FallbackVersion = "0.0.0";
+
+    public static int Run(SecretRedactor redactor, TextWriter error)
+    {
+        if (!Environment.IsPrivilegedProcess)
+        {
+            throw new AtriumToolException(AtriumExitCode.Error, "atrium ensure needs root; nothing was changed.");
+        }
+
+        var layout = LinuxAtriumLayout.Production();
+        Directory.CreateDirectory(layout.Logs);
+        using var log = new AtriumLog(redactor, [new TextWriterLogSink(error), new FileLogSink(layout.Logs)], TimeProvider.System);
+        var factory = new AtriumLoggerFactory(log);
+        var runner = new ProcessRunner(factory.CreateLogger<ProcessRunner>());
+        var systemd = new SystemdManager(runner, SystemdManager.ProductionUnitFolder);
+        var service = new LinuxEnsureService(
+            layout,
+            ToolVersion(),
+            new LinuxClusterProvisioner(layout, runner, systemd, TimeProvider.System, factory.CreateLogger<LinuxClusterProvisioner>()),
+            systemd,
+            port => new SocketPostgresAdmin(port),
+            new LinuxProvisioningLock(layout.LockFile),
+            new RegistryStore(layout.Root, factory.CreateLogger<RegistryStore>()),
+            new TcpPortProbe(),
+            Path.Combine(layout.ProgramBase, AtriumNames.ToolExecutable),
+            factory.CreateLogger<LinuxEnsureService>());
+        service.RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+        return (int)AtriumExitCode.Ok;
+    }
+
+    private static string ToolVersion()
+    {
+        var text = typeof(LinuxEnsureComposition).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? FallbackVersion;
+        return text.Split(VersionSeparator)[0];
+    }
+}
