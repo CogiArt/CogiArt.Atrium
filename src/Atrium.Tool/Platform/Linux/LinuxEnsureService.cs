@@ -78,7 +78,7 @@ public sealed class LinuxEnsureService(
     private static async Task<string> ServerVersionAsync(IPostgresAdmin admin, CancellationToken cancellationToken)
     {
         var text = Convert.ToString(await admin.ScalarAsync("SHOW server_version", cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-        return text.Split(' ', 2)[0];
+        return text.Split(' ')[0];
     }
 
     private void PrepareFolders()

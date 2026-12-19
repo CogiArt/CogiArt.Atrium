@@ -46,8 +46,8 @@ public class LinuxClusterElevatedTests
             return;
         }
 
-        _runner.Run("systemctl", ["disable", "--now", AtriumNames.PostgresUnitName], Wait);
-        _runner.Run("systemctl", ["disable", "--now", AtriumNames.BackupTimer], Wait);
+        TryRun("systemctl", "disable", "--now", AtriumNames.PostgresUnitName);
+        TryRun("systemctl", "disable", "--now", AtriumNames.BackupTimer);
         foreach (var unit in new[] { AtriumNames.BackupTimer, AtriumNames.BackupService })
         {
             if (_systemd.UnitExists(unit))
@@ -56,7 +56,7 @@ public class LinuxClusterElevatedTests
             }
         }
 
-        _runner.Run("pg_dropcluster", ["--stop", "19", AtriumNames.LinuxClusterName], Wait);
+        TryRun("pg_dropcluster", "--stop", "19", AtriumNames.LinuxClusterName);
         if (_systemd.UnitExists(AtriumNames.PostgresUnitName))
         {
             _systemd.RemoveUnit(AtriumNames.PostgresUnitName);
@@ -91,6 +91,17 @@ public class LinuxClusterElevatedTests
         after.ShouldContain("main");
         after.ShouldContain(AtriumNames.LinuxClusterName);
         MainLine(after).ShouldBe(MainLine(before));
+    }
+
+    private void TryRun(string file, params string[] arguments)
+    {
+        try
+        {
+            _runner.Run(file, arguments, Wait);
+        }
+        catch (Atrium.Tool.Cli.AtriumToolException)
+        {
+        }
     }
 
     private static string MainLine(string clusters) =>
