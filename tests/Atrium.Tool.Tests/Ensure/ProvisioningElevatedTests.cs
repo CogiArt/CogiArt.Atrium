@@ -830,6 +830,21 @@ public class ProvisioningElevatedTests
     }
 
     [Test]
+    [Order(7)]
+    public void Url_scheme_is_registered_for_the_key_helper_without_a_url_placeholder()
+    {
+        using var root = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
+        using var scheme = root.OpenSubKey(@"SOFTWARE\Classes\atrium-keyhelper");
+        scheme.ShouldNotBeNull();
+        scheme.GetValue("URL Protocol").ShouldBe(string.Empty);
+        using var command = root.OpenSubKey(@"SOFTWARE\Classes\atrium-keyhelper\shell\open\command");
+        var line = (string)command!.GetValue(string.Empty)!;
+        line.ShouldEndWith("atrium-keyhelper.exe\"");
+        line.ShouldNotContain("%");
+        File.Exists(line.Trim('"')).ShouldBeTrue();
+    }
+
+    [Test]
     [Order(5)]
     public void Nightly_backup_task_exists_runs_as_system_and_calls_backup_all()
     {

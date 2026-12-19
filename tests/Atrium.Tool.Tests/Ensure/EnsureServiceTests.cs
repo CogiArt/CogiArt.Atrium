@@ -26,6 +26,7 @@ public class EnsureServiceTests
     private FakeServiceManager _services = null!;
     private FakeArpEntryWriter _arp = null!;
     private readonly FakeTaskScheduler _tasks = new();
+    private FakeUrlSchemeWriter _urlScheme = null!;
     private FakeEventLogSource _events = null!;
     private FakeAclWriter _acl = null!;
     private FakeProcessRunner _runner = null!;
@@ -43,6 +44,7 @@ public class EnsureServiceTests
         _layout = new WindowsAtriumLayout(Path.Combine(_root, "data"), Path.Combine(_root, "program"));
         _services = new FakeServiceManager();
         _arp = new FakeArpEntryWriter();
+        _urlScheme = new FakeUrlSchemeWriter();
         _events = new FakeEventLogSource();
         _acl = new FakeAclWriter();
         _runner = new FakeProcessRunner { Behaviour = FakeInitdb };
@@ -84,6 +86,7 @@ public class EnsureServiceTests
         _tasks.NightlyTool.ShouldBe(Path.Combine(_layout.ProgramRoot("1.0.0"), "tool", "atrium.exe"));
         _arp.Entry!.DisplayVersion.ShouldBe("1.0.0");
         _arp.Entry.UninstallString.ShouldBe("\"" + Path.Combine(_layout.ProgramRoot("1.0.0"), "tool", "atrium.exe") + "\" remove");
+        _urlScheme.Registered.ShouldBe(Path.Combine(_layout.ProgramRoot("1.0.0"), "keyhelper", "atrium-keyhelper.exe"));
         _events.Registrations.ShouldBe(1);
         _admin.Statements.ShouldContain(sql => sql.Contains("BYPASSRLS") && sql.Contains("atrium_backup"));
         _admin.Statements.ShouldContain(sql => sql.Contains("pg_read_all_data"));
@@ -583,7 +586,7 @@ public class EnsureServiceTests
     private Task<EnsureOutcome> Run(
         string payload, string? language = null, string? appHint = null, bool allowLegacy = false, bool relabel = false, int? firstPortFree = null)
     {
-        var platform = new EnsurePlatform(_services, _acl, _arp, _tasks, _events, _legacy, _probe, _ => _portOwner, new FakeSpeechProbe());
+        var platform = new EnsurePlatform(_services, _acl, _arp, _tasks, _events, _legacy, _probe, _ => _portOwner, new FakeSpeechProbe(), _urlScheme);
         var service = new EnsureService(
             _layout,
             Rid,

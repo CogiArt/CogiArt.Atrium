@@ -51,7 +51,8 @@ public static class WindowsEnsureComposition
             new LegacyDistillDetector(services.Exists, Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)),
             new TcpPortProbe(),
             owner.Of,
-            new HttpSpeechProbe());
+            new HttpSpeechProbe(),
+            new UrlSchemeWriter());
         var cluster = new ClusterInitializer(
             new ProcessRunner(Logger<ProcessRunner>(log)),
             acl,

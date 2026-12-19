@@ -25,6 +25,7 @@ namespace Atrium.Tool.Ensure;
 /// <param name="services">Stops and deletes the Atrium services.</param>
 /// <param name="arp">Deletes the "Installed apps" entry.</param>
 /// <param name="tasks">Deletes the nightly backup task.</param>
+/// <param name="urlScheme">Removes the atrium-keyhelper: URL scheme.</param>
 /// <param name="programFiles">Deletes the program files.</param>
 /// <param name="acl">Takes the service account's access off the cluster before it is deleted.</param>
 /// <param name="output">Standard output for the one-line result.</param>
@@ -36,6 +37,7 @@ public sealed class RemoveService(
     IServiceManager services,
     IArpEntryWriter arp,
     ITaskScheduler tasks,
+    IUrlSchemeWriter urlScheme,
     IProgramFilesRemover programFiles,
     IAclWriter acl,
     TextWriter output,
@@ -81,6 +83,7 @@ public sealed class RemoveService(
         }
 
         tasks.RemoveNightlyBackup();
+        urlScheme.Remove();
         arp.Delete();
         programFiles.Remove(layout.ProgramBase);
         if (deleteData)

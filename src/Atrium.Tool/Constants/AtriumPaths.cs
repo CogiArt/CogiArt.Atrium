@@ -29,6 +29,8 @@ public static class AtriumPaths
     public const string MachineKeysFolder = "machine-keys";
     public const string PayloadToolFolder = "tool";
     public const string PayloadToolExecutable = "atrium.exe";
+    public const string PayloadKeyHelperFolder = "keyhelper";
+    public const string PayloadKeyHelperExecutable = "atrium-keyhelper.exe";
     public const string PayloadPgsqlFolder = "pgsql";
     public const string PayloadBinFolder = "bin";
     public const string PgCtlExecutable = "pg_ctl.exe";

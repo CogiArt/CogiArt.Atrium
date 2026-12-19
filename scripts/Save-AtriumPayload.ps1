@@ -37,6 +37,7 @@ $SttCommitFile = 'stt-commit.txt'
 $SttExecutable = 'Klacks.Stt.exe'
 $SttKeptSettings = 'appsettings.json'
 $ToolProject = Join-Path $RepositoryRoot 'src/Atrium.Tool/Atrium.Tool.csproj'
+$KeyHelperProject = Join-Path $RepositoryRoot 'src/Atrium.KeyHelper/Atrium.KeyHelper.csproj'
 $PostgresParts = @('bin', 'lib', 'share')
 $Sha256Pattern = '^[0-9a-f]{64}$'
 $VersionPattern = '^[0-9]+\.[0-9]+\.[0-9]+$'
@@ -133,6 +134,11 @@ Write-Host "Publishing atrium ($Configuration, $Rid, $AtriumVersion)"
 & dotnet publish $ToolProject -c $Configuration -r $Rid -o (Join-Path $output 'tool') "-p:Version=$AtriumVersion" | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with $LASTEXITCODE." }
 Get-ChildItem -LiteralPath (Join-Path $output 'tool') -Filter '*.pdb' | Remove-Item -Force
+
+Write-Host "Publishing atrium-keyhelper ($Configuration, $Rid, $AtriumVersion)"
+& dotnet publish $KeyHelperProject -c $Configuration -r $Rid -o (Join-Path $output 'keyhelper') "-p:Version=$AtriumVersion" | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "dotnet publish of the key helper failed with $LASTEXITCODE." }
+Get-ChildItem -LiteralPath (Join-Path $output 'keyhelper') -Filter '*.pdb' | Remove-Item -Force
 
 $expected = $MachineByRid[$Rid]
 $offenders = foreach ($file in Get-ChildItem -LiteralPath $output -Recurse -File | Where-Object { $PeExtensions -contains $_.Extension.ToLowerInvariant() }) {

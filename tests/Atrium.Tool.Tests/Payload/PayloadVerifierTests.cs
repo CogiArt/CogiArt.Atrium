@@ -29,7 +29,7 @@ public class PayloadVerifierTests
         var manifest = PayloadVerifier.Verify(_root, "win-x64");
 
         manifest.Rid.ShouldBe("win-x64");
-        manifest.Files.Count.ShouldBe(4);
+        manifest.Files.Count.ShouldBe(5);
     }
 
     [Test]

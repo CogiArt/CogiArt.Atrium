@@ -61,6 +61,7 @@ public static class WindowsRemoveComposition
         new WindowsServiceManager(),
         new ArpEntryWriter(),
         new WindowsTaskScheduler(new ProcessRunner(factory.CreateLogger<ProcessRunner>()), Path.Combine(layout.Admin, "task-work")),
+        new UrlSchemeWriter(),
         new WindowsProgramFilesRemover(factory.CreateLogger<WindowsProgramFilesRemover>()),
         new WindowsAclWriter(),
         output,

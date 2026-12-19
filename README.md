@@ -50,6 +50,10 @@ Specification: [`docs/specs/2026-12-18-atrium-design.md`](docs/specs/2026-12-18-
   on a network share it acts as the computer account (in a domain) or anonymously (in a workgroup), so for a plain workgroup share use a
   folder on a local or attached disk instead. `atrium status` shows `none (backups only on this disk)`
   until one is set, and warns when the last complete copy is older than 26 hours.
+- `atrium-keyhelper.exe` (and the URL scheme `atrium-keyhelper:`, registered by `ensure`, no start-menu entry): a small window that creates the
+  FIRST recovery key for an installation that deferred it. It asks for administrator rights, ignores everything a link carries,
+  shows the key once (not copyable by the program), never writes it to the clipboard, a file or a log, and only one window can be open.
+  When a key exists it names the fingerprint and points to `atrium rotate-recovery-key`; it never replaces a key.
 - `atrium restore --app <id> --backup <file> [--recovery-key-prompt]`: the app must be registered. The key is checked first (exit 9 for
   a missing, mistyped or foreign key, nothing changed), the dump is loaded into `<db>_restore`, row counts are compared with the backup
   (exit 10 on any mismatch, the live database untouched), then the databases are swapped by rename; the old one stays as

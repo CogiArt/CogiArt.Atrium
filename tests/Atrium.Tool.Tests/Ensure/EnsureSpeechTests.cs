@@ -281,7 +281,7 @@ public class EnsureSpeechTests
         }
 
         var platform = new EnsurePlatform(
-            _services, _acl, new FakeArpEntryWriter(), new FakeTaskScheduler(), new FakeEventLogSource(), new FakeLegacyDetector(present: false), _ports, port => _owners.TryGetValue(port, out var owner) ? owner : AtriumNames.SpeechService, _speech);
+            _services, _acl, new FakeArpEntryWriter(), new FakeTaskScheduler(), new FakeEventLogSource(), new FakeLegacyDetector(present: false), _ports, port => _owners.TryGetValue(port, out var owner) ? owner : AtriumNames.SpeechService, _speech, new FakeUrlSchemeWriter());
         var runner = new FakeProcessRunner { Behaviour = FakeInitdb };
         var service = new EnsureService(
             _layout,

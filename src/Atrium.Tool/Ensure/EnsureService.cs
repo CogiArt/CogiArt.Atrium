@@ -130,6 +130,12 @@ public sealed class EnsureService(
 
         var tool = Path.Combine(versionDir, AtriumPaths.PayloadToolFolder, AtriumPaths.PayloadToolExecutable);
         platform.Tasks.EnsureNightlyBackup(tool);
+        var keyHelper = Path.Combine(versionDir, AtriumPaths.PayloadKeyHelperFolder, AtriumPaths.PayloadKeyHelperExecutable);
+        if (File.Exists(keyHelper))
+        {
+            platform.UrlScheme.Register(keyHelper);
+        }
+
         platform.Arp.Write(new ArpEntry(manifest.AtriumVersion, $"\"{tool}\" {RemoveCommand.Name}", versionDir));
         platform.EventSource.EnsureRegistered();
         store.Write(NextRegistry(registry, manifest, installId, port, binDir, speech));

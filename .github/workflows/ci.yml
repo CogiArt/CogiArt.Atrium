@@ -155,7 +155,7 @@ jobs:
       - name: Payload smoke check
         shell: pwsh
         run: |
-          foreach ($file in 'payload.json', 'tool\atrium.exe', 'pgsql\bin\postgres.exe', 'pgsql\bin\initdb.exe', 'pgsql\bin\pg_ctl.exe', 'stt\Klacks.Stt.exe') {
+          foreach ($file in 'payload.json', 'tool\atrium.exe', 'keyhelper\atrium-keyhelper.exe', 'pgsql\bin\postgres.exe', 'pgsql\bin\initdb.exe', 'pgsql\bin\pg_ctl.exe', 'stt\Klacks.Stt.exe') {
             if (-not (Test-Path -LiteralPath (Join-Path $env:ATRIUM_IT_PAYLOAD $file))) { throw "$file missing in the payload" }
           }
           & (Join-Path $env:ATRIUM_IT_PAYLOAD 'pgsql\bin\postgres.exe') --version

@@ -37,6 +37,7 @@ public class UnregisterAppServiceTests
     private TestLog _log = null!;
     private FakeServiceManager _services = null!;
     private FakeArpEntryWriter _arp = null!;
+    private Ensure.FakeUrlSchemeWriter _urlScheme = null!;
     private RecordingProgramFilesRemover _programFiles = null!;
     private string _dataDir = null!;
 
@@ -61,6 +62,7 @@ public class UnregisterAppServiceTests
         _services = new FakeServiceManager();
         _services.CreateOrUpdate(new ServiceSpec(AtriumNames.PostgresService, null, null, "pg_ctl", AtriumNames.NetworkServiceAccount));
         _arp = new FakeArpEntryWriter();
+        _urlScheme = new Ensure.FakeUrlSchemeWriter();
         _arp.Write(new ArpEntry("1.0.0", "atrium remove", _layout.ProgramBase));
         _programFiles = new RecordingProgramFilesRemover();
     }
@@ -144,6 +146,7 @@ public class UnregisterAppServiceTests
         registry.Apps.ShouldBeEmpty();
         registry.Retained.Count.ShouldBe(2);
         _arp.Deleted.ShouldBeTrue();
+        _urlScheme.Removed.ShouldBe(1);
     }
 
     [Test]
@@ -495,6 +498,7 @@ public class UnregisterAppServiceTests
         _services,
         _arp,
         new Ensure.FakeTaskScheduler(),
+        _urlScheme,
         _programFiles,
         _acl,
         TextWriter.Null,

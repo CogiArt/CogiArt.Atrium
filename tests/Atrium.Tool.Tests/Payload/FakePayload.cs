@@ -43,6 +43,7 @@ public static class FakePayload
     public static void Create(string root, string rid = "win-x64", ushort machine = X64)
     {
         WritePe(Path.Combine(root, "tool", "atrium.exe"), machine);
+        WritePe(Path.Combine(root, "keyhelper", "atrium-keyhelper.exe"), machine);
         WritePe(Path.Combine(root, "pgsql", "bin", "postgres.exe"), machine);
         WritePe(Path.Combine(root, "pgsql", "bin", "managed.dll"), AnyCpu, managed: true);
         Directory.CreateDirectory(Path.Combine(root, "pgsql", "share"));

@@ -15,6 +15,7 @@ namespace Atrium.Tool.Ensure;
 /// <param name="Tasks">Creates the nightly backup task.</param>
 /// <param name="PortOwner">Name of the service or process listening on a port, or null when unknown.</param>
 /// <param name="SpeechProbe">HTTP checks against the local speech service.</param>
+/// <param name="UrlScheme">Registers the atrium-keyhelper: URL scheme.</param>
 public sealed record EnsurePlatform(
     IServiceManager Services,
     IAclWriter Acl,
@@ -24,4 +25,5 @@ public sealed record EnsurePlatform(
     ILegacyDistillDetector LegacyDistill,
     IPortProbe PortProbe,
     Func<int, string?> PortOwner,
-    ISpeechProbe SpeechProbe);
+    ISpeechProbe SpeechProbe,
+    IUrlSchemeWriter UrlScheme);

@@ -1,5 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using Atrium.Tool.Constants;
+
 namespace Atrium.Tool.KeyHelper;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace Atrium.Tool.KeyHelper;
 /// </summary>
 public sealed class SingleInstance : IDisposable
 {
-    public const string MutexName = @"Global\Atrium.KeyHelper";
+    public const string MutexName = AtriumNames.KeyHelperMutex;
 
     private readonly Mutex _mutex;
 
