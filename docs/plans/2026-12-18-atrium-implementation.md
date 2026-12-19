@@ -747,6 +747,10 @@ first and the finished file is header + body (two passes, extra disk only while 
   `ITaskScheduler` with task XML) do not map onto systemd/chmod/chown, so Linux needs its own `LinuxEnsureService` (cluster via `pg_createcluster`,
   units via `systemctl`, `chown`/`chmod` for 5.2a, peer auth through `PgIdentWriter`) and a real Linux host to test the cluster steps (CI `ubuntu-latest`
   has `postgresql-common`, so most of it can run there). Needs from PC 1: nothing before that; the manual Hostinger run comes at the end.
+- **Owner-gated list (PC 1, 2026-12-19):** (a) key helper window glance and Uninstall click (PC 1, elevated); (b) NuGet publish go; (c) P7 push go
+  (no push to Klacks.Common main until the owner agrees; 7.1-7.3 may be prepared in a separate local clone only, additive, README + DevKnowledge entry
+  product `common`, reviewers, golden vectors from Atrium files); (d) the second backup copy on PC 2.
+- **Slice log P5:** `ISystemd`/`SystemdManager` (only `atrium-*` .service/.timer units, atomic unit write, systemctl through the process runner).
 - **Done P5:** CI `linux` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
 
 ## P6 Docker (W9; size M) — tier D only
