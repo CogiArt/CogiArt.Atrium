@@ -14,7 +14,14 @@ namespace Atrium.Tool.Status;
 /// <param name="store">Registry file.</param>
 /// <param name="postgresAnswers">Tells whether PostgreSQL answers on a loopback port.</param>
 /// <param name="time">Source of now.</param>
-public sealed class StatusService(IRegistryStore store, Func<int, bool> postgresAnswers, TimeProvider time)
+/// <param name="speechAnswers">Tells whether the speech service answers its health route on a loopback port; null counts as not answering.</param>
+/// <param name="installedModels">Ids of the models whose folder exists; null means none.</param>
+public sealed class StatusService(
+    IRegistryStore store,
+    Func<int, bool> postgresAnswers,
+    TimeProvider time,
+    Func<int, bool>? speechAnswers = null,
+    Func<IReadOnlyList<string>>? installedModels = null)
 {
     private static readonly TimeSpan StaleAfter = TimeSpan.FromHours(AtriumDefaults.NightlyStaleHours);
 
@@ -39,7 +46,9 @@ public sealed class StatusService(IRegistryStore store, Func<int, bool> postgres
         return new StatusReport(
             registry.AtriumVersion,
             postgres,
-            null,
+            registry.Stt is { } stt
+                ? new SttStatus(speechAnswers?.Invoke(stt.Port) == true ? ServiceState.Healthy : ServiceState.Unhealthy, stt.Port, stt.Version, installedModels?.Invoke() ?? [])
+                : null,
             [.. registry.Apps.Select(app => new AppStatus(app.Id, app.Database, null, BackupState.None))],
             new NightlyStatus(lastNightly, stale),
             registry.Backup.RecoveryKey.State,
@@ -48,5 +57,5 @@ public sealed class StatusService(IRegistryStore store, Func<int, bool> postgres
     }
 
     public static AtriumExitCode ExitCodeOf(StatusReport report) =>
-        report.Postgres.State == ServiceState.Healthy ? AtriumExitCode.Ok : AtriumExitCode.Unhealthy;
+        report.Postgres.State == ServiceState.Healthy && report.Stt?.State != ServiceState.Unhealthy ? AtriumExitCode.Ok : AtriumExitCode.Unhealthy;
 }

@@ -121,6 +121,34 @@ public class StatusServiceTests
         table.ShouldContain("pennino");
     }
 
+    [Test]
+    public void Speech_block_shows_state_port_version_and_models_without_paths_or_keys()
+    {
+        Write(Sample() with { Stt = new SttSection("1.3.0", 5575, "http://127.0.0.1:5575/") });
+        var time = new FixedTimeProvider(Now, TimeZoneInfo.Utc);
+        var service = new StatusService(new RegistryStore(_directory, _log.For<RegistryStore>()), _ => true, time, _ => false, () => ["parakeet-tdt-0.6b-v3-int8"]);
+
+        var report = service.Report(publicOnly: true);
+
+        report.Stt!.State.ShouldBe(ServiceState.Unhealthy);
+        report.Stt.Port.ShouldBe(5575);
+        report.Stt.Version.ShouldBe("1.3.0");
+        report.Stt.Models.ShouldBe(["parakeet-tdt-0.6b-v3-int8"]);
+        StatusService.ExitCodeOf(report).ShouldBe(AtriumExitCode.Unhealthy);
+        var json = StatusPrinter.Json(report);
+        json.ShouldContain("parakeet-tdt-0.6b-v3-int8");
+        json.ShouldNotContain("stt-models");
+        StatusPrinter.Table(report).ShouldContain("Models      parakeet-tdt-0.6b-v3-int8");
+    }
+
+    [Test]
+    public void No_speech_block_when_speech_is_not_installed()
+    {
+        Write(Sample());
+
+        Service(healthy: true).Report(publicOnly: true).Stt.ShouldBeNull();
+    }
+
     private StatusService Service(bool healthy)
     {
         var time = new FixedTimeProvider(Now, TimeZoneInfo.Utc);

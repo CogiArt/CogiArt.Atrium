@@ -12,6 +12,7 @@ namespace Atrium.Tool.Status;
 public static class StatusPrinter
 {
     private const string Never = "never";
+    private const string None = "none";
     private const string StaleMark = " (stale)";
     private const string TimeFormat = "yyyy-MM-dd HH:mm 'UTC'";
 
@@ -26,6 +27,7 @@ public static class StatusPrinter
         if (report.Stt is { } stt)
         {
             text.AppendLine(culture, $"Speech      {stt.Version} on port {stt.Port}: {Name(stt.State)}");
+            text.AppendLine(culture, $"Models      {(stt.Models.Count == 0 ? None : string.Join(", ", stt.Models))}");
         }
 
         var nightly = report.Nightly.LastSuccess?.UtcDateTime.ToString(TimeFormat, culture) ?? Never;

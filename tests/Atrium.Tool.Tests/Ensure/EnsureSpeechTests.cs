@@ -137,6 +137,27 @@ public class EnsureSpeechTests
     }
 
     [Test]
+    public async Task Relabel_renames_the_speech_service_and_a_plain_repair_keeps_its_names()
+    {
+        await Run();
+        var german = _services.Services[AtriumNames.SpeechService].DisplayName;
+        _ports = new FakePortProbe(5575);
+
+        await Run("it", relabel: false);
+        _services.Services[AtriumNames.SpeechService].DisplayName.ShouldBe(german);
+        await Run("it", relabel: true);
+
+        _services.Services[AtriumNames.SpeechService].DisplayName.ShouldNotBe(german);
+    }
+
+    [Test]
+    public void Speech_folder_lies_below_the_data_root_beside_the_registry()
+    {
+        _layout.Speech.StartsWith(_layout.Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
+        _layout.SttModels.StartsWith(_layout.Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
+    }
+
+    [Test]
     public async Task Recorded_port_taken_by_a_foreign_process_stops_ensure_with_port_problem()
     {
         await Run();
@@ -246,7 +267,9 @@ public class EnsureSpeechTests
 
     private Task<EnsureOutcome> Run() => Run(withStt: true);
 
-    private Task<EnsureOutcome> Run(bool withStt)
+    private Task<EnsureOutcome> Run(string language, bool relabel) => Run(withStt: true, language, relabel);
+
+    private Task<EnsureOutcome> Run(bool withStt, string language = "de", bool relabel = false)
     {
         var payload = Path.Combine(_root, "payload-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(payload);
@@ -272,7 +295,7 @@ public class EnsureSpeechTests
             _log.Redactor,
             TextWriter.Null,
             _log.For<EnsureService>());
-        return service.RunAsync(new EnsureOptions(payload, "de", null, false, false), CancellationToken.None);
+        return service.RunAsync(new EnsureOptions(payload, language, null, false, relabel), CancellationToken.None);
     }
 
     private static ProcessResult FakeInitdb(string fileName, IReadOnlyList<string> arguments)

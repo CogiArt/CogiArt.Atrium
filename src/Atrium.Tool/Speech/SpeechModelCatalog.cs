@@ -18,6 +18,8 @@ public static class SpeechModelCatalog
         [AtriumNames.SupertonicModel] = ["sherpa-onnx-supertonic-3-tts-int8-2026-05-11", ".download-tts"],
     };
 
+    public static IEnumerable<string> Ids => FoldersById.Keys;
+
     public static bool IsKnown(string model) => FoldersById.ContainsKey(model);
 
     public static void RequireKnown(string model)

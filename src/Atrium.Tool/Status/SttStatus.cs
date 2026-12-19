@@ -2,4 +2,7 @@
 
 namespace Atrium.Tool.Status;
 
-public sealed record SttStatus(ServiceState State, int Port, string Version);
+/// <summary>
+/// The speech service as status shows it: health, port, version from the registry and the models whose folder exists. No path, no key.
+/// </summary>
+public sealed record SttStatus(ServiceState State, int Port, string Version, IReadOnlyList<string> Models);
