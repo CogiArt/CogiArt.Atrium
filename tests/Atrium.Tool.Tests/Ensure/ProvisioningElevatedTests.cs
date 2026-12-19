@@ -140,6 +140,34 @@ public class ProvisioningElevatedTests
         intervals[1].Start.ShouldBeGreaterThanOrEqualTo(intervals[0].End);
     }
 
+    [Test]
+    [Order(8)]
+    public async Task Rebuilt_payload_of_the_same_version_replaces_the_program_files_and_postgres_runs()
+    {
+        var rebuilt = Path.Combine(ElevatedTestGate.Root, "payload-rebuilt");
+        CopyFolder(_payload, rebuilt);
+        const string changed = "pgsql/share/postgresql.conf.sample";
+        var changedPath = Path.Combine(rebuilt, changed.Replace('/', Path.DirectorySeparatorChar));
+        File.AppendAllText(changedPath, "\n# rebuilt\n");
+        var manifestPath = Path.Combine(rebuilt, "payload.json");
+        var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+        manifest["files"]!.AsArray().Single(file => file!["path"]!.GetValue<string>() == changed)!["sha256"] =
+            Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(changedPath)));
+        File.WriteAllText(manifestPath, manifest.ToJsonString());
+        var versionsRoot = Path.Combine(_root + "-program", "versions");
+        var installed = Path.Combine(versionsRoot, manifest["atriumVersion"]!.GetValue<string>(), changed.Replace('/', Path.DirectorySeparatorChar));
+
+        var (code, output) = Atrium("ensure", "--payload", rebuilt);
+
+        code.ShouldBe(0, output);
+        output.ShouldContain("repaired Atrium");
+        File.ReadAllText(installed).ShouldEndWith("# rebuilt\n");
+        Directory.GetDirectories(versionsRoot).Select(Path.GetFileName).ShouldAllBe(name => !name!.StartsWith('.'));
+        var registry = JsonNode.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile)))!;
+        (await Admin(registry["postgres"]!["port"]!.GetValue<int>()).ScalarAsync("SELECT 1", CancellationToken.None)).ShouldBe(1);
+        ForeignServicesUnchanged();
+    }
+
     private Process StartAtrium(params string[] args)
     {
         var start = new ProcessStartInfo(Path.Combine(_payload, "tool", "atrium.exe"))

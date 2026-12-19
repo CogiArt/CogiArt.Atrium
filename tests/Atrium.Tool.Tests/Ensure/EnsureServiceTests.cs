@@ -471,6 +471,21 @@ public class EnsureServiceTests
     }
 
     [Test]
+    public async Task Crash_after_the_marker_grants_the_service_access_on_the_next_ensure()
+    {
+        await Run(Payload("1.0.0"));
+        var registry = Store().Read()!;
+        File.Delete(_layout.RegistryFile);
+        new PendingInstall(registry.InstallId, registry.Postgres.Port, CreatedDataDir: true).Write(_layout);
+        _acl.Calls.Clear();
+
+        (await Run(Payload("1.0.0"))).ShouldBe(EnsureOutcome.Installed);
+
+        MarkerId().ShouldBe(registry.InstallId);
+        _acl.Calls.Last(call => call.Path == _layout.PgData(19)).Spec.ModifySids.ShouldBe([WellKnownSids.NetworkService]);
+    }
+
+    [Test]
     public async Task Cluster_left_half_created_by_a_crash_is_created_again()
     {
         Directory.CreateDirectory(_layout.Admin);

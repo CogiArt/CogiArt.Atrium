@@ -108,6 +108,11 @@ public sealed class EnsureService(
         var versionDir = new ProgramFilesInstaller(layout, rid, platform.Services, platform.Acl, logger).Install(options.PayloadDir, manifest);
         var binDir = Path.Combine(versionDir, AtriumPaths.PayloadPgsqlFolder, AtriumPaths.PayloadBinFolder);
         cluster.InitializeIfMissing(layout, binDir, port, installId);
+        if (registry is null)
+        {
+            cluster.GrantServiceAccess(layout);
+        }
+
         ConfigureService(binDir, options);
 
         var password = SecretFile.Read(Path.Combine(layout.Admin, AtriumPaths.PgSuperuserFile));

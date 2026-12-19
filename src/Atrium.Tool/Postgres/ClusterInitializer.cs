@@ -13,9 +13,9 @@ namespace Atrium.Tool.Postgres;
 /// <summary>
 /// Creates the Atrium PostgreSQL cluster once: superuser password into the admin folder, initdb with a password file in a folder
 /// only SYSTEM and the installing account can read (initdb drops the Administrators group from its token, so the account itself
-/// needs access), Atrium's postgresql.conf and pg_hba.conf, the final data folder ACL (NetworkService modify, granted only now,
-/// so nothing the service account could have placed is ever deleted by an administrator-run cleanup) and, last, the
-/// ownership marker. A folder that already holds this installation's marker is returned untouched; any other non-empty folder is
+/// needs access), Atrium's postgresql.conf and pg_hba.conf, the administrator-only data folder ACL and, last, the ownership
+/// marker. NetworkService gets modify only afterwards (<see cref="GrantServiceAccess"/>), so no delete here or in
+/// <see cref="DiscardIncompleteDataDir"/> ever runs while the service account can write into the folder. A folder that already holds this installation's marker is returned untouched; any other non-empty folder is
 /// refused.
 /// </summary>
 /// <param name="runner">Runs initdb.</param>
@@ -71,7 +71,14 @@ public sealed class ClusterInitializer(
         }
 
         logger.LogWarning("{DataDir} was left half-created by an interrupted install of this Atrium; it is created again.", dataDir);
-        Directory.Delete(dataDir, true);
+        ReparseSafeTree.Delete(dataDir);
+    }
+
+    public void GrantServiceAccess(AtriumLayout layout)
+    {
+        var dataDir = layout.PgData(AtriumDefaults.PostgresMajor);
+        PathGuard.EnsureNoReparsePoint(dataDir);
+        acl.SetExclusive(dataDir, DataAcl);
     }
 
     public ClusterMarker InitializeIfMissing(AtriumLayout layout, string binDir, int port, Guid installId)
@@ -99,7 +106,7 @@ public sealed class ClusterInitializer(
             PostgresConf.AppendAtriumSettings(dataDir, port);
             File.WriteAllText(Path.Combine(dataDir, HbaFileName), PgHbaWriter.Render([new HbaEntry(MaintenanceDatabase, AtriumNames.AdminRole)]));
             File.WriteAllText(Path.Combine(dataDir, AutoConfFileName), AutoConfContent);
-            acl.SetExclusive(dataDir, DataAcl);
+            acl.SetExclusive(dataDir, CreationAcl);
             acl.ResetTree(dataDir);
             marker = new ClusterMarker(installId, AtriumDefaults.PostgresMajor, time.GetUtcNow());
             marker.Write(dataDir);
@@ -109,7 +116,7 @@ public sealed class ClusterInitializer(
             logger.LogWarning("Creating the cluster failed; the incomplete {DataDir} is removed.", dataDir);
             try
             {
-                Directory.Delete(dataDir, true);
+                ReparseSafeTree.Delete(dataDir);
             }
             catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
             {

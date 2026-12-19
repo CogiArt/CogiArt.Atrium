@@ -26,7 +26,6 @@ public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServ
 
     public string Install(string payloadDir, PayloadManifest manifest)
     {
-        SweepLeftovers();
         var versionDir = layout.ProgramRoot(manifest.AtriumVersion);
         if (Directory.Exists(versionDir) && Matches(versionDir, manifest))
         {
@@ -58,6 +57,7 @@ public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServ
             DeleteQuietly(staging);
         }
 
+        SweepLeftovers();
         logger.LogInformation("Program files of Atrium {Version} copied to {Folder}.", manifest.AtriumVersion, versionDir);
         return versionDir;
     }

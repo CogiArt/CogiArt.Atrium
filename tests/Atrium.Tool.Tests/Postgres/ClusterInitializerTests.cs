@@ -93,7 +93,9 @@ public class ClusterInitializerTests
     [Test]
     public void Data_folder_ends_with_network_service_modify_and_without_the_installing_account()
     {
-        Create().InitializeIfMissing(_layout, BinDir, 5580, InstallId);
+        var initializer = Create();
+        initializer.InitializeIfMissing(_layout, BinDir, 5580, InstallId);
+        initializer.GrantServiceAccess(_layout);
 
         var final = _acl.Calls.Last(call => call.Path == DataDir).Spec;
         final.ModifySids.ShouldBe([WellKnownSids.NetworkService]);
@@ -108,9 +110,36 @@ public class ClusterInitializerTests
         initializer.CreateDataDirIfMissing(_layout).ShouldBeTrue();
         initializer.InitializeIfMissing(_layout, BinDir, 5580, InstallId);
 
-        var dataCalls = _acl.Calls.Where(call => call.Path == DataDir).Select(call => call.Spec).ToList();
-        dataCalls[..^1].ShouldAllBe(spec => spec.ModifySids.Count == 0);
-        dataCalls[^1].ModifySids.ShouldBe([WellKnownSids.NetworkService]);
+        _acl.Calls.Where(call => call.Path == DataDir).ShouldAllBe(call => call.Spec.ModifySids.Count == 0);
+        File.Exists(Path.Combine(DataDir, AtriumNames.ClusterMarkerFile)).ShouldBeTrue();
+
+        initializer.GrantServiceAccess(_layout);
+
+        _acl.Calls.Last(call => call.Path == DataDir).Spec.ModifySids.ShouldBe([WellKnownSids.NetworkService]);
+    }
+
+    [Test]
+    [Platform("Win")]
+    public void Discard_removes_a_planted_junction_without_following_it()
+    {
+        Directory.CreateDirectory(DataDir);
+        var outside = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(DataDir)!, "outside")).FullName;
+        File.WriteAllText(Path.Combine(outside, "keep.txt"), "keep");
+        var junction = Path.Combine(DataDir, "planted");
+        using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{junction}\" \"{outside}\"")
+        {
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+        })!)
+        {
+            mklink.WaitForExit();
+            mklink.ExitCode.ShouldBe(0);
+        }
+
+        Create().DiscardIncompleteDataDir(_layout);
+
+        Directory.Exists(DataDir).ShouldBeFalse();
+        File.ReadAllText(Path.Combine(outside, "keep.txt")).ShouldBe("keep");
     }
 
     [Test]
