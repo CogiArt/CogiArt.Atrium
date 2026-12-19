@@ -548,8 +548,8 @@ listing apps (Windows: also `MessageBox` when started from ARP, i.e. no console 
   `pre-delete` backup). Both delete the app's connection string only, other files in its secrets folder stay. Last app gone → remove
   with data kept; the machine-wide wipe is only `remove --delete-data`, refused while retained DBs remain and for a cluster whose
   marker is not this installation's. `remove` started on its own without elevation (ARP) restarts itself elevated (UAC); exit 4 shows
-  a message box only when started on its own with no redirected stream. In-use program files are moved to `%windir%\Temp` and deleted
-  at the next restart. A registry read from `.bak` refuses unregister/remove. Stt client key line (P3) and nightly task (P4) are
+  a message box only when started on its own with no redirected stream. An in-use program file (the running atrium.exe) is renamed in
+  its own folder to `ignore.<guid>.remove` and deleted at the next restart. A registry read from `.bak` refuses unregister/remove. Stt client key line (P3) and nightly task (P4) are
   removed by those phases. After Atrium was removed, kept DBs are deleted by `ensure` then `unregister-app --delete-data`.
 
 ### Task 2.6: `dev-provision` — size S, tier U, **[SEC]**

@@ -378,11 +378,13 @@ public class ProvisioningElevatedTests
         removed.Retained.ShouldHaveSingleItem().App.ShouldBe("rpa");
         Microsoft.Win32.Registry.LocalMachine.OpenSubKey(ArpKey).ShouldBeNull();
         Sc("query", AtriumNames.PostgresService).ShouldNotBe(0);
+        File.Exists(installed).ShouldBeFalse();
         var programBase = _root + "-program";
         if (Directory.Exists(programBase))
         {
             Directory.EnumerateFiles(programBase, "*", SearchOption.AllDirectories)
-                .ShouldAllBe(file => string.Equals(file, installed, StringComparison.OrdinalIgnoreCase), "only the running atrium.exe may stay until the restart");
+                .ShouldAllBe(file => Path.GetFileName(file).StartsWith("ignore.", StringComparison.Ordinal) && file.EndsWith(".remove", StringComparison.Ordinal),
+                    "only the renamed running atrium.exe may stay until the restart");
         }
         File.Exists(Path.Combine(DataDir(), "PG_VERSION")).ShouldBeTrue();
 

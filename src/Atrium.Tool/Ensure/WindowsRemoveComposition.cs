@@ -59,7 +59,7 @@ public static class WindowsRemoveComposition
         new RegistryStore(layout.Root, factory.CreateLogger<RegistryStore>()),
         new WindowsServiceManager(),
         new ArpEntryWriter(),
-        new WindowsProgramFilesRemover(new WindowsAclWriter(), factory.CreateLogger<WindowsProgramFilesRemover>()),
+        new WindowsProgramFilesRemover(factory.CreateLogger<WindowsProgramFilesRemover>()),
         new WindowsAclWriter(),
         output,
         factory.CreateLogger<RemoveService>());
