@@ -662,6 +662,19 @@ from there as untrusted data.
 
 Refine step first. Tasks 4.1-4.3 depend only on P0 and may run in parallel with P2/P3.
 
+**P4 decisions (PC 1 under the owner night mandate, 2026-12-19; the owner may revise):** (a) the recovery key may be deferred: the interactive
+setup shows it once and needs an explicit "I stored it" step; a silent install sets `missing`; `status` warns and returns a non-zero
+exit code (not 8) until it exists; nightly backups still run (machine key). (b) Atrium stores no recovery key; keyhelper and README say
+"without this key a backup cannot be restored on another machine"; the key text carries a checksum so a typo is caught at once;
+`restore` on a new machine verifies the key BEFORE any change (tests: wrong key, mistyped key). (c) New **task 4.9** right after the
+core: optional second backup target (folder or UNC path) that only copies the finished `.atrbak`; until configured `status` warns
+"backups only on this disk". (d) The NuGet package is built in CI, never published without the owner's go. (e) 14 days nightly,
+02:30 + random delay; retention never deletes the newest backup of an app nor a `pre-upgrade`/`pre-delete` backup of the last 24 h;
+a failed nightly run never deletes older backups to make room.
+**4.1 design note:** the header names each section's plaintext size and SHA-256, so a section is written to a temporary body file
+first and the finished file is header + body (two passes, extra disk only while writing). Section = 4-byte nonce prefix + chunks
+(ciphertext + 16-byte tag, no per-chunk length); the reader derives the last chunk from the header's plaintext size.
+
 - **4.1 `Atrium.Backup.Format`: chunked AEAD stream** (M, U, **[SEC]**): `AtrbakWriter`/`AtrbakReader`, AES-256-GCM, 1 MiB chunks,
   nonce = 4-byte random prefix + 8-byte chunk counter (builder call, §9), final-chunk flag bound as associated data, header 4-byte
   length + JSON. Tests: `Round_trip_1_byte_1MiB_exact_10MiB_plus_1`, `Truncated_file_fails_final_flag_check`, `Reordered_chunks_fail`,
