@@ -1,0 +1,6 @@
+{
+  "origin": "Klacks.Stt release used by Atrium. The tag v<version> must be exactly this commit; Save-AtriumPayload.ps1 refuses a moved tag. Floor 1.3.0 (Stt__ApiKeyFile, GET /version).",
+  "version": "1.3.0",
+  "commit": "ac5a35205262116bbb9b1b686224e0b7fe433b68",
+  "repository": "https://github.com/HeribertG/Klacks.Stt.git"
+}

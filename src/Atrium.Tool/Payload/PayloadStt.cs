@@ -2,4 +2,4 @@
 
 namespace Atrium.Tool.Payload;
 
-public sealed record PayloadStt(string Version);
+public sealed record PayloadStt(string Version, string Commit);

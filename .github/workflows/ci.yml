@@ -111,6 +111,7 @@ jobs:
           "ATRIUM_IT_ROOT=$env:RUNNER_TEMP\atrium-it-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_ENV
           "ATRIUM_IT_PAYLOAD=$env:RUNNER_TEMP\atrium-payload-$env:RID" >> $env:GITHUB_ENV
           "PG_ZIP=$env:RUNNER_TEMP\pg-cache\postgres-$env:RID.zip" >> $env:GITHUB_ENV
+          "STT_PUBLISH=$env:RUNNER_TEMP\stt-cache\stt-$env:RID" >> $env:GITHUB_ENV
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -136,18 +137,44 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Split-Path $env:PG_ZIP) | Out-Null
           $ProgressPreference = 'SilentlyContinue'
           Invoke-WebRequest -UseBasicParsing -Uri $pin.url -OutFile $env:PG_ZIP
+      - name: Cache Klacks.Stt publish
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}\stt-cache
+          key: stt-publish-${{ matrix.rid }}-${{ hashFiles('pins/stt.json') }}
       - name: Build payload
         shell: pwsh
-        run: pwsh scripts/Save-AtriumPayload.ps1 -Rid $env:RID -Out $env:ATRIUM_IT_PAYLOAD -PostgresZip $env:PG_ZIP -WorkDirectory "$env:RUNNER_TEMP\payload-work" -Configuration Debug
+        run: |
+          $stt = if (Test-Path -LiteralPath (Join-Path $env:STT_PUBLISH 'stt-commit.txt')) { @('-SttPublish', $env:STT_PUBLISH) } else { @() }
+          pwsh scripts/Save-AtriumPayload.ps1 -Rid $env:RID -Out $env:ATRIUM_IT_PAYLOAD -PostgresZip $env:PG_ZIP -WorkDirectory "$env:RUNNER_TEMP\payload-work" -Configuration Debug @stt
+          if (-not $stt) { Copy-Item -LiteralPath "$env:RUNNER_TEMP\payload-work\stt-publish" -Destination $env:STT_PUBLISH -Recurse }
       - name: Payload smoke check
         shell: pwsh
         run: |
-          foreach ($file in 'payload.json', 'tool\atrium.exe', 'pgsql\bin\postgres.exe', 'pgsql\bin\initdb.exe', 'pgsql\bin\pg_ctl.exe') {
+          foreach ($file in 'payload.json', 'tool\atrium.exe', 'pgsql\bin\postgres.exe', 'pgsql\bin\initdb.exe', 'pgsql\bin\pg_ctl.exe', 'stt\Klacks.Stt.exe') {
             if (-not (Test-Path -LiteralPath (Join-Path $env:ATRIUM_IT_PAYLOAD $file))) { throw "$file missing in the payload" }
           }
           & (Join-Path $env:ATRIUM_IT_PAYLOAD 'pgsql\bin\postgres.exe') --version
           if ($LASTEXITCODE -ne 0) { throw "postgres.exe --version failed with $LASTEXITCODE" }
           (Get-Item (Join-Path $env:ATRIUM_IT_PAYLOAD 'tool\atrium.exe')).Length
+          $models = New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\stt-smoke-models"
+          $env:ASPNETCORE_URLS = 'http://127.0.0.1:5579'
+          $env:Stt__ModelDirectory = $models.FullName
+          $env:Stt__ApiKey = 'smoke-test-admin-token-not-secret'
+          $stt = Start-Process -FilePath (Join-Path $env:ATRIUM_IT_PAYLOAD 'stt\Klacks.Stt.exe') -PassThru -NoNewWindow
+          try {
+            $deadline = (Get-Date).AddSeconds(60)
+            do {
+              Start-Sleep -Milliseconds 500
+              try { $health = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:5579/health' -SkipHttpErrorCheck -NoProxy } catch { $health = $null }
+            } until (($health -and $health.StatusCode -eq 200) -or (Get-Date) -gt $deadline -or $stt.HasExited)
+            if (-not $health -or $health.StatusCode -ne 200) { throw 'Klacks.Stt from the payload did not answer /health.' }
+            $version = Invoke-RestMethod -Uri 'http://127.0.0.1:5579/version' -Headers @{ Authorization = "Bearer $env:Stt__ApiKey" } -NoProxy
+            $pin = (Get-Content -Raw pins/stt.json | ConvertFrom-Json).version
+            if ($version.version -ne $pin) { throw "Klacks.Stt reports $($version.version), the pin is $pin." }
+            "Klacks.Stt $($version.version) answers from the payload"
+          }
+          finally { if (-not $stt.HasExited) { Stop-Process -Id $stt.Id -Force } }
       - name: Build
         run: dotnet build Atrium.slnx -c Debug
       - name: Elevated tests

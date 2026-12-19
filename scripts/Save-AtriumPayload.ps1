@@ -4,6 +4,9 @@
 #   <Out>\payload.json          manifest (atriumVersion, rid, postgres {major, version, sha256}, files[] with sha256)
 #   <Out>\tool\atrium.exe       the tool, published self-contained single file
 #   <Out>\pgsql\{bin,lib,share} PostgreSQL from pins\postgres.json (zip checked against its SHA-256 before anything is unpacked)
+#   <Out>\stt\Klacks.Stt.exe   Klacks.Stt from pins\stt.json: cloned at tag v<version>, refused unless the tag is the pinned commit,
+#                               published self-contained for the RID; only appsettings.json is kept. -SttPublish uses an already
+#                               published folder (CI cache keyed by commit and RID); it must carry the pinned commit in stt-commit.txt.
 # Every .exe/.dll below <Out> must match the machine of the runtime identifier (PE gate as Distill's Assert-PeMachine.ps1).
 # Downloads go to -WorkDirectory (default <Out>.work), never into the repository; -PostgresZip uses an already downloaded zip
 # (CI cache), which is checked against the pin as well. An existing <Out> is replaced.
@@ -18,6 +21,7 @@ param(
     [Parameter(Mandatory)][string]$Out,
     [string]$WorkDirectory,
     [string]$PostgresZip,
+    [string]$SttPublish,
     [string]$AtriumVersion,
     [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release'
 )
@@ -27,6 +31,11 @@ $ProgressPreference = 'SilentlyContinue'
 
 $RepositoryRoot = Split-Path -Parent $PSScriptRoot
 $PinFile = Join-Path $RepositoryRoot 'pins/postgres.json'
+$SttPinFile = Join-Path $RepositoryRoot 'pins/stt.json'
+$CommitPattern = '^[0-9a-f]{40}$'
+$SttCommitFile = 'stt-commit.txt'
+$SttExecutable = 'Klacks.Stt.exe'
+$SttKeptSettings = 'appsettings.json'
 $ToolProject = Join-Path $RepositoryRoot 'src/Atrium.Tool/Atrium.Tool.csproj'
 $PostgresParts = @('bin', 'lib', 'share')
 $Sha256Pattern = '^[0-9a-f]{64}$'
@@ -95,6 +104,31 @@ $postgresExe = Join-Path $pgsql 'bin/postgres.exe'
 $binaryMajor = (Get-Item -LiteralPath $postgresExe).VersionInfo.ProductMajorPart
 if ($binaryMajor -ne [int]$pins.major) { throw "postgres.exe is version $binaryMajor, the pin names $($pins.major)." }
 
+$sttPin = Get-Content -Raw -LiteralPath $SttPinFile | ConvertFrom-Json
+if ($sttPin.version -notmatch $VersionPattern) { throw "$SttPinFile names no major.minor.patch version." }
+if ($sttPin.commit -notmatch $CommitPattern) { throw "$SttPinFile names no full commit hash." }
+if (-not $SttPublish) {
+    $sttSource = Join-Path $work 'stt-src'
+    Write-Host "Cloning Klacks.Stt v$($sttPin.version)"
+    & git -c advice.detachedHead=false clone --quiet --depth 1 --branch "v$($sttPin.version)" $sttPin.repository $sttSource
+    if ($LASTEXITCODE -ne 0) { throw "git clone of Klacks.Stt failed with $LASTEXITCODE." }
+    $sttHead = (& git -C $sttSource rev-parse HEAD).Trim()
+    if ($sttHead -ne $sttPin.commit) { throw "Klacks.Stt v$($sttPin.version) is $sttHead, not the pinned commit $($sttPin.commit)." }
+    $SttPublish = Join-Path $work 'stt-publish'
+    Write-Host "Publishing Klacks.Stt $($sttPin.version) ($Rid, self-contained)"
+    & dotnet publish (Join-Path $sttSource 'Klacks.Stt/Klacks.Stt.csproj') -c Release -r $Rid --self-contained true -o $SttPublish -nologo | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish of Klacks.Stt failed with $LASTEXITCODE." }
+    Set-Content -LiteralPath (Join-Path $SttPublish $SttCommitFile) -Value $sttPin.commit -Encoding ascii -NoNewline
+}
+$publishedCommit = (Get-Content -Raw -LiteralPath (Join-Path $SttPublish $SttCommitFile)).Trim()
+if ($publishedCommit -ne $sttPin.commit) { throw "The Klacks.Stt publish in $SttPublish is commit $publishedCommit, not the pinned $($sttPin.commit)." }
+$stt = Join-Path $output 'stt'
+Copy-Item -LiteralPath $SttPublish -Destination $stt -Recurse
+Remove-Item -LiteralPath (Join-Path $stt $SttCommitFile) -Force
+Get-ChildItem -LiteralPath $stt -Filter 'appsettings*.json' | Where-Object Name -ne $SttKeptSettings | Remove-Item -Force
+Get-ChildItem -LiteralPath $stt -Filter '*.pdb' | Remove-Item -Force
+if (-not (Test-Path -LiteralPath (Join-Path $stt $SttExecutable))) { throw "The Klacks.Stt publish has no $SttExecutable (the service needs the apphost)." }
+
 Write-Host "Publishing atrium ($Configuration, $Rid, $AtriumVersion)"
 & dotnet publish $ToolProject -c $Configuration -r $Rid -o (Join-Path $output 'tool') "-p:Version=$AtriumVersion" | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with $LASTEXITCODE." }
@@ -117,9 +151,10 @@ $manifest = [ordered]@{
     atriumVersion = $AtriumVersion
     rid = $Rid
     postgres = [ordered]@{ major = [int]$pins.major; version = $pins.version; sha256 = $pin.sha256 }
+    stt = [ordered]@{ version = $sttPin.version; commit = $sttPin.commit }
     files = @($files)
 }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $output 'payload.json') -Encoding utf8NoBOM
 Remove-Item -LiteralPath $expanded -Recurse -Force
 
-Write-Host "Atrium payload $AtriumVersion ($Rid) in ${output}: $(@($files).Count) files, PostgreSQL $($pins.version) (zip SHA-256 $zipSha256)."
+Write-Host "Atrium payload $AtriumVersion ($Rid) in ${output}: $(@($files).Count) files, PostgreSQL $($pins.version) (zip SHA-256 $zipSha256), Klacks.Stt $($sttPin.version)."
