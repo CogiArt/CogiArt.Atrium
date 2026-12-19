@@ -98,7 +98,7 @@ public class ClusterInitializerTests
         var final = _acl.Calls.Last(call => call.Path == DataDir).Spec;
         final.ModifySids.ShouldBe([WellKnownSids.NetworkService]);
         final.FullControlSids.ShouldNotContain(InstallingUser);
-        _acl.Calls.First(call => call.Path == DataDir).Spec.FullControlSids.ShouldContain(InstallingUser);
+        _acl.Calls.Where(call => call.Path == DataDir).ShouldContain(call => call.Spec.FullControlSids.Contains(InstallingUser));
     }
 
     [Test]
@@ -114,7 +114,8 @@ public class ClusterInitializerTests
         Create().InitializeIfMissing(_layout, BinDir, 5580, InstallId);
 
         eventsAtInitdb.ShouldNotBeNull();
-        eventsAtInitdb.ShouldContain("label-nw " + DataDir);
+        eventsAtInitdb.ShouldContain("label-nwnr " + DataDir);
+        eventsAtInitdb.IndexOf("label-nwnr " + DataDir).ShouldBeLessThan(eventsAtInitdb.LastIndexOf("set " + DataDir));
         eventsAtInitdb.ShouldContain(e => e.StartsWith("label-nwnr " + Path.Combine(_layout.Admin, "initdb-"), StringComparison.Ordinal));
     }
 

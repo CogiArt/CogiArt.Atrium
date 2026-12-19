@@ -10,9 +10,10 @@ using Microsoft.Extensions.Logging;
 namespace Atrium.Tool.Payload;
 
 /// <summary>
-/// Installs the program files of a verified payload into versions\&lt;version&gt;: keeps an existing folder that matches the manifest,
-/// replaces one of another build (stopping AtriumPostgres first when it runs from there), and copies a new one through an
-/// administrator-only staging folder that is moved into place only after it verifies against the manifest held in memory.
+/// Installs the program files of a verified payload into versions\&lt;version&gt;: keeps an existing folder that matches the manifest;
+/// otherwise copies into an administrator-only staging folder that is moved into place only after it verifies against the manifest
+/// held in memory. A folder of another build is replaced only then (AtriumPostgres stopped first when it runs from there, the old
+/// folder moved aside and removed), so a failed copy leaves the running version untouched.
 /// </summary>
 /// <param name="layout">Folders of this installation.</param>
 /// <param name="rid">Runtime identifier of this machine.</param>
@@ -25,25 +26,11 @@ public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServ
 
     public string Install(string payloadDir, PayloadManifest manifest)
     {
+        SweepLeftovers();
         var versionDir = layout.ProgramRoot(manifest.AtriumVersion);
-        if (Directory.Exists(versionDir))
+        if (Directory.Exists(versionDir) && Matches(versionDir, manifest))
         {
-            try
-            {
-                PayloadVerifier.VerifyAgainst(versionDir, rid, manifest);
-                return versionDir;
-            }
-            catch (AtriumToolException different)
-            {
-                logger.LogWarning("The program files in {Folder} differ from the payload ({Problem}); copying them again.", versionDir, different.Message);
-                var binaryPath = services.BinaryPath(AtriumNames.PostgresService);
-                if (binaryPath?.Contains(versionDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true)
-                {
-                    services.Stop(AtriumNames.PostgresService, ServiceTimeout);
-                }
-
-                Directory.Delete(versionDir, true);
-            }
+            return versionDir;
         }
 
         foreach (var folder in new[] { layout.ProgramBase, layout.VersionsRoot })
@@ -57,17 +44,125 @@ public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServ
             acl.SetExclusive(staging, WindowsAtriumLayout.ProgramAcl);
             PayloadCopier.Copy(payloadDir, staging, manifest);
             PayloadVerifier.VerifyAgainst(staging, rid, manifest);
-            Directory.Move(staging, versionDir);
+            if (Directory.Exists(versionDir))
+            {
+                Replace(versionDir, staging);
+            }
+            else
+            {
+                Directory.Move(staging, versionDir);
+            }
         }
         finally
         {
-            if (Directory.Exists(staging))
-            {
-                Directory.Delete(staging, true);
-            }
+            DeleteQuietly(staging);
         }
 
         logger.LogInformation("Program files of Atrium {Version} copied to {Folder}.", manifest.AtriumVersion, versionDir);
         return versionDir;
+    }
+
+    private bool Matches(string versionDir, PayloadManifest manifest)
+    {
+        try
+        {
+            PayloadVerifier.VerifyAgainst(versionDir, rid, manifest);
+            return true;
+        }
+        catch (AtriumToolException different)
+        {
+            logger.LogWarning("The program files in {Folder} differ from the payload ({Problem}); they are replaced once a fresh copy verifies.", versionDir, different.Message);
+            return false;
+        }
+    }
+
+    private void Replace(string versionDir, string staging)
+    {
+        var binaryPath = services.BinaryPath(AtriumNames.PostgresService);
+        var runsFromThere = binaryPath?.Contains(versionDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true;
+        var aside = Path.Combine(layout.VersionsRoot, AtriumPaths.AsidePrefix + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        try
+        {
+            if (runsFromThere)
+            {
+                services.Stop(AtriumNames.PostgresService, ServiceTimeout);
+            }
+
+            Directory.Move(versionDir, aside);
+        }
+        catch
+        {
+            RestartIf(runsFromThere);
+            throw;
+        }
+
+        try
+        {
+            Directory.Move(staging, versionDir);
+        }
+        catch
+        {
+            RollBack(aside, versionDir);
+            RestartIf(runsFromThere);
+            throw;
+        }
+
+        DeleteQuietly(aside);
+    }
+
+    private void RollBack(string aside, string versionDir)
+    {
+        try
+        {
+            Directory.Move(aside, versionDir);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError("The previous program files could not be moved back from {Aside} to {Folder} ({Problem}).", aside, versionDir, failure.Message);
+        }
+    }
+
+    private void RestartIf(bool wasRunningFromThere)
+    {
+        if (!wasRunningFromThere)
+        {
+            return;
+        }
+
+        try
+        {
+            services.Start(AtriumNames.PostgresService, ServiceTimeout);
+        }
+        catch (Exception failure) when (failure is AtriumToolException or InvalidOperationException)
+        {
+            logger.LogError("{Service} could not be started again ({Problem}).", AtriumNames.PostgresService, failure.Message);
+        }
+    }
+
+    private void SweepLeftovers()
+    {
+        if (!Directory.Exists(layout.VersionsRoot))
+        {
+            return;
+        }
+
+        foreach (var leftover in Directory.GetDirectories(layout.VersionsRoot, AtriumPaths.AsidePrefix + "*"))
+        {
+            DeleteQuietly(leftover);
+        }
+    }
+    private void DeleteQuietly(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("{Folder} could not be removed ({Problem}); it is left behind.", folder, failure.Message);
+        }
     }
 }

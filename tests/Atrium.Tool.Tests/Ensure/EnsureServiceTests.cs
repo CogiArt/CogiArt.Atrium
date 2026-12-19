@@ -398,7 +398,7 @@ public class EnsureServiceTests
         _layout.Admin.ShouldNotBeNull();
         Directory.CreateDirectory(_layout.Admin);
         var id = Guid.NewGuid();
-        new PendingInstall(id, 5580).Write(_layout);
+        new PendingInstall(id, 5580, CreatedDataDir: true).Write(_layout);
         _probe = new FakePortProbe(5580);
         _portOwner = "squatter";
 
@@ -407,6 +407,143 @@ public class EnsureServiceTests
         Store().Read()!.Postgres.Port.ShouldBe(5581);
         Store().Read()!.InstallId.ShouldBe(id);
         File.Exists(Path.Combine(_layout.Admin, "install-pending.json")).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Failed_replacement_keeps_the_running_version()
+    {
+        var (bki, installed, rebuilt, rebuiltBki) = await InstallThenRebuildSameVersion();
+
+        _acl.OnSetExclusive = path =>
+        {
+            if (Path.GetFileName(path).StartsWith(".staging-", StringComparison.Ordinal))
+            {
+                File.WriteAllText(rebuiltBki, "evil");
+            }
+        };
+        _services.Log.Clear();
+
+        await Should.ThrowAsync<AtriumToolException>(() => Run(rebuilt));
+
+        File.ReadAllText(bki).ShouldBe(installed);
+        _services.Log.ShouldNotContain("stop AtriumPostgres");
+    }
+
+    [Test]
+    public async Task Staging_deleted_while_postgres_stops_restores_the_old_version_and_restarts_it()
+    {
+        var (bki, installed, rebuilt, _) = await InstallThenRebuildSameVersion();
+
+        _services.OnStop = _ =>
+        {
+            foreach (var staging in Directory.GetDirectories(_layout.VersionsRoot, ".staging-*"))
+            {
+                Directory.Delete(staging, true);
+            }
+        };
+        _services.Log.Clear();
+
+        await Should.ThrowAsync<IOException>(() => Run(rebuilt));
+
+        File.ReadAllText(bki).ShouldBe(installed);
+        _services.Log.ShouldBe(["stop AtriumPostgres", "start AtriumPostgres"]);
+        Directory.GetDirectories(_layout.VersionsRoot).ShouldBe([_layout.ProgramRoot("1.0.0")]);
+    }
+
+    [Test]
+    public async Task Crash_after_the_data_folder_was_created_is_resumed_by_the_next_ensure()
+    {
+        _acl.OnSetExclusive = path =>
+        {
+            if (Path.GetFileName(path).StartsWith(".staging-", StringComparison.Ordinal))
+            {
+                throw new IOException("power loss");
+            }
+        };
+        await Should.ThrowAsync<IOException>(() => Run(Payload("1.0.0")));
+        PendingInstall.Read(_layout)!.CreatedDataDir.ShouldBeTrue();
+        File.WriteAllText(Path.Combine(_layout.PgData(19), "PG_VERSION"), "19\n");
+        _acl.OnSetExclusive = null;
+
+        (await Run(Payload("1.0.0"))).ShouldBe(EnsureOutcome.Installed);
+
+        MarkerId().ShouldBe(Store().Read()!.InstallId);
+    }
+
+    [Test]
+    public async Task Cluster_left_half_created_by_a_crash_is_created_again()
+    {
+        Directory.CreateDirectory(_layout.Admin);
+        var id = Guid.NewGuid();
+        new PendingInstall(id, 5580, CreatedDataDir: true).Write(_layout);
+        Directory.CreateDirectory(_layout.PgData(19));
+        File.WriteAllText(Path.Combine(_layout.PgData(19), "PG_VERSION"), "19\n");
+
+        (await Run(Payload("1.0.0"))).ShouldBe(EnsureOutcome.Installed);
+
+        Store().Read()!.InstallId.ShouldBe(id);
+    }
+
+    [Test]
+    public async Task Unmarked_cluster_without_a_pending_install_is_never_touched()
+    {
+        Directory.CreateDirectory(_layout.PgData(19));
+        File.WriteAllText(Path.Combine(_layout.PgData(19), "PG_VERSION"), "19\n");
+
+        await Should.ThrowAsync<AtriumToolException>(() => Run(Payload("1.0.0")));
+        await Should.ThrowAsync<AtriumToolException>(() => Run(Payload("1.0.0")));
+
+        File.Exists(Path.Combine(_layout.PgData(19), "PG_VERSION")).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Pending_install_that_found_an_unmarked_cluster_never_deletes_it()
+    {
+        Directory.CreateDirectory(_layout.Admin);
+        new PendingInstall(Guid.NewGuid(), 5580, CreatedDataDir: false).Write(_layout);
+        Directory.CreateDirectory(_layout.PgData(19));
+        File.WriteAllText(Path.Combine(_layout.PgData(19), "PG_VERSION"), "19\n");
+
+        await Should.ThrowAsync<AtriumToolException>(() => Run(Payload("1.0.0")));
+
+        File.Exists(Path.Combine(_layout.PgData(19), "PG_VERSION")).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Leftover_aside_folders_are_swept()
+    {
+        await Run(Payload("1.0.0"));
+        var leftover = Path.Combine(_layout.VersionsRoot, ".old-leftover");
+        Directory.CreateDirectory(Path.Combine(leftover, "pgsql"));
+
+        await Run(Payload("1.0.1"));
+
+        Directory.Exists(leftover).ShouldBeFalse();
+    }
+
+    private async Task<(string Bki, string Installed, string Rebuilt, string RebuiltBki)> InstallThenRebuildSameVersion()
+    {        await Run(Payload("1.0.0"));
+        var bki = Path.Combine(_layout.ProgramRoot("1.0.0"), "pgsql", "share", "postgres.bki");
+        var installed = File.ReadAllText(bki);
+        var rebuilt = Payload("1.0.0");
+        var rebuiltBki = Path.Combine(rebuilt, "pgsql", "share", "postgres.bki");
+        File.WriteAllText(rebuiltBki, "rebuilt");
+        SetHash(rebuilt, "pgsql/share/postgres.bki", FakePayload.Sha256(rebuiltBki));        return (bki, installed, rebuilt, rebuiltBki);
+    }
+
+    private static void SetHash(string payload, string relative, string sha256)
+    {
+        var manifestPath = Path.Combine(payload, "payload.json");
+        var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+        foreach (var file in manifest["files"]!.AsArray())
+        {
+            if (file!["path"]!.GetValue<string>() == relative)
+            {
+                file["sha256"] = sha256;
+            }
+        }
+
+        File.WriteAllText(manifestPath, manifest.ToJsonString());
     }
 
     private Guid MarkerId() =>

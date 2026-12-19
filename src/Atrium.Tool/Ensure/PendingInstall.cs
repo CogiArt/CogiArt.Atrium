@@ -13,7 +13,9 @@ namespace Atrium.Tool.Ensure;
 /// </summary>
 /// <param name="InstallId">Id the cluster marker carries.</param>
 /// <param name="Port">Port the cluster was configured with.</param>
-public sealed record PendingInstall(Guid InstallId, int Port)
+/// <param name="CreatedDataDir">True only once this install has created the data folder itself (recorded right after creating it);
+/// only then is a half-created folder deleted by the next ensure, so a folder Atrium did not create is never touched.</param>
+public sealed record PendingInstall(Guid InstallId, int Port, bool CreatedDataDir)
 {
     private const string FileName = "install-pending.json";
     private static readonly Encoding Utf8WithoutBom = new UTF8Encoding(false);

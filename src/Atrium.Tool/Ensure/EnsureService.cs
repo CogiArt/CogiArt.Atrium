@@ -95,7 +95,14 @@ public sealed class EnsureService(
         PrepareFolders();
         if (registry is null)
         {
-            new PendingInstall(installId, port).Write(layout);
+            var createdBefore = pending?.CreatedDataDir == true;
+            if (createdBefore)
+            {
+                cluster.DiscardIncompleteDataDir(layout);
+            }
+
+            var createdNow = cluster.CreateDataDirIfMissing(layout);
+            new PendingInstall(installId, port, createdBefore || createdNow).Write(layout);
         }
 
         var versionDir = new ProgramFilesInstaller(layout, rid, platform.Services, platform.Acl, logger).Install(options.PayloadDir, manifest);

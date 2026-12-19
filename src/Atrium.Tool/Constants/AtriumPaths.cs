@@ -26,6 +26,7 @@ public static class AtriumPaths
     public const string PayloadBinFolder = "bin";
     public const string PgCtlExecutable = "pg_ctl.exe";
     public const string StagingPrefix = ".staging-";
+    public const string AsidePrefix = ".old-";
     public const string LogFilePrefix = "atrium-";
     public const string LogFileExtension = ".log";
     public const string LinuxConfigRoot = "/etc/atrium";

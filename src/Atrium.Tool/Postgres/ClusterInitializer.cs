@@ -45,6 +45,32 @@ public sealed class ClusterInitializer(
     public static AclSpec DataAcl { get; } =
         new([WellKnownSids.LocalSystem, WellKnownSids.Administrators], [WellKnownSids.NetworkService], [], WellKnownSids.Administrators);
 
+    public bool CreateDataDirIfMissing(AtriumLayout layout)
+    {
+        var dataDir = layout.PgData(AtriumDefaults.PostgresMajor);
+        PathGuard.EnsureNoReparsePoint(dataDir);
+        if (Directory.Exists(dataDir))
+        {
+            return false;
+        }
+
+        acl.SetExclusive(dataDir, DataAcl);
+        return true;
+    }
+
+    public void DiscardIncompleteDataDir(AtriumLayout layout)
+    {
+        var dataDir = layout.PgData(AtriumDefaults.PostgresMajor);
+        PathGuard.EnsureNoReparsePoint(dataDir);
+        if (!Directory.Exists(dataDir) || File.Exists(Path.Combine(dataDir, AtriumNames.ClusterMarkerFile)))
+        {
+            return;
+        }
+
+        logger.LogWarning("{DataDir} was left half-created by an interrupted install of this Atrium; it is created again.", dataDir);
+        Directory.Delete(dataDir, true);
+    }
+
     public ClusterMarker InitializeIfMissing(AtriumLayout layout, string binDir, int port, Guid installId)
     {
         var dataDir = layout.PgData(AtriumDefaults.PostgresMajor);
@@ -60,8 +86,9 @@ public sealed class ClusterInitializer(
         acl.SetExclusive(layout.Admin, WindowsAtriumLayout.AdminAcl);
         var password = PasswordGenerator.New(redactor);
         SecretFile.Write(Path.Combine(layout.Admin, AtriumPaths.PgSuperuserFile), password);
+        acl.SetExclusive(dataDir, DataAcl);
+        acl.LabelHighIntegrity(dataDir, noReadUp: true);
         acl.SetExclusive(dataDir, DataAcl with { FullControlSids = [.. DataAcl.FullControlSids, installingUserSid] });
-        acl.LabelHighIntegrity(dataDir, noReadUp: false);
         ClusterMarker marker;
         try
         {
@@ -77,7 +104,15 @@ public sealed class ClusterInitializer(
         catch
         {
             logger.LogWarning("Creating the cluster failed; the incomplete {DataDir} is removed.", dataDir);
-            Directory.Delete(dataDir, true);
+            try
+            {
+                Directory.Delete(dataDir, true);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning("{DataDir} could not be removed ({Problem}); the next ensure creates it again.", dataDir, cleanup.Message);
+            }
+
             throw;
         }
 

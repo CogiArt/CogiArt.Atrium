@@ -30,10 +30,13 @@ public sealed class FakeServiceManager : IServiceManager
         Running.Add(name);
     }
 
+    public Action<string>? OnStop { get; set; }
+
     public void Stop(string name, TimeSpan timeout)
     {
         Log.Add("stop " + name);
         Running.Remove(name);
+        OnStop?.Invoke(name);
     }
 
     public void Delete(string name)
