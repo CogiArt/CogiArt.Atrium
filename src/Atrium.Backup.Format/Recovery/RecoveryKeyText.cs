@@ -40,7 +40,8 @@ public static class RecoveryKeyText
             throw new RecoveryKeyFormatException("The recovery key contains a character that is not allowed.");
         }
 
-        if (!string.Equals(Checksum(scalar), text[dataLength..], StringComparison.Ordinal))
+        if (!string.Equals(Base32.Encode(scalar), text[..dataLength], StringComparison.Ordinal)
+            || !string.Equals(Checksum(scalar), text[dataLength..], StringComparison.Ordinal))
         {
             throw new RecoveryKeyFormatException("The recovery key does not match its check group; a character was mistyped.");
         }

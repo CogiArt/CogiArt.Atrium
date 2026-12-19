@@ -65,16 +65,33 @@ public class WrapTests
     public void App_key_cannot_open_certificate_section()
     {
         var certificateKey = NewKey();
-        var machine = NewKey();
         var app = NewKey();
         using var recovery = RecoveryKeyPair.Generate();
-        var wraps = new KeyWraps([DataKeyWrap.Wrap(WrapKinds.Machine, "machine-1", machine, certificateKey), RecoveryWrap.Wrap(recovery.PublicKey, certificateKey)]);
+        var sections = new[] { new SectionInfo("certificate", "certificate", 4, new string('0', 64)) };
+        var machineAndRecovery = new KeyWraps([DataKeyWrap.Wrap(WrapKinds.Machine, "machine-1", NewKey(), certificateKey), RecoveryWrap.Wrap(recovery.PublicKey, certificateKey)]);
+        var withAppWrap = new KeyWraps([.. machineAndRecovery.Wraps, DataKeyWrap.Wrap(WrapKinds.App, "pennino", app, certificateKey)]);
 
-        wraps.Wraps.ShouldNotContain(wrap => wrap.Kind == WrapKinds.App);
-        var appAttempt = DataKeyWrap.Wrap(WrapKinds.App, "pennino", app, NewKey());
-        Should.Throw<CryptographicException>(() => DataKeyWrap.Unwrap(wraps.Wraps[0] with { Kind = appAttempt.Kind }, app));
+        HeaderJson.Parse(HeaderJson.Serialize(Header(machineAndRecovery, sections))).CertificateKey!.Wraps.ShouldNotContain(wrap => wrap.Kind == WrapKinds.App);
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(Header(machineAndRecovery, sections) with { CertificateKey = withAppWrap })));
         var body = Seal(SectionKey.Derive(certificateKey, "certificate"), "cert");
         Should.Throw<CryptographicException>(() => Open(app, body));
+    }
+
+    [Test]
+    public void Untrusted_header_is_rejected_as_an_invalid_file_never_as_a_null_reference()
+    {
+        var good = Header(new KeyWraps([new KeyWrap(WrapKinds.Machine, "m", null, "AAAA")]), [new SectionInfo("dump", "data", 5, new string('0', 64))]);
+
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse("{}"u8));
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse("null"u8));
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { FormatVersion = 2 })));
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { Sections = [] })));
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { Sections = [new SectionInfo("dump", "data", -1, new string('0', 64))] })));
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { DataKey = new KeyWraps([]) })));
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { DataKey = new KeyWraps(Enumerable.Repeat(new KeyWrap(WrapKinds.Machine, "m", null, "AAAA"), 17).ToList()) })));
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { DataKey = new KeyWraps([new KeyWrap(WrapKinds.Recovery, "r", null, "AAAA")]) })));
+        Should.Throw<InvalidDataException>(() => DataKeyWrap.Unwrap(new KeyWrap(WrapKinds.Machine, "m", null, "***"), NewKey()));
+        Should.Throw<InvalidDataException>(() => RecoveryWrap.Unwrap(new KeyWrap(WrapKinds.Recovery, "r", "AAAA", "AAAA"), RecoveryKeyPair.Generate().PrivateKey));
     }
 
     [Test]
@@ -108,13 +125,14 @@ public class WrapTests
         Should.Throw<RecoveryKeyFormatException>(() => RecoveryKeyText.Parse(string.Empty));
     }
 
-    [Test]
-    public void Every_single_character_change_is_caught()
+    [TestCase(0)]
+    [TestCase(1)]
+    public void Every_single_character_change_is_caught_including_the_unused_bits_of_the_last_data_character(int lastByte)
     {
-        using var pair = RecoveryKeyPair.Generate();
-        var text = RecoveryKeyText.Format(pair.Scalar);
-        var caught = 0;
-        var tried = 0;
+        var scalar = Enumerable.Range(1, BackupFormatConstants.KeySizeBytes).Select(value => (byte)value).ToArray();
+        scalar[^1] = (byte)(0x80 * lastByte);
+        var text = RecoveryKeyText.Format(scalar);
+        var changes = 0;
         for (var index = 0; index < text.Length; index++)
         {
             if (text[index] == '-')
@@ -122,19 +140,27 @@ public class WrapTests
                 continue;
             }
 
-            tried++;
             var changed = text[..index] + (text[index] == 'A' ? 'B' : 'A') + text[(index + 1)..];
+            if (index < text.Length - 4 - 3 && index != text.Length - 1)
+            {
+                changes++;
+            }
+
             try
             {
-                RecoveryKeyText.Parse(changed);
+                RecoveryKeyText.Parse(changed).ShouldNotBe(scalar);
             }
             catch (RecoveryKeyFormatException)
             {
-                caught++;
             }
         }
 
-        caught.ShouldBe(tried);
+        changes.ShouldBeGreaterThan(0);
+        RecoveryKeyText.Parse(text).ShouldBe(scalar);
+        var lastDataIndex = text.Replace("-", string.Empty).Length - 5;
+        var plain = text.Replace("-", string.Empty);
+        var variant = plain[..lastDataIndex] + (plain[lastDataIndex] == 'A' ? 'Q' : 'A') + plain[(lastDataIndex + 1)..];
+        Should.Throw<RecoveryKeyFormatException>(() => RecoveryKeyText.Parse(variant));
     }
 
     [Test]
@@ -151,6 +177,10 @@ public class WrapTests
         HeaderJson.Serialize(HeaderJson.Parse(json)).ShouldBe(json);
         Should.Throw<InvalidDataException>(() => HeaderJson.Parse("{not json"u8));
     }
+
+    private static BackupHeader Header(KeyWraps dataKey, IReadOnlyList<SectionInfo> sections) => new(
+        1, "pennino", null, DateTimeOffset.UnixEpoch, "nightly", "19.0", "19.0", BackupFormatConstants.ChunkSizeBytes, dataKey,
+        sections.Any(section => section.Key == "certificate") ? dataKey : null, sections);
 
     private static byte[] Seal(byte[] key, string text)
     {

@@ -17,7 +17,7 @@ public static class HeaderJson
     {
         try
         {
-            return JsonSerializer.Deserialize<BackupHeader>(json, Options) ?? throw new InvalidDataException("The backup header is empty.");
+            return HeaderValidator.Validate(JsonSerializer.Deserialize<BackupHeader>(json, Options));
         }
         catch (JsonException failure)
         {

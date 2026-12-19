@@ -17,7 +17,19 @@ public static class DataKeyWrap
         new(kind, keyId, null, Convert.ToBase64String(Seal(wrappingKey, dataKey, Context(kind, keyId))));
 
     public static byte[] Unwrap(KeyWrap wrap, ReadOnlySpan<byte> wrappingKey) =>
-        Open(wrappingKey, Convert.FromBase64String(wrap.WrappedKey), Context(wrap.Kind, wrap.KeyId));
+        Open(wrappingKey, FromBase64(wrap.WrappedKey), Context(wrap.Kind, wrap.KeyId));
+
+    internal static byte[] FromBase64(string? text)
+    {
+        try
+        {
+            return Convert.FromBase64String(text ?? throw new InvalidDataException("A key wrap is empty."));
+        }
+        catch (FormatException)
+        {
+            throw new InvalidDataException("A key wrap is not valid base64.");
+        }
+    }
 
     internal static byte[] Context(string kind, string keyId) => Encoding.UTF8.GetBytes(kind + "\n" + keyId);
 

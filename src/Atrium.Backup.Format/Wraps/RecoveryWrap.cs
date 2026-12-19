@@ -35,17 +35,31 @@ public static class RecoveryWrap
         }
 
         using var sender = ECDiffieHellman.Create();
-        sender.ImportSubjectPublicKeyInfo(Convert.FromBase64String(wrap.EphemeralPublicKey), out _);
+        try
+        {
+            sender.ImportSubjectPublicKeyInfo(DataKeyWrap.FromBase64(wrap.EphemeralPublicKey), out _);
+        }
+        catch (Exception failure) when (failure is CryptographicException or ArgumentException)
+        {
+            throw new InvalidDataException("A recovery wrap has no valid ephemeral key.", failure);
+        }
+
         var wrappingKey = Derive(recoveryPrivateKey, sender.PublicKey, wrap.KeyId);
-        return DataKeyWrap.Open(wrappingKey, Convert.FromBase64String(wrap.WrappedKey), DataKeyWrap.Context(WrapKinds.Recovery, wrap.KeyId));
+        return DataKeyWrap.Open(wrappingKey, DataKeyWrap.FromBase64(wrap.WrappedKey), DataKeyWrap.Context(WrapKinds.Recovery, wrap.KeyId));
     }
 
     private static byte[] Derive(ECDiffieHellman own, ECDiffieHellmanPublicKey peer, string keyId)
     {
         var secret = own.DeriveRawSecretAgreement(peer);
-        var key = new byte[BackupFormatConstants.KeySizeBytes];
-        HKDF.DeriveKey(HashAlgorithmName.SHA256, secret, key, salt: ReadOnlySpan<byte>.Empty, info: Encoding.UTF8.GetBytes(KdfContext + keyId));
-        CryptographicOperations.ZeroMemory(secret);
-        return key;
+        try
+        {
+            var key = new byte[BackupFormatConstants.KeySizeBytes];
+            HKDF.DeriveKey(HashAlgorithmName.SHA256, secret, key, salt: ReadOnlySpan<byte>.Empty, info: Encoding.UTF8.GetBytes(KdfContext + keyId));
+            return key;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(secret);
+        }
     }
 }

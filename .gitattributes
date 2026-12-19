@@ -12,3 +12,4 @@
 *.iss text eol=crlf
 *.zip binary
 *.atrbak binary
+/tests/golden/golden-recovery-key.txt text eol=lf

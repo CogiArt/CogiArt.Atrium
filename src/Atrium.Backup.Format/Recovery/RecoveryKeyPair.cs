@@ -39,8 +39,19 @@ public sealed class RecoveryKeyPair : IDisposable
     public static RecoveryKeyPair FromScalar(ReadOnlySpan<byte> scalar)
     {
         var parameters = new ECParameters { Curve = ECCurve.NamedCurves.nistP256, D = scalar.ToArray() };
-        var key = ECDiffieHellman.Create(parameters);
-        return new RecoveryKeyPair(key, scalar.ToArray());
+        try
+        {
+            var key = ECDiffieHellman.Create(parameters);
+            return new RecoveryKeyPair(key, scalar.ToArray());
+        }
+        catch (Exception failure) when (failure is CryptographicException or ArgumentException)
+        {
+            throw new Recovery.RecoveryKeyFormatException("The recovery key is not a valid key.");
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(parameters.D);
+        }
     }
 
     public static string FingerprintOf(ReadOnlySpan<byte> publicKey)

@@ -16,6 +16,10 @@ public static class BackupFormatConstants
     public const int HeaderLengthBytes = 4;
     public const long MaxSectionBytes = 1024L * 1024 * 1024 * 1024;
     public const int MaxHeaderBytes = 16 * 1024 * 1024;
+    public const int CopyBufferBytes = 81920;
+    public const int MaxWraps = 16;
+    public const int MaxSections = 16;
+    public const int HeaderFormatVersion = 1;
     public const byte NormalChunkFlag = 0;
     public const byte FinalChunkFlag = 1;
 }
