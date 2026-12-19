@@ -65,6 +65,12 @@ public class LinuxClusterElevatedTests
         var answer = _runner.Run("psql", ["-h", Socket, "-p", Port.ToString(), "-U", "postgres", "-d", "postgres", "-At", "-c", "select 1"], Wait);
         answer.ExitCode.ShouldBe(0, answer.Error);
         answer.Output.Trim().ShouldBe("1");
+        LinuxRoleBootstrap.EnsureBackupRoleAsync(new SocketPostgresAdmin(Port), CancellationToken.None).GetAwaiter().GetResult();
+        var backup = _runner.Run("psql", ["-h", Socket, "-p", Port.ToString(), "-U", AtriumNames.BackupRole, "-d", "postgres", "-At", "-c", "select pg_has_role(current_user, 'pg_read_all_data', 'member')"], Wait);
+        backup.ExitCode.ShouldBe(0, backup.Error);
+        backup.Output.Trim().ShouldBe("t");
+        var stranger = _runner.Run("runuser", ["-u", "nobody", "--", "psql", "-h", Socket, "-p", Port.ToString(), "-U", AtriumNames.BackupRole, "-d", "postgres", "-c", "select 1"], Wait);
+        stranger.ExitCode.ShouldNotBe(0);
         var after = _runner.Run("pg_lsclusters", ["--no-header"], Wait).Output;
         after.ShouldContain("main");
         after.ShouldContain(AtriumNames.LinuxClusterName);
