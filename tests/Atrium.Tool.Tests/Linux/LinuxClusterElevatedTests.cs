@@ -181,7 +181,14 @@ public class LinuxClusterElevatedTests
             _runner.Run("runuser", ["-u", "distillsvc", "--", "psql", "-h", Socket, "-p", "5580", "-U", "distill", "-d", "distill", "-c", "create table notes(id int, body text); insert into notes values (1, 'a'), (2, 'b')"], Wait);
             var layout = LinuxAtriumLayout.Production();
 
-            await Atrium.Tool.Apps.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunAsync(null, Atrium.Tool.Backup.BackupReasons.PreAppUpdate, CancellationToken.None);
+            try
+            {
+                await Atrium.Tool.Apps.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunAsync(null, Atrium.Tool.Backup.BackupReasons.PreAppUpdate, CancellationToken.None);
+            }
+            catch (Atrium.Tool.Cli.AtriumToolException failure)
+            {
+                throw new InvalidOperationException(failure.Message + "\n" + _log.Sink.AllText, failure);
+            }
 
             var folder = layout.Backups(Atrium.Tool.Apps.AppId.Parse("distill"));
             var file = Directory.EnumerateFiles(folder, "*.atrbak").Single();
