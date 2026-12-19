@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Atrium.Tool.Registry;
 
 namespace Atrium.Tool.Status;
 
@@ -13,6 +14,7 @@ public static class StatusPrinter
 {
     private const string Never = "never";
     private const string None = "none";
+    private const string MissingMark = " (no recovery key yet: a backup cannot be restored on another computer; run atrium rotate-recovery-key)";
     private const string StaleMark = " (stale)";
     private const string TimeFormat = "yyyy-MM-dd HH:mm 'UTC'";
 
@@ -32,7 +34,7 @@ public static class StatusPrinter
 
         var nightly = report.Nightly.LastSuccess?.UtcDateTime.ToString(TimeFormat, culture) ?? Never;
         text.AppendLine(culture, $"Nightly     {nightly}{(report.Nightly.Stale ? StaleMark : string.Empty)}");
-        text.AppendLine(culture, $"Recovery    {report.RecoveryKeyState.ToString().ToLowerInvariant()}");
+        text.AppendLine(culture, $"Recovery    {report.RecoveryKeyState.ToString().ToLowerInvariant()}{(report.RecoveryKeyState == RecoveryKeyState.Missing ? MissingMark : string.Empty)}");
         foreach (var app in report.Apps)
         {
             text.AppendLine(culture, $"App         {app.Id} (database {app.Database})");

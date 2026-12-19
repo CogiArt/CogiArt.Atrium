@@ -63,7 +63,8 @@ public static class Program
                 DevProvision(log),
                 options => Models(options, log),
                 options => Backup(options, log),
-                options => Restore(options, log)),
+                options => Restore(options, log),
+                () => RotateRecoveryKey(log)),
             Console.Error);
 
 #if DEBUG
@@ -95,6 +96,11 @@ public static class Program
     private static int Restore(Atrium.Tool.Restore.RestoreOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? Atrium.Tool.Restore.WindowsRestoreComposition.Run(options, log.Redactor, Console.Error)
+            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+
+    private static int RotateRecoveryKey(AtriumLog log) =>
+        OperatingSystem.IsWindows()
+            ? WindowsRecoveryKeyComposition.Run(log.Redactor, Console.Error)
             : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
 
     private static int Remove(bool deleteData, AtriumLog log) =>

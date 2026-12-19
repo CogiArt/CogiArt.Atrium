@@ -36,6 +36,7 @@ public class ProvisioningElevatedTests
     private readonly Dictionary<string, string> _foreignBefore = [];
     private AppCredentials? _appA;
     private AppCredentials? _appB;
+    private string? _recoveryKey;
 
     [OneTimeSetUp]
     public void OneTimeSetUp()
@@ -370,6 +371,37 @@ public class ProvisioningElevatedTests
         Directory.Delete(parent, true);
     }
 
+    private async Task RestoreWithRecoveryKeyOnly(string file, string connectionString)
+    {
+        var keys = Path.Combine(_root, AtriumPaths.AdminFolder, AtriumPaths.MachineKeysFolder);
+        var aside = keys + ".aside";
+        Directory.Move(keys, aside);
+        try
+        {
+            var refused = Atrium("restore", "--app", "rpa", "--backup", file);
+            refused.Code.ShouldBe((int)AtriumExitCode.RecoveryKeyMismatch, refused.Output);
+            await using (var data = NpgsqlDataSource.Create(connectionString))
+            {
+                await using var marker = data.CreateCommand("INSERT INTO busy (payload) VALUES ('before-recovery-restore')");
+                await marker.ExecuteNonQueryAsync();
+            }
+
+            using var process = StartAtrium(["restore", "--app", "rpa", "--backup", file, "--recovery-key-prompt"], redirectInput: true);
+            process.StandardInput.WriteLine(_recoveryKey);
+            process.StandardInput.Close();
+            var output = await process.StandardOutput.ReadToEndAsync() + await process.StandardError.ReadToEndAsync();
+            process.WaitForExit(TimeSpan.FromMinutes(5)).ShouldBeTrue();
+            process.ExitCode.ShouldBe(0, output);
+            await using var back = NpgsqlDataSource.Create(connectionString);
+            await using var gone = back.CreateCommand("SELECT count(*) FROM busy WHERE payload = 'before-recovery-restore'");
+            (await gone.ExecuteScalarAsync()).ShouldBe(0L);
+        }
+        finally
+        {
+            Directory.Move(aside, keys);
+        }
+    }
+
     private async Task BackupWithRlsLargeObjectAndConcurrentWrites(string parent)
     {
         var connectionString = File.ReadAllText(Path.Combine(parent, "rpa", SecretNames.ConnectionString));
@@ -481,6 +513,7 @@ public class ProvisioningElevatedTests
         (await cluster.ScalarAsync($"SELECT count(*) FROM pg_roles WHERE rolname = '{AtriumNames.RestoreRole}'", CancellationToken.None)).ShouldBe(0L);
         var bad = Atrium("restore", "--app", "rpa", "--backup", Path.Combine(parent, "missing.atrbak"));
         bad.Code.ShouldBe(1);
+        await RestoreWithRecoveryKeyOnly(file, connectionString);
 
         var index = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, AtriumNames.BackupIndexFile)))!;
         index["backups"]!.AsArray().Count.ShouldBe(1);
@@ -638,12 +671,17 @@ public class ProvisioningElevatedTests
         return await command.ExecuteScalarAsync();
     }
 
-    private Process StartAtrium(params string[] args)
+    private Process StartAtrium(params string[] args) => StartAtrium(args, redirectInput: false);
+
+    private Process StartAtrium(string command, bool redirectInput) => StartAtrium([command], redirectInput);
+
+    private Process StartAtrium(string[] args, bool redirectInput)
     {
         var start = new ProcessStartInfo(Path.Combine(_payload, "tool", "atrium.exe"))
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            RedirectStandardInput = redirectInput,
             UseShellExecute = false,
         };
         foreach (var arg in args)
@@ -712,7 +750,7 @@ public class ProvisioningElevatedTests
         var (publicCode, publicOutput) = AtriumAsBasicUser("status", "--public", "--json");
         var (fullCode, fullOutput) = AtriumAsBasicUser("status");
 
-        publicCode.ShouldBe(0, publicOutput);
+        publicCode.ShouldBe((int)AtriumExitCode.RecoveryKeyMissing, publicOutput);
         var report = JsonNode.Parse(publicOutput)!;
         report["postgres"]!["state"]!.GetValue<string>().ShouldBe("healthy");
         report["installId"].ShouldBeNull();
@@ -727,8 +765,50 @@ public class ProvisioningElevatedTests
     {
         var (code, output) = Atrium("status", "--json");
 
-        code.ShouldBe(0, output);
+        code.ShouldBe((int)AtriumExitCode.RecoveryKeyMissing, output);
         JsonNode.Parse(output)!["installId"].ShouldNotBeNull();
+    }
+
+    [Test]
+    [Order(6)]
+    public void Recovery_key_is_created_interactively_shown_once_and_then_status_exits_0()
+    {
+        using var process = StartAtrium("rotate-recovery-key", redirectInput: true);
+        var seen = new System.Text.StringBuilder();
+        var line = new System.Text.StringBuilder();
+        string? key = null;
+        int next;
+        while (key is null && (next = process.StandardOutput.Read()) >= 0)
+        {
+            seen.Append((char)next);
+            if (next == '\n')
+            {
+                var candidate = line.ToString().Trim();
+                key = candidate.Count(character => character == '-') >= 10 ? candidate : null;
+                line.Clear();
+            }
+            else
+            {
+                line.Append((char)next);
+            }
+        }
+
+        key.ShouldNotBeNull(seen.ToString());
+        process.StandardInput.WriteLine(key[(key.LastIndexOf('-') + 1)..]);
+        process.StandardInput.Close();
+        var rest = process.StandardOutput.ReadToEnd();
+        var error = process.StandardError.ReadToEnd();
+        process.WaitForExit(TimeSpan.FromMinutes(2)).ShouldBeTrue();
+        process.ExitCode.ShouldBe(0, rest + error);
+        _recoveryKey = key;
+
+        var registry = RegistryJson.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile)));
+        registry.Backup.RecoveryKey.State.ShouldBe(RecoveryKeyState.Confirmed);
+        File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile)).ShouldNotContain(key);
+        Directory.EnumerateFiles(Path.Combine(_root, AtriumPaths.LogsFolder), "*", SearchOption.AllDirectories)
+            .ShouldAllBe(path => !File.ReadAllText(path).Contains(key, StringComparison.Ordinal));
+        var status = Atrium("status", "--json");
+        status.Code.ShouldBe(0, status.Output);
     }
 
     [Test]

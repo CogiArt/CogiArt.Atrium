@@ -17,7 +17,7 @@ public static class RecoveryKeyText
     private const string ChecksumLabel = "atrium-recovery-key-v1";
     private const int GroupLength = 4;
     private const int ChecksumLength = 4;
-    private const char Separator = '-';
+    public const char Separator = '-';
 
     public static string Format(ReadOnlySpan<byte> scalar)
     {

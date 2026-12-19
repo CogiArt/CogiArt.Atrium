@@ -16,6 +16,8 @@ public static class AtriumCommandLine
     private const string EnsureCommand = "ensure";
     private const string StatusCommand = "status";
     private const string LockProbeCommand = "dev-lock-probe";
+    private const string RecoveryKeyInteractive = "interactive";
+    private const string RecoveryKeyDefer = "defer";
     private const string ParentFolder = "..";
 
     public static int Invoke(string[] args, AtriumCommands commands, TextWriter error)
@@ -24,17 +26,20 @@ public static class AtriumCommandLine
         var language = new Option<string?>("--language") { Description = "Setup language (tag or LCID) for the service names." };
         var appHint = new Option<string?>("--app-hint") { Description = "App id of the calling setup." };
         var allowLegacy = new Option<bool>("--allow-legacy-distill") { Description = "Install beside an old Distill structure." };
+        var recoveryKey = new Option<string>("--recovery-key") { Description = "interactive: create the recovery key now; defer: later (default).", DefaultValueFactory = _ => RecoveryKeyDefer };
+        recoveryKey.AcceptOnlyFromAmong(RecoveryKeyInteractive, RecoveryKeyDefer);
         var relabel = new Option<bool>("--relabel") { Description = "Set the service names to --language again." };
         var ensureCommand = new Command(EnsureCommand, "Install, update or repair Atrium from the bundled payload.")
         {
-            payload, language, appHint, allowLegacy, relabel,
+            payload, language, appHint, allowLegacy, relabel, recoveryKey,
         };
         ensureCommand.SetAction(parsed => commands.Ensure(new EnsureOptions(
             parsed.GetValue(payload) ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ParentFolder)),
             parsed.GetValue(language),
             parsed.GetValue(appHint),
             parsed.GetValue(allowLegacy),
-            parsed.GetValue(relabel))));
+            parsed.GetValue(relabel),
+            parsed.GetValue(recoveryKey) == RecoveryKeyInteractive)));
 
         var publicOnly = new Option<bool>("--public") { Description = "Leave out admin data; for any user." };
         var json = new Option<bool>("--json") { Description = "Write JSON." };
@@ -60,6 +65,11 @@ public static class AtriumCommandLine
         if (commands.Models is { } models)
         {
             root.Subcommands.Add(ModelsCommand.Create(models));
+        }
+
+        if (commands.RotateRecoveryKey is { } rotate)
+        {
+            root.Subcommands.Add(RotateRecoveryKeyCommand.Create(rotate));
         }
 
         if (commands.Backup is { } backup)
@@ -102,6 +112,7 @@ public static class AtriumCommandLine
             error.WriteLine("       " + UnregisterAppCommand.Usage);
             error.WriteLine("       " + ModelsCommand.Usage);
             error.WriteLine("       " + BackupCommand.Usage);
+            error.WriteLine("       " + RotateRecoveryKeyCommand.Usage);
             error.WriteLine("       " + RestoreCommand.Usage);
             error.WriteLine("       " + RemoveCommand.Usage);
             error.WriteLine("       " + DevProvisionCommand.Usage);

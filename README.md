@@ -28,7 +28,27 @@ Specification: [`docs/specs/2026-12-18-atrium-design.md`](docs/specs/2026-12-18-
   again; `atrium models remove` frees the space once no app needs a model. When the last app is gone, Atrium removes itself and keeps the data.
 - `atrium remove [--delete-data]`: refused with exit 4 while apps are registered.
 - `atrium status [--public] [--json]`: health of Atrium, the speech service (state, port, version, installed models) and its apps. `--public` works without
-  elevation and shows no path. Exit 8 when PostgreSQL or the speech service does not answer.
+  elevation and shows no path. Exit 8 when PostgreSQL or the speech service does not answer, exit 12 when everything is healthy but there is no recovery key yet.
+
+## Backups, restore and the recovery key
+
+- `atrium backup (--app <id> | --all) [--reason ...]`: one encrypted `.atrbak` file per app in `backups\<app>\` (database dump, key ring
+  folder and certificate if the app registered them). A task runs it every night at 02:30 as SYSTEM; backups are kept 14 days (a
+  `pre-*` backup 14 days after the next nightly; the newest backup and a `pre-upgrade`/`pre-delete` backup of the last 24 hours are never
+  deleted; a failed night deletes nothing). `unregister-app` takes a `pre-delete` backup first, because a kept database is not covered
+  by the nightly run.
+- **The recovery key is the only way to restore a backup on another computer.** It is 14 groups of letters and digits, shown once during
+  an interactive setup or by `atrium rotate-recovery-key`, and **Atrium never stores it**. The last group is a checksum, so a typing
+  mistake is caught. Treat it like a master password. Without it, a backup cannot be restored on another machine, and if this computer
+  is lost too, the data is lost. Silent installs do not create a key: `atrium status` then warns "no recovery key yet" and exits 12 until
+  `atrium rotate-recovery-key` has been run. Backups made on this computer can always be restored here without the key.
+- `atrium rotate-recovery-key`: creates the key, or replaces it and re-wraps the backups this computer can open. Copies of older backups
+  (NAS, other disks) keep the old wrap and still need the OLD key; backups whose machine key is gone cannot be re-wrapped.
+- `atrium restore --app <id> --backup <file> [--recovery-key-prompt]`: the app must be registered. The key is checked first (exit 9 for
+  a missing, mistyped or foreign key, nothing changed), the dump is loaded into `<db>_restore`, row counts are compared with the backup
+  (exit 10 on any mismatch, the live database untouched), then the databases are swapped by rename; the old one stays as
+  `<db>_prerestore_<time>` until you drop it. A missing key ring folder or certificate file of the app is put back, an existing one never
+  overwritten.
 
 ## dev-provision (developer machines, Debug builds only)
 

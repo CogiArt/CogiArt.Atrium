@@ -92,11 +92,30 @@ public class StatusServiceTests
     }
 
     [Test]
-    public void Healthy_status_exits_0()
+    public void Healthy_status_with_a_recovery_key_exits_0()
+    {
+        var sample = Sample();
+        Write(sample with { Backup = sample.Backup with { RecoveryKey = new RecoveryKeyInfo(RecoveryKeyState.Confirmed, "AAAA-BBBB", "key") } });
+
+        StatusService.ExitCodeOf(Service(healthy: true).Report(publicOnly: true)).ShouldBe(AtriumExitCode.Ok);
+    }
+
+    [Test]
+    public void Healthy_status_without_a_recovery_key_exits_12_and_says_so()
+    {
+        Write(Sample());
+        var report = Service(healthy: true).Report(publicOnly: true);
+
+        StatusService.ExitCodeOf(report).ShouldBe(AtriumExitCode.RecoveryKeyMissing);
+        StatusPrinter.Table(report).ShouldContain("no recovery key yet");
+    }
+
+    [Test]
+    public void Unhealthy_wins_over_a_missing_recovery_key()
     {
         Write(Sample());
 
-        StatusService.ExitCodeOf(Service(healthy: true).Report(publicOnly: true)).ShouldBe(AtriumExitCode.Ok);
+        StatusService.ExitCodeOf(Service(healthy: false).Report(publicOnly: true)).ShouldBe(AtriumExitCode.Unhealthy);
     }
 
     [Test]

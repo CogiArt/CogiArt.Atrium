@@ -16,4 +16,5 @@ public enum AtriumExitCode
     RecoveryKeyMismatch = 9,
     RestoreVerificationFailed = 10,
     ModelsNotInstalled = 11,
+    RecoveryKeyMissing = 12,
 }

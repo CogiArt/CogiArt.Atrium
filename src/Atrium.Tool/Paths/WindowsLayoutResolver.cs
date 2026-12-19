@@ -19,6 +19,17 @@ public static class WindowsLayoutResolver
     private const string Enabled = "1";
     private const string True = "true";
 
+    public static bool IsCiTestRoot()
+    {
+#if DEBUG
+        return !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TestRootVariable))
+            && Environment.GetEnvironmentVariable(OptInVariable) == Enabled
+            && string.Equals(Environment.GetEnvironmentVariable(RunnerVariable), True, StringComparison.OrdinalIgnoreCase);
+#else
+        return false;
+#endif
+    }
+
     public static WindowsAtriumLayout Current()
     {
 #if DEBUG

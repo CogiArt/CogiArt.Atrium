@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 using Atrium.Tool.Cli;
+using Atrium.Tool.Apps;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Legacy;
 using Atrium.Tool.Localization;
@@ -79,6 +80,15 @@ public static class WindowsEnsureComposition
             using var fileOnly = new AtriumLog(redactor, [new FileLogSink(layout.Logs)], TimeProvider.System);
             fileOnly.CreateLogger(typeof(EnsureService).FullName!).LogError(failure, "atrium ensure failed: {Message}", failure.Message);
             throw;
+        }
+
+        if (options.AskRecoveryKey && !WindowsRecoveryKeyComposition.HasConsole())
+        {
+            error.WriteLine("No console to show the recovery key on; it was not created. Run atrium rotate-recovery-key in an administrator terminal.");
+        }
+        else if (options.AskRecoveryKey && new RegistryStore(layout.Root, Logger<RegistryStore>(log)).Read() is { Backup.RecoveryKey.State: RecoveryKeyState.Missing })
+        {
+            WindowsRecoveryKeyComposition.Run(layout, redactor, error, Console.In, Console.Out);
         }
 
         return (int)AtriumExitCode.Ok;

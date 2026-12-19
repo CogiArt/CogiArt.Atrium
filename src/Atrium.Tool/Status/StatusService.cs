@@ -56,6 +56,13 @@ public sealed class StatusService(
             publicOnly ? null : registry.Postgres.DataDir);
     }
 
-    public static AtriumExitCode ExitCodeOf(StatusReport report) =>
-        report.Postgres.State == ServiceState.Healthy && report.Stt?.State != ServiceState.Unhealthy ? AtriumExitCode.Ok : AtriumExitCode.Unhealthy;
+    public static AtriumExitCode ExitCodeOf(StatusReport report)
+    {
+        if (report.Postgres.State != ServiceState.Healthy || report.Stt?.State == ServiceState.Unhealthy)
+        {
+            return AtriumExitCode.Unhealthy;
+        }
+
+        return report.RecoveryKeyState == RecoveryKeyState.Missing ? AtriumExitCode.RecoveryKeyMissing : AtriumExitCode.Ok;
+    }
 }

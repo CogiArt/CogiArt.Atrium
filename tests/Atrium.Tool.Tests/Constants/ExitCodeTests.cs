@@ -23,15 +23,16 @@ public class ExitCodeTests
     [TestCase(AtriumExitCode.RecoveryKeyMismatch, 9)]
     [TestCase(AtriumExitCode.RestoreVerificationFailed, 10)]
     [TestCase(AtriumExitCode.ModelsNotInstalled, 11)]
+    [TestCase(AtriumExitCode.RecoveryKeyMissing, 12)]
     public void Exit_codes_match_spec(AtriumExitCode code, int expected)
     {
         ((int)code).ShouldBe(expected);
     }
 
     [Test]
-    public void Spec_defines_exactly_twelve_exit_codes()
+    public void Spec_defines_exactly_thirteen_exit_codes()
     {
-        Enum.GetValues<AtriumExitCode>().Length.ShouldBe(12);
+        Enum.GetValues<AtriumExitCode>().Length.ShouldBe(13);
     }
 
     [Test]

@@ -16,9 +16,11 @@ public sealed class AtrbakFileReader : IDisposable
     private readonly System.IO.Stream _input;
     private readonly bool _leaveOpen;
     private readonly long[] _offsets;
+    private readonly long _bodyStart;
 
-    private AtrbakFileReader(System.IO.Stream input, BackupHeader header, long[] offsets, bool leaveOpen)
+    private AtrbakFileReader(System.IO.Stream input, BackupHeader header, long[] offsets, long bodyStart, bool leaveOpen)
     {
+        _bodyStart = bodyStart;
         _input = input;
         Header = header;
         _offsets = offsets;
@@ -32,6 +34,7 @@ public sealed class AtrbakFileReader : IDisposable
         var header = HeaderJson.Parse(HeaderCodec.Read(input));
         var offsets = new long[header.Sections.Count];
         var position = input.Position;
+        var bodyStart = position;
         for (var index = 0; index < offsets.Length; index++)
         {
             offsets[index] = position;
@@ -43,7 +46,16 @@ public sealed class AtrbakFileReader : IDisposable
             throw new InvalidDataException("The backup file is shorter or longer than its header says.");
         }
 
-        return new AtrbakFileReader(input, header, offsets, leaveOpen);
+        return new AtrbakFileReader(input, header, offsets, bodyStart, leaveOpen);
+    }
+
+    /// <summary>
+    /// Copies the encrypted sections, byte for byte, to <paramref name="destination"/>; used when only the header's key wraps change.
+    /// </summary>
+    public void CopyBodyTo(System.IO.Stream destination)
+    {
+        _input.Position = _bodyStart;
+        _input.CopyTo(destination);
     }
 
     /// <summary>
