@@ -761,7 +761,10 @@ first and the finished file is header + body (two passes, extra disk only while 
   `LinuxRegisterAppService` (CLI `register-app` on Linux: `--service-account` = OS user, `--secrets-out` = env file path, 0640 `root:<user group>`, no password; speech clients,
   key rings and models not yet) and CI test `Two_apps_on_one_server_reach_only_their_own_database_and_secrets` (5.5, partly): distill and pennino with own OS users reach only their
   own DB by peer, cannot read the other's env file, registry lists both. **Open in 5.5:** a backup contains only the app's own key ring section; unregister one leaves the other running.
-  **Next slices (not done):** (env file 0640 `root:<app group>`, peer line per app), 5.2a (`FileModeProtector` only after `/etc/atrium/admin` 0700 + 0600 keys are enforced),
+  Backup on Linux (CI run 50552251164 green): `LinuxBackupComposition`, `PgConnectionStyle.Linux` (pg_dump over the socket as `atrium_backup` by peer, no password),
+  `UnixAclWriter` (admin 0700, key files 0600; this is the 5.2a gate, test `App_key_files_are_0600_in_a_0700_folder`), `FinalPath` via `/proc/self/fd`, `BackupService`
+  no longer Windows-only. CI proves a verified `.atrbak` whose bytes do not contain the table name. `register-app` creates the backup folders (0750, `app-made` 0770).
+  **Next slices (not done):** restore, status, unregister-app and models on Linux, `atrium-speech.service`, key-ring per app (5.5 rest), (env file 0640 `root:<app group>`, peer line per app), 5.2a (`FileModeProtector` only after `/etc/atrium/admin` 0700 + 0600 keys are enforced),
   backup/restore/status on Linux, `atrium-speech.service`, 5.5 (two apps on one server), the Hostinger manual run via PC 1.
 - **Done P5:** CI `linux` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
 
