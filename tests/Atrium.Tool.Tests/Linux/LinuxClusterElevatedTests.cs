@@ -29,7 +29,7 @@ public class LinuxClusterElevatedTests
     {
         if (Environment.GetEnvironmentVariable("ATRIUM_IT") != "1" || Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" || !Environment.IsPrivilegedProcess)
         {
-            Assert.Ignore("Linux elevated tests run only as root on a disposable CI runner with ATRIUM_IT=1.");
+            Assert.Ignore($"Linux elevated tests run only as root on a disposable CI runner with ATRIUM_IT=1 (privileged: {Environment.IsPrivilegedProcess}, ATRIUM_IT: {Environment.GetEnvironmentVariable("ATRIUM_IT")}, GITHUB_ACTIONS: {Environment.GetEnvironmentVariable("GITHUB_ACTIONS")}).");
         }
 
         _log = new TestLog();
