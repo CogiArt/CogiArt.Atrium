@@ -46,12 +46,17 @@ public static class HeaderValidator
                 throw Invalid("a section is not valid");
             }
 
-            if (section.Key == "certificate" && header.CertificateKey is null)
+            if ((section.Kind == "certificate") != (section.Key == "certificate") || (section.Key == "certificate" && header.CertificateKey is null))
             {
-                throw Invalid("a certificate section has no certificate key");
+                throw Invalid("a section is paired with the wrong key");
             }
 
             SectionLayout.Require(section.PlaintextBytes);
+        }
+
+        if (header.Sections.Select(section => section.Kind).Distinct().Count() != header.Sections.Count)
+        {
+            throw Invalid("two sections have the same kind");
         }
 
         return header;

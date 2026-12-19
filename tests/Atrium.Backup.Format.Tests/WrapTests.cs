@@ -90,6 +90,10 @@ public class WrapTests
         Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { DataKey = new KeyWraps([]) })));
         Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { DataKey = new KeyWraps(Enumerable.Repeat(new KeyWrap(WrapKinds.Machine, "m", null, "AAAA"), 17).ToList()) })));
         Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { DataKey = new KeyWraps([new KeyWrap(WrapKinds.Recovery, "r", null, "AAAA")]) })));
+        var twice = new[] { new SectionInfo("dump", "data", 5, new string('0', 64)), new SectionInfo("dump", "data", 5, new string('0', 64)) };
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { Sections = twice })));
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { Sections = [new SectionInfo("certificate", "data", 5, new string('0', 64))] })));
+        Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(good with { Sections = [new SectionInfo("dump", "certificate", 5, new string('0', 64))], CertificateKey = good.DataKey })));
         Should.Throw<InvalidDataException>(() => DataKeyWrap.Unwrap(new KeyWrap(WrapKinds.Machine, "m", null, "***"), NewKey()));
         Should.Throw<InvalidDataException>(() => RecoveryWrap.Unwrap(new KeyWrap(WrapKinds.Recovery, "r", "AAAA", "AAAA"), RecoveryKeyPair.Generate().PrivateKey));
     }

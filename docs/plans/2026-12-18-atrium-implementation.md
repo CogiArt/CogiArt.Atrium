@@ -671,6 +671,9 @@ core: optional second backup target (folder or UNC path) that only copies the fi
 "backups only on this disk". (d) The NuGet package is built in CI, never published without the owner's go. (e) 14 days nightly,
 02:30 + random delay; retention never deletes the newest backup of an app nor a `pre-upgrade`/`pre-delete` backup of the last 24 h;
 a failed nightly run never deletes older backups to make room.
+**Header trust rule (reviews of 4.1/4.2, 2026-12-19):** the header is not authenticated as a whole and a header MAC would not help (the app holds a
+data-key wrap and may write `app-made`). So nothing in a header (app, role, reason, time) ever decides anything: the folder name, the
+registry and the file name do. Restore compares the typed recovery key's fingerprint with the wrap's `keyId` before any change.
 **4.1 design note:** the header names each section's plaintext size and SHA-256, so a section is written to a temporary body file
 first and the finished file is header + body (two passes, extra disk only while writing). Section = 4-byte nonce prefix + chunks
 (ciphertext + 16-byte tag, no per-chunk length); the reader derives the last chunk from the header's plaintext size.
