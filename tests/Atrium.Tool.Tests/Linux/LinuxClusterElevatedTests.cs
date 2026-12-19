@@ -220,6 +220,7 @@ public class LinuxClusterElevatedTests
     private LinuxRegisterAppService RegisterService() => new(
         new Atrium.Tool.Locking.LinuxProvisioningLock(LinuxAtriumLayout.Production().LockFile),
         new Atrium.Tool.Registry.RegistryStore(LinuxAtriumLayout.Production().Root, _log.For<Atrium.Tool.Registry.RegistryStore>()),
+        LinuxAtriumLayout.Production(),
         port => new SocketPostgresAdmin(port),
         new LinuxClusterProvisioner(LinuxAtriumLayout.Production(), _runner, _systemd, TimeProvider.System, _log.For<LinuxClusterProvisioner>()),
         _runner,

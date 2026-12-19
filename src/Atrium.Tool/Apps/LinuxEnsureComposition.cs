@@ -68,6 +68,7 @@ public static class LinuxEnsureComposition
         new LinuxRegisterAppService(
             new LinuxProvisioningLock(layout.LockFile),
             new RegistryStore(layout.Root, factory.CreateLogger<RegistryStore>()),
+            layout,
             port => new SocketPostgresAdmin(port),
             new LinuxClusterProvisioner(layout, runner, systemd, TimeProvider.System, factory.CreateLogger<LinuxClusterProvisioner>()),
             runner,

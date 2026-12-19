@@ -6,6 +6,7 @@ using Atrium.Tool.Apps;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Locking;
+using Atrium.Tool.Paths;
 using Atrium.Tool.Postgres;
 using Atrium.Tool.Processes;
 using Atrium.Tool.Registry;
@@ -30,6 +31,7 @@ namespace Atrium.Tool.Platform.Linux;
 public sealed partial class LinuxRegisterAppService(
     IProvisioningLock provisioningLock,
     IRegistryStore store,
+    AtriumLayout layout,
     Func<int, IPostgresAdmin> adminFactory,
     LinuxClusterProvisioner provisioner,
     IProcessRunner runner,
@@ -40,6 +42,8 @@ public sealed partial class LinuxRegisterAppService(
     private const string EnvironmentKey = "ConnectionStrings__Default";
     private const string ReloadSql = "SELECT pg_catalog.pg_reload_conf()";
     private const UnixFileMode EnvironmentMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead;
+    private const UnixFileMode BackupFolderMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute;
+    private const UnixFileMode AppMadeFolderMode = BackupFolderMode | UnixFileMode.GroupWrite;
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromMinutes(1);
 
     public async Task RunAsync(AppId app, string osUser, string serviceName, string environmentFile, CancellationToken cancellationToken)
@@ -70,6 +74,7 @@ public sealed partial class LinuxRegisterAppService(
         var apps = registry.Apps.Where(other => other != existing).Append(Entry(app, database, role, serviceName, osUser, environmentFile, existing)).ToList();
         provisioner.WriteAccessFiles(apps.Select(entry => (entry.ServiceAccount, entry.Role, entry.Database)).ToList());
         await admin.ExecuteAsync(ReloadSql, cancellationToken).ConfigureAwait(false);
+        EnsureBackupFolders(app, group);
         WriteEnvironmentFile(environmentFile, group, registry.Postgres.Port, database, role);
         store.Write(registry with { Apps = apps });
         logger.LogInformation("Registered app {App} for OS user {User}.", app.Value, osUser);
@@ -106,6 +111,17 @@ public sealed partial class LinuxRegisterAppService(
         {
             throw new AtriumToolException(AtriumExitCode.Error, $"The OS user {osUser} does not exist; create it first. Nothing was changed.");
         }
+    }
+
+    private void EnsureBackupFolders(AppId app, string group)
+    {
+        var folder = layout.Backups(app);
+        var appMade = Path.Combine(folder, AtriumPaths.AppMadeFolder);
+        Directory.CreateDirectory(appMade);
+        File.SetUnixFileMode(folder, BackupFolderMode);
+        File.SetUnixFileMode(appMade, AppMadeFolderMode);
+        runner.Run("chown", ["root:" + group, folder], CommandTimeout);
+        runner.Run("chown", ["root:" + group, appMade], CommandTimeout);
     }
 
     private void WriteEnvironmentFile(string path, string group, int port, DatabaseName database, string role)
