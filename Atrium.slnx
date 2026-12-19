@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Atrium.Backup.Format/Atrium.Backup.Format.csproj" />
+    <Project Path="src/Atrium.KeyHelper/Atrium.KeyHelper.csproj" />
     <Project Path="src/Atrium.Tool/Atrium.Tool.csproj" />
   </Folder>
   <Folder Name="/tests/">
