@@ -381,9 +381,8 @@ public class ProvisioningElevatedTests
         var programBase = _root + "-program";
         if (Directory.Exists(programBase))
         {
-            var pending = PendingDeletes();
             Directory.EnumerateFiles(programBase, "*", SearchOption.AllDirectories)
-                .ShouldAllBe(file => pending.Contains(file), "files left in the program folder must be marked for deletion at restart");
+                .ShouldAllBe(file => string.Equals(file, installed, StringComparison.OrdinalIgnoreCase), "only the running atrium.exe may stay until the restart");
         }
         File.Exists(Path.Combine(DataDir(), "PG_VERSION")).ShouldBeTrue();
 
@@ -404,14 +403,6 @@ public class ProvisioningElevatedTests
         await using var data = Npgsql.NpgsqlDataSource.Create(File.ReadAllText(Path.Combine(parent, "rpa", SecretNames.ConnectionString)));
         await using var command = data.CreateCommand("SELECT value FROM kept_marker");
         return (int)(await command.ExecuteScalarAsync())!;
-    }
-
-    private static HashSet<string> PendingDeletes()
-    {
-        using var session = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager")!;
-        var entries = session.GetValue("PendingFileRenameOperations") as string[] ?? [];
-        return entries.Where(entry => entry.Length > 0).Select(entry => entry.Replace(@"\??\", string.Empty, StringComparison.Ordinal))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     private static string InstalledTool()
