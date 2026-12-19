@@ -62,7 +62,11 @@ public class LinuxClusterElevatedTests
             _systemd.RemoveUnit(AtriumNames.PostgresUnitName);
         }
 
-        Directory.Delete(LinuxAtriumLayout.Production().Root, true);
+        if (Directory.Exists(LinuxAtriumLayout.Production().Root))
+        {
+            Directory.Delete(LinuxAtriumLayout.Production().Root, true);
+        }
+
         _log.Dispose();
     }
 
