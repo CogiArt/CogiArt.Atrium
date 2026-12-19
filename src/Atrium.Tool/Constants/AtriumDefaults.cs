@@ -15,6 +15,10 @@ public static class AtriumDefaults
     public const int SignInReservedPort = 5574;
     public const int LockWaitMinutes = 10;
     public const int ModelsLockWaitMinutes = 90;
+    public const int BackupLockWaitMinutes = 240;
+    public const int RecentProtectedHours = 24;
+    public const int MaxKeyringFiles = 5000;
+    public const long MaxKeyringBytes = 256L * 1024 * 1024;
     public const int ModelInstallTimeoutMinutes = 60;
     public const int ModelProgressSeconds = 30;
     public const int ServiceTimeoutMinutes = 2;

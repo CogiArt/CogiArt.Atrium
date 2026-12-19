@@ -21,7 +21,7 @@ public static class AtrbakFileWriter
     /// <param name="template">Header fields except the sections; the key wraps are the ones to write.</param>
     /// <param name="dataKey">Random 256-bit key of the dump, counts and key ring sections.</param>
     /// <param name="certificateKey">Own key of the certificate section; null without one.</param>
-    /// <param name="sources">Sections in file order.</param>
+    /// <param name="sources">Sections in file order; their plaintext streams are disposed by the writer, also when it fails.</param>
     /// <param name="createTemp">Creates a temporary, read-write, seekable stream that deletes itself when disposed.</param>
     public static void Write(
         System.IO.Stream output, BackupHeader template, byte[] dataKey, byte[]? certificateKey, IReadOnlyList<SectionSource> sources, Func<System.IO.Stream> createTemp)
@@ -54,6 +54,11 @@ public static class AtrbakFileWriter
             foreach (var body in bodies)
             {
                 body.Dispose();
+            }
+
+            foreach (var source in sources)
+            {
+                source.Plaintext.Dispose();
             }
         }
     }
