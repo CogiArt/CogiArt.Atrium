@@ -12,6 +12,7 @@ using Shouldly;
 namespace Atrium.Tool.Tests.Apps;
 
 [TestFixture]
+[Platform("Win")]
 public class WindowsKeyPerFileSecretsWriterTests
 {
     private const string ServiceSid = "S-1-5-80-1234";
@@ -191,6 +192,15 @@ public class WindowsKeyPerFileSecretsWriterTests
 
         Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "pennino", "file"), AppId.Parse("pennino"), []));
         Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "PENNIN~1", "secrets"), AppId.Parse("pennino"), []));
+        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "pennino", "secrets:stream"), AppId.Parse("pennino"), []));
+    }
+
+    [Test]
+    public void Own_key_ring_folder_is_not_a_secrets_target()
+    {
+        var pennino = Entry("pennino") with { KeyringDir = Path.Combine(_root, "pennino", "keyring") };
+
+        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "pennino", "keyring"), AppId.Parse("pennino"), [pennino]));
     }
 
     [Test]

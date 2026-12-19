@@ -10,8 +10,9 @@ namespace Atrium.Tool.Apps;
 /// <summary>
 /// Writes an app's own credentials to its <c>--secrets-out</c> target. <see cref="Validate"/> changes nothing and is called before any
 /// database change, so a refused target never leaves a rotated password that no file holds. It refuses a reparse point in the path, a
-/// short (8.3) name, an existing file, a target inside or around Atrium's folders or another registered app's secrets, key ring or key
-/// ring certificate folders, and whatever the platform part refuses (others able to write the target or replace one of its parents).
+/// short (8.3) name or alternate data stream, an existing file, a target inside or around Atrium's folders, the app's own key ring
+/// folder, or another registered app's secrets, key ring or key ring certificate folders, and whatever the platform part refuses
+/// (others able to write the target or replace one of its parents).
 /// <see cref="Write"/> repeats the platform check, so a folder planted after the validation is refused as well. Apps are told apart by
 /// id; the reserved instance field is always null in the first cut.
 /// </summary>
@@ -19,6 +20,8 @@ namespace Atrium.Tool.Apps;
 public abstract class SecretsWriter(AtriumLayout layout)
 {
     private const char ShortNameMarker = '~';
+    private const char StreamSeparator = ':';
+    private const int DriveSpecifierLength = 2;
     private static readonly StringComparison PathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
     private static readonly char[] Separators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
 
@@ -26,7 +29,9 @@ public abstract class SecretsWriter(AtriumLayout layout)
     {
         PathGuard.EnsureNoReparsePoint(target);
         var full = Normalize(target);
-        if (full.Contains(ShortNameMarker, StringComparison.Ordinal) || File.Exists(full))
+        if (full.Contains(ShortNameMarker, StringComparison.Ordinal)
+            || full.IndexOf(StreamSeparator, DriveSpecifierLength) >= 0
+            || File.Exists(full))
         {
             throw new AtriumToolException(AtriumExitCode.Error, $"The secrets target '{full}' must be a folder given by its full long name; nothing was written.");
         }
@@ -34,7 +39,7 @@ public abstract class SecretsWriter(AtriumLayout layout)
         var clash = Reserved(app, registeredApps).Select(Normalize).FirstOrDefault(folder => Overlaps(full, folder));
         if (clash is not null)
         {
-            throw new AtriumToolException(AtriumExitCode.Error, $"The secrets target '{full}' overlaps '{clash}', which is not this app's; nothing was written.");
+            throw new AtriumToolException(AtriumExitCode.Error, $"The secrets target '{full}' overlaps '{clash}'; it must be a folder of its own. Nothing was written.");
         }
 
         ValidatePlatform(full);
@@ -61,6 +66,12 @@ public abstract class SecretsWriter(AtriumLayout layout)
     {
         yield return layout.Root;
         yield return layout.ProgramBase;
+        var own = registeredApps.FirstOrDefault(entry => string.Equals(entry.Id, app.Value, StringComparison.Ordinal));
+        if (own?.KeyringDir is { } ownKeyring)
+        {
+            yield return ownKeyring;
+        }
+
         foreach (var other in registeredApps.Where(entry => !string.Equals(entry.Id, app.Value, StringComparison.Ordinal)))
         {
             var folders = new[] { other.CredentialsDir, other.KeyringDir, ParentOf(other.KeyringCertFile), ParentOf(other.KeyringCertPasswordFile) };
