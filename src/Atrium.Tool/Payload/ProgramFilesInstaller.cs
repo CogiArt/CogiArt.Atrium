@@ -22,6 +22,8 @@ namespace Atrium.Tool.Payload;
 /// <param name="logger">Progress log.</param>
 public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServiceManager services, IAclWriter acl, ILogger logger)
 {
+    private const int MoveAttempts = 10;
+    private static readonly TimeSpan MoveRetryDelay = TimeSpan.FromSeconds(1);
     private static readonly string[] ServicesInVersion = [AtriumNames.PostgresService, AtriumNames.SpeechService];
 
     private static readonly TimeSpan ServiceTimeout = TimeSpan.FromMinutes(2);
@@ -92,7 +94,7 @@ public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServ
                 services.Stop(name, ServiceTimeout);
             }
 
-            Directory.Move(versionDir, aside);
+            MoveWithRetry(versionDir, aside);
         }
         catch
         {
@@ -112,6 +114,23 @@ public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServ
         }
 
         DeleteQuietly(aside);
+    }
+
+    private void MoveWithRetry(string source, string destination)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(source, destination);
+                return;
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException && attempt < MoveAttempts)
+            {
+                logger.LogInformation("{Folder} is still in use ({Problem}); trying again.", source, failure.Message);
+                Thread.Sleep(MoveRetryDelay);
+            }
+        }
     }
 
     private void RollBack(string aside, string versionDir)

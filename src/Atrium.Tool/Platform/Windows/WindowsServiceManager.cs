@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Atrium.Tool.Cli;
@@ -82,12 +83,35 @@ public sealed class WindowsServiceManager : IServiceManager
             return;
         }
 
+        var before = Status(service, name);
+        var started = Stopwatch.StartNew();
         if (!ScmNative.ControlService(service.Value, ScmNative.ServiceControlStop, out _) && Marshal.GetLastWin32Error() != ScmNative.ErrorServiceNotActive)
         {
             throw Failure($"stop service {name}");
         }
 
         WaitFor(service, name, ScmNative.StateStopped, timeout);
+        WaitForExit(before.ProcessId, name, timeout - started.Elapsed);
+    }
+
+    private static void WaitForExit(uint processId, string name, TimeSpan remaining)
+    {
+        if (processId == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            using var process = Process.GetProcessById((int)processId);
+            if (!process.WaitForExit(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero))
+            {
+                throw new InvalidOperationException($"Service {name} reports stopped, but its process {processId} did not exit.");
+            }
+        }
+        catch (ArgumentException)
+        {
+        }
     }
 
     public void Delete(string name)
