@@ -27,6 +27,29 @@ public readonly record struct DatabaseName
 
     public static DatabaseName From(AppId app) => new(app.Value);
 
+    public static bool TryLiveOf(string retained, out DatabaseName live)
+    {
+        var start = retained.Length - RetainedDateFormat.Length - RetainedInfix.Length;
+        var isRetained = start > 0
+            && string.CompareOrdinal(retained, start, RetainedInfix, 0, RetainedInfix.Length) == 0
+            && retained[(start + RetainedInfix.Length)..].All(char.IsAsciiDigit);
+        live = default;
+        if (!isRetained)
+        {
+            return false;
+        }
+
+        try
+        {
+            live = Parse(retained[..start]);
+            return true;
+        }
+        catch (Cli.AtriumToolException)
+        {
+            return false;
+        }
+    }
+
     public string Retained(DateOnly day) => Value + RetainedInfix + day.ToString(RetainedDateFormat, CultureInfo.InvariantCulture);
 
     public string PreRestore(DateTime utc) => Value + PreRestoreInfix + utc.ToString(PreRestoreTimeFormat, CultureInfo.InvariantCulture);

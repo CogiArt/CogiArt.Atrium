@@ -46,8 +46,7 @@ public sealed class EnsureService(
     TextWriter output,
     ILogger<EnsureService> logger)
 {
-    private const string RemoveCommand = "remove";
-    private static readonly TimeSpan ServiceTimeout = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan ServiceTimeout = TimeSpan.FromMinutes(AtriumDefaults.ServiceTimeoutMinutes);
     private static readonly TimeSpan HealthTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan HealthInterval = TimeSpan.FromMilliseconds(500);
 
@@ -123,7 +122,7 @@ public sealed class EnsureService(
         await admin.ExecuteAsync(BackupRoleSql.GrantReadAll, cancellationToken).ConfigureAwait(false);
 
         var tool = Path.Combine(versionDir, AtriumPaths.PayloadToolFolder, AtriumPaths.PayloadToolExecutable);
-        platform.Arp.Write(new ArpEntry(manifest.AtriumVersion, $"\"{tool}\" {RemoveCommand}", versionDir));
+        platform.Arp.Write(new ArpEntry(manifest.AtriumVersion, $"\"{tool}\" {RemoveCommand.Name}", versionDir));
         platform.EventSource.EnsureRegistered();
         store.Write(NextRegistry(registry, manifest, installId, port, binDir));
         platform.Acl.SetExclusiveFile(layout.RegistryFile, WindowsAtriumLayout.RegistryFileAcl);

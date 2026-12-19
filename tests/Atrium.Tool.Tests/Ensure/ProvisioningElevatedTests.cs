@@ -330,6 +330,86 @@ public class ProvisioningElevatedTests
         Directory.Delete(parent, true);
     }
 
+    [Test]
+    [Order(15)]
+    public async Task Unregister_keep_reattach_remove_refused_last_app_removes_atrium_and_ensure_reattaches()
+    {
+        var parent = Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AtriumIT-" + Guid.NewGuid().ToString("N"))).FullName;
+        var installed = InstalledTool();
+        var refused = AtriumAt(installed, "remove");
+        refused.Code.ShouldBe((int)AtriumExitCode.AppsRegistered, refused.Output);
+        refused.Output.ShouldContain("rpa");
+        Microsoft.Win32.Registry.LocalMachine.OpenSubKey(ArpKey).ShouldNotBeNull();
+
+        Register(parent, "rpa").Code.ShouldBe(0);
+        var connection = File.ReadAllText(Path.Combine(parent, "rpa", SecretNames.ConnectionString));
+        var key = File.ReadAllText(Path.Combine(parent, "rpa", SecretNames.BackupKey));
+        await using (var data = Npgsql.NpgsqlDataSource.Create(connection))
+        {
+            await using var create = data.CreateCommand("CREATE TABLE kept_marker (value int); INSERT INTO kept_marker VALUES (42)");
+            await create.ExecuteNonQueryAsync();
+        }
+
+        await using (var held = new NpgsqlConnection(connection + ";Pooling=false"))
+        {
+            await held.OpenAsync();
+            var unregistered = AtriumAt(installed, "unregister-app", "--app", "rpa");
+            unregistered.Code.ShouldBe(0, unregistered.Output);
+        }
+
+        var registry = RegistryJson.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile)));
+        registry.Apps.ShouldNotContain(entry => entry.Id == "rpa");
+        registry.Retained.ShouldHaveSingleItem().Database.ShouldStartWith("rpa_retained_");
+        File.Exists(Path.Combine(parent, "rpa", SecretNames.ConnectionString)).ShouldBeFalse();
+
+        Register(parent, "rpa").Code.ShouldBe(0);
+        (await MarkerAsync(parent)).ShouldBe(42);
+        File.ReadAllText(Path.Combine(parent, "rpa", SecretNames.BackupKey)).ShouldBe(key);
+
+        AtriumAt(installed, "unregister-app", "--app", "rpa").Code.ShouldBe(0);
+        foreach (var other in RegistryJson.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile))).Apps.Select(entry => entry.Id).ToList())
+        {
+            var result = AtriumAt(installed, "unregister-app", "--app", other, "--delete-data");
+            result.Code.ShouldBe(0, result.Output);
+        }
+
+        var removed = RegistryJson.Parse(File.ReadAllText(Path.Combine(_root, AtriumNames.RegistryFile)));
+        removed.Removed.ShouldBeTrue();
+        removed.Retained.ShouldHaveSingleItem().App.ShouldBe("rpa");
+        Microsoft.Win32.Registry.LocalMachine.OpenSubKey(ArpKey).ShouldBeNull();
+        Sc("query", AtriumNames.PostgresService).ShouldNotBe(0);
+        File.Exists(installed).ShouldBeFalse();
+        Directory.Exists(_root + "-program").ShouldBeFalse();
+        File.Exists(Path.Combine(DataDir(), "PG_VERSION")).ShouldBeTrue();
+
+        var ensured = Atrium("ensure", "--payload", _payload);
+        ensured.Code.ShouldBe(0, ensured.Output);
+        Register(parent, "rpa").Code.ShouldBe(0);
+        (await MarkerAsync(parent)).ShouldBe(42);
+        File.ReadAllText(Path.Combine(parent, "rpa", SecretNames.BackupKey)).ShouldBe(key);
+        Directory.Delete(parent, true);
+    }
+
+    private (int Code, string Output) Register(string parent, string app) => Atrium(
+        "register-app", "--app", app, "--service-account", @"NT SERVICE\AtriumPostgres", "--service-name", "AtriumPostgres",
+        "--secrets-out", Path.Combine(parent, app));
+
+    private static async Task<int> MarkerAsync(string parent)
+    {
+        await using var data = Npgsql.NpgsqlDataSource.Create(File.ReadAllText(Path.Combine(parent, "rpa", SecretNames.ConnectionString)));
+        await using var command = data.CreateCommand("SELECT value FROM kept_marker");
+        return (int)(await command.ExecuteScalarAsync())!;
+    }
+
+    private static string InstalledTool()
+    {
+        using var arp = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(ArpKey)!;
+        var uninstall = (string)arp.GetValue("UninstallString")!;
+        var tool = uninstall[1..uninstall.IndexOf('"', 1)];
+        File.Exists(tool).ShouldBeTrue(uninstall);
+        return tool;
+    }
+
     private static System.Security.AccessControl.FileSystemSecurity FileSystemSecurityOf(string path) =>
         Directory.Exists(path) ? new DirectoryInfo(path).GetAccessControl() : new FileInfo(path).GetAccessControl();
 
@@ -511,9 +591,11 @@ public class ProvisioningElevatedTests
     private NpgsqlPostgresAdmin Admin(int port) =>
         new(port, SecretFile.Read(Path.Combine(_root, AtriumPaths.AdminFolder, AtriumPaths.PgSuperuserFile)));
 
-    private (int Code, string Output) Atrium(params string[] args)
+    private (int Code, string Output) Atrium(params string[] args) => AtriumAt(Path.Combine(_payload, "tool", "atrium.exe"), args);
+
+    private (int Code, string Output) AtriumAt(string tool, params string[] args)
     {
-        var start = new ProcessStartInfo(Path.Combine(_payload, "tool", "atrium.exe"))
+        var start = new ProcessStartInfo(tool)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,

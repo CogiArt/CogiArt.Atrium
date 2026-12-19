@@ -53,12 +53,28 @@ public static class Program
     private static int Dispatch(string[] args, AtriumLog log) =>
         AtriumCommandLine.Invoke(
             args,
-            new AtriumCommands(options => Ensure(options, log), options => Status(options, log), LockProbe, options => RegisterApp(options, log)),
+            new AtriumCommands(
+                options => Ensure(options, log),
+                options => Status(options, log),
+                LockProbe,
+                options => RegisterApp(options, log),
+                (app, deleteData) => UnregisterApp(app, deleteData, log),
+                deleteData => Remove(deleteData, log)),
             Console.Error);
 
     private static int RegisterApp(RegisterAppOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsRegisterAppComposition.Run(options, log.Redactor, Console.Error)
+            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+
+    private static int UnregisterApp(AppId app, bool deleteData, AtriumLog log) =>
+        OperatingSystem.IsWindows()
+            ? WindowsUnregisterAppComposition.Run(app, deleteData, log.Redactor, Console.Error)
+            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+
+    private static int Remove(bool deleteData, AtriumLog log) =>
+        OperatingSystem.IsWindows()
+            ? WindowsRemoveComposition.Run(deleteData, log.Redactor, Console.Error)
             : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
 
     private static int LockProbe(int holdMilliseconds, string recordFile) =>

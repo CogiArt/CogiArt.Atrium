@@ -14,6 +14,8 @@ public sealed class FakePostgresAdmin : IPostgresAdmin
 
     public Func<string, object?> Answer { get; set; } = _ => 1;
 
+    public Action<string>? OnExecute { get; set; }
+
     public Task ExecuteAsync(string sql, CancellationToken cancellationToken)
     {
         if (FailExecute)
@@ -22,6 +24,7 @@ public sealed class FakePostgresAdmin : IPostgresAdmin
         }
 
         Statements.Add(sql);
+        OnExecute?.Invoke(sql);
         return Task.CompletedTask;
     }
 

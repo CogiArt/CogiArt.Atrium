@@ -10,5 +10,13 @@ public sealed class FakeArpEntryWriter : IArpEntryWriter
 {
     public ArpEntry? Entry { get; private set; }
 
+    public bool Deleted { get; private set; }
+
     public void Write(ArpEntry entry) => Entry = entry;
+
+    public void Delete()
+    {
+        Entry = null;
+        Deleted = true;
+    }
 }

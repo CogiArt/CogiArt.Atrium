@@ -39,6 +39,15 @@ public static partial class AppSqlBuilder
     public static string CreateDatabase(string database, string role) =>
         $"CREATE DATABASE {SqlIdentifier.Quoted(database)} OWNER {SqlIdentifier.Quoted(role)} TEMPLATE template0";
 
+    public static string NoLogin(string role) => $"ALTER ROLE {SqlIdentifier.Quoted(role)} NOLOGIN";
+
+    public static string TerminateSessions(string database) =>
+        $"SELECT count(pg_catalog.pg_terminate_backend(pid)) FROM pg_catalog.pg_stat_activity WHERE datname = {Literal(database)} AND pid <> pg_catalog.pg_backend_pid()";
+
+    public static string DropDatabase(string database) => $"DROP DATABASE IF EXISTS {SqlIdentifier.Quoted(database)} WITH (FORCE)";
+
+    public static string DropRole(string role) => $"DROP ROLE IF EXISTS {SqlIdentifier.Quoted(role)}";
+
     public static string RenameDatabase(string from, string to) =>
         $"ALTER DATABASE {SqlIdentifier.Quoted(from)} RENAME TO {SqlIdentifier.Quoted(to)}";
 

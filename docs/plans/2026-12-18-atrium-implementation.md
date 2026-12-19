@@ -541,6 +541,16 @@ listing apps (Windows: also `MessageBox` when started from ARP, i.e. no console 
   `Uninstall_last_app_removes_services_and_arp_keeps_data`; `Remove_with_apps_exits_4_and_lists_them`;
   `Delete_data_drops_db_and_role`; E: full sequence A, B, uninstall A, uninstall B, reinstall A → re-attach.
 - [ ] Commit `feat(apps): unregister, retained DBs and remove`.
+  Done 2026-12-19: keep data closes access first (NOLOGIN, pg_hba without the app, sessions ended), writes the `retained` entry and
+  only then renames (crash in between → register-app re-attaches the still live-named DB); retained date is the UTC date; a retained
+  name of today that exists already is refused before any change. `--delete-data` drops the live and all retained DBs of the app and
+  its role (also for an app with only retained entries, which clears them); app key and backups stay for the retention (P4 adds the
+  `pre-delete` backup). Both delete the app's connection string only, other files in its secrets folder stay. Last app gone → remove
+  with data kept; the machine-wide wipe is only `remove --delete-data`, refused while retained DBs remain and for a cluster whose
+  marker is not this installation's. `remove` started on its own without elevation (ARP) restarts itself elevated (UAC); exit 4 shows
+  a message box only when started on its own with no redirected stream. In-use program files are moved to `%windir%\Temp` and deleted
+  at the next restart. A registry read from `.bak` refuses unregister/remove. Stt client key line (P3) and nightly task (P4) are
+  removed by those phases. After Atrium was removed, kept DBs are deleted by `ensure` then `unregister-app --delete-data`.
 
 ### Task 2.6: `dev-provision` — size S, tier U, **[SEC]**
 

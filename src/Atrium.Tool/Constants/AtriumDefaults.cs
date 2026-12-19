@@ -14,6 +14,7 @@ public static class AtriumDefaults
     public const int SpeechPortSearchWidth = 5;
     public const int SignInReservedPort = 5574;
     public const int LockWaitMinutes = 10;
+    public const int ServiceTimeoutMinutes = 2;
     public const int BackupRetentionDays = 14;
     public const int NightlyStaleHours = 26;
     public const int NightlyHour = 2;

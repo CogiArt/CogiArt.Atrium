@@ -11,8 +11,12 @@ namespace Atrium.Tool.Cli;
 /// </summary>
 /// <param name="LockProbe">Hidden Debug-only dev-lock-probe (hold milliseconds, record file); null where not available.</param>
 /// <param name="RegisterApp">register-app; null leaves the command out.</param>
+/// <param name="UnregisterApp">unregister-app (app, delete data); null leaves the command out.</param>
+/// <param name="Remove">remove (delete data); null leaves the command out.</param>
 public sealed record AtriumCommands(
     Func<EnsureOptions, int> Ensure,
     Func<StatusOptions, int> Status,
     Func<int, string, int>? LockProbe = null,
-    Func<RegisterAppOptions, int>? RegisterApp = null);
+    Func<RegisterAppOptions, int>? RegisterApp = null,
+    Func<AppId, bool, int>? UnregisterApp = null,
+    Func<bool, int>? Remove = null);

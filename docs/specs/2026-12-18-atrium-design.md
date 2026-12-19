@@ -310,6 +310,12 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
   `stt-models`, the admin folder and `atrium.json` (marked `removed`) unless the user chose to delete data. A later `ensure` finds the
   marker and re-uses the cluster.
 - Direct removal from "Installed apps" while apps are registered: refused with the list of apps (exit 4, message box on Windows).
+- Order and scope (as built, Task 2.5): keep data ends access (NOLOGIN, pg_hba line, sessions) and records the `retained` entry before
+  the rename, so a crash leaves a re-attachable state; the retained date is UTC. `unregister-app --delete-data` deletes only that
+  app's DBs (live and retained) and role; the app key and backups stay until the retention ends. Deleting all data of the machine is
+  only `remove --delete-data`, refused while any retained DB remains or when the cluster marker names another installation.
+- App uninstallers call `atrium.exe unregister-app --app <id> [--delete-data]` from the installed version folder (the ARP entry's
+  `InstallLocation`\tool\atrium.exe), elevated; Atrium removes itself when the last app is gone.
 
 ### 8.8 Nightly task and restore from the app (PC2-4, PC2-5)
 

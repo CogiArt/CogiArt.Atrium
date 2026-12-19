@@ -47,6 +47,16 @@ public static class AtriumCommandLine
             root.Subcommands.Add(RegisterAppCommand.Create(registerApp));
         }
 
+        if (commands.UnregisterApp is { } unregisterApp)
+        {
+            root.Subcommands.Add(UnregisterAppCommand.Create(unregisterApp));
+        }
+
+        if (commands.Remove is { } remove)
+        {
+            root.Subcommands.Add(RemoveCommand.Create(remove));
+        }
+
 #if DEBUG
         if (commands.LockProbe is { } lockProbe)
         {
@@ -69,6 +79,8 @@ public static class AtriumCommandLine
             error.WriteLine("Usage: atrium ensure [--payload <folder>] [--language <tag|lcid>] [--app-hint <app>] [--allow-legacy-distill] [--relabel]");
             error.WriteLine("       atrium status [--public] [--json]");
             error.WriteLine("       " + RegisterAppCommand.Usage);
+            error.WriteLine("       " + UnregisterAppCommand.Usage);
+            error.WriteLine("       " + RemoveCommand.Usage);
             return (int)AtriumExitCode.Usage;
         }
 
