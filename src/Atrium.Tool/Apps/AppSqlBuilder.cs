@@ -41,6 +41,9 @@ public static partial class AppSqlBuilder
     public static string CreateRole(string role, string verifier) =>
         $"CREATE ROLE {SqlIdentifier.Quoted(role)} {RoleFlags} PASSWORD {VerifierLiteral(verifier)}";
 
+    public static string CreateRoleWithoutPassword(string role) =>
+        $"CREATE ROLE {SqlIdentifier.Quoted(role)} {RoleFlags}";
+
     public static string RestrictRole(string role) => $"ALTER ROLE {SqlIdentifier.Quoted(role)} {RoleFlags}";
 
     public static string ResetRoleSettings(string role) => $"ALTER ROLE {SqlIdentifier.Quoted(role)} RESET ALL";

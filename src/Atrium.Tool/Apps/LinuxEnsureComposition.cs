@@ -53,6 +53,30 @@ public static class LinuxEnsureComposition
         return (int)AtriumExitCode.Ok;
     }
 
+    public static int RegisterApp(RegisterAppOptions options, SecretRedactor redactor, TextWriter error)
+    {
+        if (!Environment.IsPrivilegedProcess)
+        {
+            throw new AtriumToolException(AtriumExitCode.Error, "atrium register-app needs root; nothing was changed.");
+        }
+
+        var layout = LinuxAtriumLayout.Production();
+        using var log = new AtriumLog(redactor, [new TextWriterLogSink(error), new FileLogSink(layout.Logs)], TimeProvider.System);
+        var factory = new AtriumLoggerFactory(log);
+        var runner = new ProcessRunner(factory.CreateLogger<ProcessRunner>());
+        var systemd = new SystemdManager(runner, SystemdManager.ProductionUnitFolder);
+        new LinuxRegisterAppService(
+            new LinuxProvisioningLock(layout.LockFile),
+            new RegistryStore(layout.Root, factory.CreateLogger<RegistryStore>()),
+            port => new SocketPostgresAdmin(port),
+            new LinuxClusterProvisioner(layout, runner, systemd, TimeProvider.System, factory.CreateLogger<LinuxClusterProvisioner>()),
+            runner,
+            TimeProvider.System,
+            factory.CreateLogger<LinuxRegisterAppService>())
+            .RunAsync(options.App, options.ServiceAccount, options.ServiceName, options.SecretsOut, CancellationToken.None).GetAwaiter().GetResult();
+        return (int)AtriumExitCode.Ok;
+    }
+
     private static string ToolVersion()
     {
         var text = typeof(LinuxEnsureComposition).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? FallbackVersion;

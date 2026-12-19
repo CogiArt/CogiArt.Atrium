@@ -129,6 +129,60 @@ public class LinuxClusterElevatedTests
         (await File.ReadAllTextAsync(layout.RegistryFile)).ShouldContain("\"port\": 5580");
     }
 
+    [Test]
+    public void Two_apps_on_one_server_reach_only_their_own_database_and_secrets()
+    {
+        var envFolder = "/etc/atrium-test-apps";
+        Directory.CreateDirectory(envFolder);
+        foreach (var user in new[] { "distillsvc", "penninosvc" })
+        {
+            _runner.Run("useradd", ["--system", "--no-create-home", "--shell", "/usr/sbin/nologin", user], Wait);
+        }
+
+        try
+        {
+            EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+            var service = RegisterService();
+            service.RunAsync(Atrium.Tool.Apps.AppId.Parse("distill"), "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
+            service.RunAsync(Atrium.Tool.Apps.AppId.Parse("pennino"), "penninosvc", "pennino", envFolder + "/pennino.env", CancellationToken.None).GetAwaiter().GetResult();
+
+            Psql("distillsvc", "distill", "distill").ShouldBe("1");
+            Psql("penninosvc", "pennino", "pennino").ShouldBe("1");
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("distillsvc", "distill", "pennino")).Message.ShouldContain("FATAL");
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("distillsvc", "pennino", "pennino")).Message.ShouldContain("FATAL");
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("penninosvc", "pennino", "distill")).Message.ShouldContain("FATAL");
+            _runner.Run("runuser", ["-u", "distillsvc", "--", "cat", envFolder + "/distill.env"], Wait).Output.ShouldContain("Username=distill");
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "penninosvc", "--", "cat", envFolder + "/distill.env"], Wait)).Message.ShouldContain("Permission denied");
+            _runner.Run("stat", ["-c", "%a %U:%G", envFolder + "/distill.env"], Wait).Output.Trim().ShouldBe("640 root:distillsvc");
+            var registry = File.ReadAllText(LinuxAtriumLayout.Production().RegistryFile);
+            registry.ShouldContain("\"distill\"");
+            registry.ShouldContain("\"pennino\"");
+        }
+        finally
+        {
+            Directory.Delete(envFolder, true);
+            foreach (var user in new[] { "distillsvc", "penninosvc" })
+            {
+                TryRun("userdel", user);
+            }
+        }
+    }
+
+    private string Psql(string osUser, string role, string database)
+    {
+        var result = _runner.Run("runuser", ["-u", osUser, "--", "psql", "-h", Socket, "-p", "5580", "-U", role, "-d", database, "-At", "-c", "select 1"], Wait);
+        return result.Output.Trim();
+    }
+
+    private LinuxRegisterAppService RegisterService() => new(
+        new Atrium.Tool.Locking.LinuxProvisioningLock(LinuxAtriumLayout.Production().LockFile),
+        new Atrium.Tool.Registry.RegistryStore(LinuxAtriumLayout.Production().Root, _log.For<Atrium.Tool.Registry.RegistryStore>()),
+        port => new SocketPostgresAdmin(port),
+        new LinuxClusterProvisioner(LinuxAtriumLayout.Production(), _runner, _systemd, TimeProvider.System, _log.For<LinuxClusterProvisioner>()),
+        _runner,
+        TimeProvider.System,
+        _log.For<LinuxRegisterAppService>());
+
     private LinuxEnsureService EnsureService() => new(
         LinuxAtriumLayout.Production(),
         "0.1.0",

@@ -77,7 +77,7 @@ public static class Program
     private static int RegisterApp(RegisterAppOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsRegisterAppComposition.Run(options, log.Redactor, Console.Error)
-            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+            : LinuxEnsureComposition.RegisterApp(options, log.Redactor, Console.Error);
 
     private static int UnregisterApp(AppId app, bool deleteData, AtriumLog log) =>
         OperatingSystem.IsWindows()
