@@ -84,6 +84,8 @@
         "targetDir": { "type": "string", "minLength": 1 },
         "retentionDays": { "type": "integer", "minimum": 1 },
         "lastNightlySuccess": { "type": "string", "format": "date-time" },
+        "secondTargetDir": { "type": "string", "minLength": 1 },
+        "lastSecondCopy": { "type": "string", "format": "date-time" },
         "recoveryKey": {
           "type": "object",
           "additionalProperties": false,

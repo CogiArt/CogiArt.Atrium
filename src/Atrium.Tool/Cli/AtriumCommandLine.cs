@@ -72,6 +72,11 @@ public static class AtriumCommandLine
             root.Subcommands.Add(RotateRecoveryKeyCommand.Create(rotate));
         }
 
+        if (commands.BackupTarget is { } backupTarget)
+        {
+            root.Subcommands.Add(BackupTargetCommand.Create(backupTarget));
+        }
+
         if (commands.Backup is { } backup)
         {
             root.Subcommands.Add(BackupCommand.Create(backup));
@@ -112,6 +117,7 @@ public static class AtriumCommandLine
             error.WriteLine("       " + UnregisterAppCommand.Usage);
             error.WriteLine("       " + ModelsCommand.Usage);
             error.WriteLine("       " + BackupCommand.Usage);
+            error.WriteLine("       " + BackupTargetCommand.Usage);
             error.WriteLine("       " + RotateRecoveryKeyCommand.Usage);
             error.WriteLine("       " + RestoreCommand.Usage);
             error.WriteLine("       " + RemoveCommand.Usage);

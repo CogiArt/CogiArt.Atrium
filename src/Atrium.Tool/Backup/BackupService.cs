@@ -37,6 +37,7 @@ namespace Atrium.Tool.Backup;
 /// <param name="acl">Sets the administrator-only ACL of the work folder.</param>
 /// <param name="time">Clock for file names and retention.</param>
 /// <param name="logger">Progress log.</param>
+/// <param name="secondTarget">Copies the finished files to the optional second target; null (tests) copies nothing.</param>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class BackupService(
     AtriumLayout layout,
@@ -48,7 +49,8 @@ public sealed class BackupService(
     AppKeyStore appKeys,
     IAclWriter acl,
     TimeProvider time,
-    ILogger<BackupService> logger)
+    ILogger<BackupService> logger,
+    SecondTargetCopier? secondTarget = null)
 {
     private const string WorkFolder = "backup-work";
     private const string PartialSuffix = ".partial";
@@ -64,7 +66,12 @@ public sealed class BackupService(
         }
 
         var registry = ReadRegistry();
-        await RunWithRegistryAsync(registry, apps, reason, cancellationToken).ConfigureAwait(false);
+        var copied = await RunWithRegistryAsync(registry, apps, reason, cancellationToken).ConfigureAwait(false);
+        if (copied)
+        {
+            RecordSecondCopy();
+        }
+
         if (reason == BackupReasons.Nightly && apps is null)
         {
             RecordNightlySuccess();
@@ -73,9 +80,10 @@ public sealed class BackupService(
 
     /// <summary>
     /// The same backup for a caller that already holds the provisioning lock and has read the registry (unregister-app): the lock is not
-    /// taken again, only the backup lock, which is always the second lock.
+    /// taken again, only the backup lock, which is always the second lock. Returns true when a second target is configured and every file
+    /// reached it (the caller records that once it holds no lock of its own).
     /// </summary>
-    public async Task RunWithRegistryAsync(AtriumRegistry registry, IReadOnlyList<AppId>? apps, string reason, CancellationToken cancellationToken)
+    public async Task<bool> RunWithRegistryAsync(AtriumRegistry registry, IReadOnlyList<AppId>? apps, string reason, CancellationToken cancellationToken)
     {
         if (!BackupReasons.All.Contains(reason) || reason == BackupReasons.AppMade)
         {
@@ -85,6 +93,7 @@ public sealed class BackupService(
         var wanted = apps is null ? registry.Apps : [.. apps.Select(app => registry.Apps.FirstOrDefault(entry => entry.Id == app.Value)
             ?? throw new AtriumToolException(AtriumExitCode.Error, $"'{app.Value}' is not registered. Nothing was backed up."))];
         var failed = new List<string>();
+        var copied = registry.Backup.SecondTargetDir is not null && secondTarget is not null;
         using (backupLock.Acquire(TimeSpan.FromMinutes(AtriumDefaults.BackupLockWaitMinutes)))
         {
             PrepareWorkFolder();
@@ -99,14 +108,21 @@ public sealed class BackupService(
                     logger.LogError(failure, "Backup of {App} failed: {Message}", app.Id, failure.Message);
                     failed.Add(app.Id);
                 }
+
+                if (secondTarget is not null && registry.Backup.SecondTargetDir is { } second)
+                {
+                    copied &= secondTarget.Copy(app.Id, layout.Backups(AppId.Parse(app.Id)), second);
+                }
             }
         }
+
 
         if (failed.Count > 0)
         {
             throw new AtriumToolException(AtriumExitCode.Error, $"Backup failed for: {string.Join(", ", failed)}. Older backups were left as they are.");
         }
 
+        return copied && wanted.Count > 0;
     }
 
     private AtriumRegistry ReadRegistry()
@@ -117,6 +133,15 @@ public sealed class BackupService(
         return registry is null || registry.Removed
             ? throw new AtriumToolException(AtriumExitCode.Error, "Atrium is not installed on this computer. Nothing was backed up.")
             : registry;
+    }
+
+    private void RecordSecondCopy()
+    {
+        using var held = provisioningLock.Acquire(TimeSpan.FromMinutes(AtriumDefaults.LockWaitMinutes));
+        if (store.Read() is { Removed: false } current && current.Backup.SecondTargetDir is not null)
+        {
+            store.Write(current with { Backup = current.Backup with { LastSecondCopy = time.GetUtcNow() } });
+        }
     }
 
     private void RecordNightlySuccess()

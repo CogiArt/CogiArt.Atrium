@@ -2,4 +2,4 @@
 
 namespace Atrium.Tool.Registry;
 
-public sealed record BackupSection(string TargetDir, int RetentionDays, RecoveryKeyInfo RecoveryKey, DateTimeOffset? LastNightlySuccess = null);
+public sealed record BackupSection(string TargetDir, int RetentionDays, RecoveryKeyInfo RecoveryKey, DateTimeOffset? LastNightlySuccess = null, string? SecondTargetDir = null, DateTimeOffset? LastSecondCopy = null);

@@ -24,6 +24,11 @@ public static partial class RegistryValidator
             Folder(registry.Postgres.DataDir);
             Folder(registry.Postgres.BinDir);
             Folder(registry.Backup.TargetDir);
+            if (registry.Backup.SecondTargetDir is { } second && !Backup.SecondTargetPath.IsAcceptable(second))
+            {
+                throw new AtriumToolException(Constants.AtriumExitCode.Error, $"'{second}' is not a folder path or a network share path");
+            }
+
             foreach (var cluster in registry.Postgres.FallbackClusters)
             {
                 Folder(cluster.DataDir);

@@ -17,6 +17,7 @@ namespace Atrium.Tool.Cli;
 /// <param name="Backup">backup; null leaves the command out.</param>
 /// <param name="Restore">restore; null leaves the command out.</param>
 /// <param name="RotateRecoveryKey">rotate-recovery-key; null leaves the command out.</param>
+/// <param name="BackupTarget">backup-target (new target or null to clear); null leaves the command out.</param>
 /// <param name="DevProvision">dev-provision; null leaves the command out.</param>
 public sealed record AtriumCommands(
     Func<EnsureOptions, int> Ensure,
@@ -29,4 +30,5 @@ public sealed record AtriumCommands(
     Func<ModelsOptions, int>? Models = null,
     Func<BackupOptions, int>? Backup = null,
     Func<Restore.RestoreOptions, int>? Restore = null,
-    Func<int>? RotateRecoveryKey = null);
+    Func<int>? RotateRecoveryKey = null,
+    Func<string?, int>? BackupTarget = null);

@@ -17,4 +17,5 @@ public sealed record StatusReport(
     NightlyStatus Nightly,
     RecoveryKeyState RecoveryKeyState,
     Guid? InstallId = null,
-    string? DataDir = null);
+    string? DataDir = null,
+    SecondTargetStatus? SecondTarget = null);

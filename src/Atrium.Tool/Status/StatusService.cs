@@ -53,7 +53,11 @@ public sealed class StatusService(
             new NightlyStatus(lastNightly, stale),
             registry.Backup.RecoveryKey.State,
             publicOnly ? null : registry.InstallId,
-            publicOnly ? null : registry.Postgres.DataDir);
+            publicOnly ? null : registry.Postgres.DataDir,
+            new SecondTargetStatus(
+                registry.Backup.SecondTargetDir is not null,
+                registry.Backup.LastSecondCopy,
+                registry.Backup.SecondTargetDir is not null && (registry.Backup.LastSecondCopy is not { } copy || now - copy > StaleAfter)));
     }
 
     public static AtriumExitCode ExitCodeOf(StatusReport report)

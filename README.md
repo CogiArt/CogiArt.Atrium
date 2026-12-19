@@ -44,6 +44,12 @@ Specification: [`docs/specs/2026-12-18-atrium-design.md`](docs/specs/2026-12-18-
   `atrium rotate-recovery-key` has been run. Backups made on this computer can always be restored here without the key.
 - `atrium rotate-recovery-key`: creates the key, or replaces it and re-wraps the backups this computer can open. Copies of older backups
   (NAS, other disks) keep the old wrap and still need the OLD key; backups whose machine key is gone cannot be re-wrapped.
+- `atrium backup-target (--set <folder-or-share> | --clear)`: an optional second place for the backups, a folder on another disk or a
+  network share (`\\nas\backups`). After every backup run the finished `.atrbak` files are copied there (`<target>\<app>\`); nothing
+  at the target is ever deleted or changed, so you decide how long copies are kept. The files are encrypted already. The nightly run is SYSTEM:
+  on a network share it acts as the computer account (in a domain) or anonymously (in a workgroup), so for a plain workgroup share use a
+  folder on a local or attached disk instead. `atrium status` shows `none (backups only on this disk)`
+  until one is set, and warns when the last complete copy is older than 26 hours.
 - `atrium restore --app <id> --backup <file> [--recovery-key-prompt]`: the app must be registered. The key is checked first (exit 9 for
   a missing, mistyped or foreign key, nothing changed), the dump is loaded into `<db>_restore`, row counts are compared with the backup
   (exit 10 on any mismatch, the live database untouched), then the databases are swapped by rename; the old one stays as

@@ -371,6 +371,23 @@ public class ProvisioningElevatedTests
         Directory.Delete(parent, true);
     }
 
+    private void SecondTargetCopiesFinishedBackups()
+    {
+        var second = Path.Combine(_root, "second-target");
+        var refused = Atrium("backup-target", "--set", "relative-folder");
+        refused.Code.ShouldNotBe(0);
+        Atrium("backup-target", "--set", second).Code.ShouldBe(0);
+
+        var run = Atrium("backup", "--app", "rpa", "--reason", "pre-app-update");
+
+        run.Code.ShouldBe(0, run.Output);
+        Directory.EnumerateFiles(Path.Combine(second, "rpa"), "*.atrbak").ShouldNotBeEmpty();
+        var status = Atrium("status", "--json");
+        JsonNode.Parse(status.Output)!["secondTarget"]!["stale"]!.GetValue<bool>().ShouldBeFalse();
+        Atrium("backup-target", "--clear").Code.ShouldBe(0);
+        JsonNode.Parse(Atrium("status", "--json").Output)!["secondTarget"]!["configured"]!.GetValue<bool>().ShouldBeFalse();
+    }
+
     private async Task RestoreWithRecoveryKeyOnly(string file, string connectionString)
     {
         var keys = Path.Combine(_root, AtriumPaths.AdminFolder, AtriumPaths.MachineKeysFolder);
@@ -514,6 +531,7 @@ public class ProvisioningElevatedTests
         var bad = Atrium("restore", "--app", "rpa", "--backup", Path.Combine(parent, "missing.atrbak"));
         bad.Code.ShouldBe(1);
         await RestoreWithRecoveryKeyOnly(file, connectionString);
+        SecondTargetCopiesFinishedBackups();
 
         var index = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, AtriumNames.BackupIndexFile)))!;
         index["backups"]!.AsArray().Count.ShouldBe(1);

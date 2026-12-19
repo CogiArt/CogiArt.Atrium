@@ -60,6 +60,7 @@ public static class WindowsBackupComposition
             new AppKeyStore(layout, protector, acl),
             acl,
             TimeProvider.System,
-            factory.CreateLogger<BackupService>());
+            factory.CreateLogger<BackupService>(),
+            new SecondTargetCopier(factory.CreateLogger<SecondTargetCopier>()));
     }
 }
