@@ -12,6 +12,8 @@ public sealed class FakePostgresAdmin : IPostgresAdmin
 
     public bool FailExecute { get; set; }
 
+    public Func<string, object?> Answer { get; set; } = _ => 1;
+
     public Task ExecuteAsync(string sql, CancellationToken cancellationToken)
     {
         if (FailExecute)
@@ -26,6 +28,6 @@ public sealed class FakePostgresAdmin : IPostgresAdmin
     public Task<object?> ScalarAsync(string sql, CancellationToken cancellationToken)
     {
         Statements.Add(sql);
-        return Task.FromResult<object?>(1);
+        return Task.FromResult(Answer(sql));
     }
 }

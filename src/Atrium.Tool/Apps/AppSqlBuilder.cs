@@ -1,0 +1,60 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Text.RegularExpressions;
+using Atrium.Tool.Constants;
+using Atrium.Tool.Postgres;
+
+namespace Atrium.Tool.Apps;
+
+/// <summary>
+/// SQL for one app's role and database: a login role without superuser, database creation, role creation, replication or RLS bypass;
+/// the database owned by that role and copied from template0 (nothing ever added to template1 reaches an app); every database
+/// privilege revoked from PUBLIC; CONNECT for the app and the backup role. Names are
+/// quoted identifiers that already passed the identifier rule; a password appears only as a SCRAM verifier, checked here.
+/// </summary>
+public static partial class AppSqlBuilder
+{
+    private const string RoleFlags = "LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS";
+
+    public static string RoleExists(string role) =>
+        $"SELECT count(*) FROM pg_catalog.pg_roles WHERE rolname = {Literal(role)}";
+
+    public static string RoleMemberships(string role) =>
+        "SELECT count(*) FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles r ON r.oid = m.member "
+        + $"WHERE r.rolname = {Literal(role)}";
+
+    public static string DatabaseOwner(string database) =>
+        $"SELECT pg_catalog.pg_get_userbyid(datdba) FROM pg_catalog.pg_database WHERE datname = {Literal(database)}";
+
+    public static string CreateRole(string role, string verifier) =>
+        $"CREATE ROLE {SqlIdentifier.Quoted(role)} {RoleFlags} PASSWORD {VerifierLiteral(verifier)}";
+
+    public static string RestrictRole(string role) => $"ALTER ROLE {SqlIdentifier.Quoted(role)} {RoleFlags}";
+
+    public static string ResetRoleSettings(string role) => $"ALTER ROLE {SqlIdentifier.Quoted(role)} RESET ALL";
+
+    public static string SetPassword(string role, string verifier) =>
+        $"ALTER ROLE {SqlIdentifier.Quoted(role)} PASSWORD {VerifierLiteral(verifier)}";
+
+    public static string CreateDatabase(string database, string role) =>
+        $"CREATE DATABASE {SqlIdentifier.Quoted(database)} OWNER {SqlIdentifier.Quoted(role)} TEMPLATE template0";
+
+    public static IReadOnlyList<string> Privileges(string database, string role) =>
+    [
+        $"REVOKE ALL ON DATABASE {SqlIdentifier.Quoted(database)} FROM PUBLIC",
+        $"GRANT CONNECT, TEMPORARY ON DATABASE {SqlIdentifier.Quoted(database)} TO {SqlIdentifier.Quoted(role)}",
+        $"GRANT CONNECT ON DATABASE {SqlIdentifier.Quoted(database)} TO {SqlIdentifier.Quoted(AtriumNames.BackupRole)}",
+    ];
+
+    private static string Literal(string name) =>
+        PlainName().IsMatch(name) ? $"'{name}'" : throw new ArgumentException($"'{name}' is not a plain lower case name.", nameof(name));
+
+    private static string VerifierLiteral(string verifier) =>
+        Verifier().IsMatch(verifier) ? $"'{verifier}'" : throw new ArgumentException("A role password must be a SCRAM-SHA-256 verifier.", nameof(verifier));
+
+    [GeneratedRegex(@"^[a-z][a-z0-9_]{0,62}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PlainName();
+
+    [GeneratedRegex(@"^SCRAM-SHA-256\$[0-9]+:[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+\z", RegexOptions.CultureInvariant)]
+    private static partial Regex Verifier();
+}

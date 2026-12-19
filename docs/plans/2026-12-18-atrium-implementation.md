@@ -515,7 +515,9 @@ Keys (file names, key-per-file): `ConnectionStrings__Default`, `Speech__ApiKey`,
 Options exactly as §8.6: `--app --service-account --service-name --secrets-out [--models] [--database] [--keyring-dir] [--keyring-cert]
 [--keyring-cert-password-file] [--app-version]`. Flow under lock: validate → retained DB of this app present → re-attach (rename back,
 `LOGIN`, new password, same app key) → else 2.1 → 2.2 → 2.3 → (P3 hook: client key + models) → registry entry (refcount +1).
-Re-register of a registered app = repair (no second entry).
+Re-register of a registered app = repair (no second entry). Password rule (Task 2.1 review, 2026-12-19): `AppProvisioner.EnsureAsync(newPassword:)` is called with `true`
+whenever the app is not registered yet, its secrets file is missing, or `--rotate-password` is given, so a role Atrium did not
+create never keeps a password Atrium did not set; an existing role that is a member of any role is refused.
 
 - [ ] Tests: `Second_register_is_repair_not_duplicate`; `Reattach_restores_retained_db_and_same_app_key`;
   `Concurrent_register_both_succeed_registry_valid` [Elevated] (two processes, spec §10).
