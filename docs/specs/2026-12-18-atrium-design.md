@@ -145,7 +145,7 @@ Builder calls made here (each repeated where it is designed):
 | PC2-6 | Recovery wrap is asymmetric (public half on disk, printed private half); unattended setups defer the key | 8.10 |
 | PC2-7 | Major upgrade by per-database dump/restore, not `pg_upgrade` | 8.11 |
 | PC2-8 | Linux: own Debian cluster `19/atrium`, apps by peer authentication (no password) | 8.6 |
-| PC2-9 | Atrium Stt floor = 1.2.0; version source = registry, `/version` in Stt as a separate change | 8.9 |
+| PC2-9 | Atrium Stt floor = 1.2.0; version source = registry, `/version` in Stt as a separate change (revised 2026-12-19: floor **1.3.0**, which brings `/version` and `Stt:ApiKeyFile`; plan PC2-22) | 8.9 |
 | PC2-10 | Backups run as a non-superuser role `atrium_backup` (member of `pg_read_all_data`) | 8.10 |
 | PC2-11 | "Installed apps" entry written by the tool, not a nested setup | 8.12 |
 | PC2-12 | Kept data after app uninstall: DB renamed and role disabled, not counted for the reference count | 8.7 |
@@ -243,7 +243,7 @@ file contains no secrets, so app service accounts may read it.
 ```json
 { "schemaVersion": 1, "atriumVersion": "1.0.0", "installId": "<uuid>",
   "postgres": { "major": 19, "version": "19.0", "port": 5580, "dataDir": "...", "fallbackClusters": [] },
-  "stt": { "version": "1.2.0", "port": 5575, "url": "http://127.0.0.1:5575/" },
+  "stt": { "version": "1.3.0", "port": 5575, "url": "http://127.0.0.1:5575/" },
   "apps": [ { "id": "pennino", "instance": null, "appVersion": "1.4.0", "database": "pennino", "role": "pennino", "serviceName": "KlacksPennino",
               "serviceAccount": "NT SERVICE\\KlacksPennino", "sttClient": "pennino", "models": ["parakeet-tdt-0.6b-v3-int8", "ribbon-1-int8"],
               "registeredAt": "...", "atriumMinVersion": "1.0.0" } ],
@@ -355,10 +355,10 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
 - One `AtriumSpeech`; admin key in the admin folder. Klacks.Stt compares `Stt__ApiKey` as **plaintext** (`SttOptions.cs:9,25`,
   Klacks.Stt `main`, read with `gh api` [read]); Stt needs the plain key, a hash is not possible without a Stt change. Windows: the
   key is never put into the service's registry environment (readable beyond admins [not verified]); if Klacks.Stt cannot read it
-  from a file, a small Stt package adds `Stt__ApiKeyFile` (S). Docker: secret `atrium-speech-admin` readable only by `atrium-speech`
+  from a file, a small Stt package adds `Stt__ApiKeyFile` (S; done in v1.3.0). Docker: secret `atrium-speech-admin` readable only by `atrium-speech`
   and `atrium-provision`. Clients: one client key line `"<app> <sha256>"` per app in the client key file (0400,
   atomic render); the plain client key goes only to the app's secrets.
-- Floor **1.2.0** (per-request model choice); Klacks keeps 1.1.1 in its own `KlacksStt`. Never downgrade.
+- Floor **1.3.0** (per-request model choice from 1.2.0; `Stt__ApiKeyFile` and `GET /version` from 1.3.0, tag `v1.3.0` = `ac5a352`, 2026-12-19); Klacks keeps 1.1.1 in its own `KlacksStt`. Never downgrade.
 - Models directory shared (`stt-models`); only the elevated tool installs models (admin key), at `register-app --models` or
   `atrium models add`. Model needs per app in the registry;
   a model is removed only when no app needs it. Apps get **no** `InstallKey`; in Atrium mode the Klacks.Common Speech area offers

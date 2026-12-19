@@ -55,7 +55,7 @@ Every task implicitly includes these. Values are copied from the spec.
 - Recovery key: ECDH P-256 pair (PC2-16), private half shown once as 24 base32 groups incl. a checksum group, never stored; typing back the last
   group required. Keyhelper URL conditions (§8.10, owner 2026-12-18): no behaviour-changing parameters, show/create only after UAC,
   never writes the key to clipboard/file/log, second instance only focuses the first.
-- Stt: floor **1.2.0**, `Stt__IdleUnloadSeconds=300`, both models installed by every setup: `parakeet-tdt-0.6b-v3-int8` and
+- Stt: floor **1.3.0** (PC2-22), `Stt__IdleUnloadSeconds=300`, both models installed by every setup: `parakeet-tdt-0.6b-v3-int8` and
   `ribbon-1-int8` (ids as in Klacks.Common `Speech/Settings/SpeechModelIds.cs`; spec §8.5 sample fixed 2026-12-18, PC2-21).
 - PG: major **19**, pins copied from Distill `deploy/windows/postgres.json` (EDB `postgresql-19.0-1-windows-x64-binaries.zip`
   sha256 `bc397f1e…01ff`; arm64 `klacks-postgres-19.0-win-arm64.zip` from Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2`
@@ -74,6 +74,7 @@ Every task implicitly includes these. Values are copied from the spec.
 | PC2-21 | Model ids `parakeet-tdt-0.6b-v3-int8` and `ribbon-1-int8`; spec §8.5 sample fixed | 2026-12-18, recorded in the spec. |
 | PC2-19 | Test stack NUnit 4 + Shouldly + NSubstitute; solution file `Atrium.slnx`; central package versions | Same as Klacks.Common, so guards and habits carry over. |
 | PC2-20 | Elevated integration tests are opt-in (`[Category("Elevated")]`, env `ATRIUM_IT=1`); default `dotnet test` runs only unit tests | PC 2 has little RAM; CI runs the elevated set on fresh runners. |
+| PC2-22 | Stt floor raised from 1.2.0 to **1.3.0** (tag `v1.3.0` = commit `ac5a352`); pin `1.3.0` in Task 3.1; Task 3.2 uses `Stt__ApiKeyFile`, no interim with the key in a child process environment | 2026-12-19: v1.3.0 brings `Stt:ApiKeyFile` and `GET /version` (checked in `SttOptions.cs` and `SttEndpoints.cs` at that commit), which removes the 3.2 blocker. |
 
 ## Task conventions (apply to every task unless the task says otherwise)
 
@@ -140,9 +141,9 @@ P7's app-side restore (W7) needs P4. P10 needs P2, P3, P4, P7 (and P5/P6 only fo
 
 | Dependency | Needed by | Who | State (checked 2026-12-18) |
 |---|---|---|---|
-| Klacks.Stt `Stt__ApiKeyFile` (admin key from a file) | Task 3.2 on Windows | Klacks.Stt change, PC 1 | **missing**: `SttOptions.cs` on main has `ApiKey`, `ClientKeyFile`, no `ApiKeyFile` → small Stt package (S) |
-| Klacks.Stt `GET /version` | Task 3.4 verification | Klacks.Stt change, PC 1 | **missing** (routes: health, models, install, transcriptions, speech); Atrium records the version itself meanwhile |
-| Klacks.Stt tag ≥ v1.2.0 | P3 | – | exists (`v1.2.0`) |
+| Klacks.Stt `Stt__ApiKeyFile` (admin key from a file) | Task 3.2 on Windows | Klacks.Stt change, PC 1 | **done** in `v1.3.0` (`ac5a352`, checked 2026-12-19) |
+| Klacks.Stt `GET /version` | Task 3.4 verification | Klacks.Stt change, PC 1 | **done** in `v1.3.0` (`VersionRoute` in `SttEndpoints.cs`, checked 2026-12-19) |
+| Klacks.Stt tag ≥ v1.3.0 | P3 | – | exists (`v1.3.0`, 2026-12-19) |
 | Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2` | P1 arm64 payload | – | exists; never delete (R5/O7) |
 | Klacks.Common `Atrium/` client, Speech Atrium mode, app-side restore | P7 | Klacks.Common, PC 2 builds lib | not started |
 | Pennino installer calls Atrium (Inno `#include`), Distill installer old-structure stop | P10, P9 | **PC 1** (app installers are PC 1's) | Pennino installer does not exist yet |
@@ -553,12 +554,10 @@ installer against P2 (DB only, no speech/backup yet).
 
 Refine step first (signatures into this file). Tasks:
 
-- **3.1 Stt payload** (S, U+manual, [ARCH]): `pins/stt-version` = `1.2.0`, `pins/stt-commit` = commit of tag `v1.2.0`; `Save-AtriumPayload.ps1`
+- **3.1 Stt payload** (S, U+manual, [ARCH]): `pins/stt-version` = `1.3.0`, `pins/stt-commit` = commit of tag `v1.3.0` (`ac5a352`); `Save-AtriumPayload.ps1`
   builds Klacks.Stt at that commit for the RID (as Distill builds it) and records it in `payload.json`. Test `Stt_pin_is_at_least_floor`.
 - **3.2 Admin key + service** (M, U+E, **[SEC]**): admin key in `admin\stt-admin-key`, never in the service's registry environment.
-  **Blocked on Klacks.Stt `Stt__ApiKeyFile` (missing on main, PC 1 change, size S)**; until it exists the task is done only to the
-  point "service runs with client keys, admin key unset, models installed by the tool by starting Stt temporarily in a child process
-  with the key in its process environment" — decide in the refine step whether that interim is acceptable or wait. Service
+  `Stt__ApiKeyFile` = `admin\stt-admin-key` (Klacks.Stt v1.3.0, PC2-22; the earlier interim is dropped). Service
   `AtriumSpeech`, virtual account `NT SERVICE\AtriumSpeech`, port 5575 (1.5), `Stt__IdleUnloadSeconds=300`, `Stt__ModelDirectory` =
   `stt-models`, `Stt__ClientKeyFile`. Tests: `Admin_key_not_in_service_environment` (E, reads `HKLM\...\Services\AtriumSpeech\Environment`),
   `Speech_port_window_5575_to_5579`.
@@ -623,6 +622,11 @@ Refine step first. Tasks 4.1-4.3 depend only on P0 and may run in parallel with 
 - **5.3** (S, L, [ARCH]) `atrium-speech.service` (user `atrium-speech`), `atrium-backup.timer` (`Persistent=true`, `OnCalendar=*-*-* 02:10`, `RandomizedDelaySec=40m`),
   cron fallback when no systemd. Unit `Description=` from `LANG`.
 - **5.4** (S, L) CI job `linux` running the spec §10 cases (A/B, uninstall, backup/restore, new-machine restore).
+- **5.5** (S, L, **[SEC]**) Owner decision 2026-12-19: Pennino's server mode runs on the **same** Linux server as Distill (order: Distill moves
+  to Atrium first, owner-gated, then Pennino joins). Test L `Two_apps_with_key_rings_on_one_server`: register `distill` and `pennino`,
+  each with its own OS user, key ring folder and certificate; each app reaches only its own DB (peer auth), cannot read the other's
+  secrets env file, key ring or certificate; a backup of one contains only its own key ring section; unregistering one leaves the other
+  running.
 - **Done P5:** CI `linux` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
 
 ## P6 Docker (W9; size M) — tier D only
