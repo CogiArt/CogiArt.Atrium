@@ -531,13 +531,13 @@ public class ProvisioningElevatedTests
         var bad = Atrium("restore", "--app", "rpa", "--backup", Path.Combine(parent, "missing.atrbak"));
         bad.Code.ShouldBe(1);
         await RestoreWithRecoveryKeyOnly(file, connectionString);
-        SecondTargetCopiesFinishedBackups();
 
         var index = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, AtriumNames.BackupIndexFile)))!;
         index["backups"]!.AsArray().Count.ShouldBe(1);
         index["backups"]![0]!["verifyState"]!.GetValue<string>().ShouldBe("verified");
         Directory.EnumerateFiles(folder, "*.partial").ShouldBeEmpty();
         Directory.EnumerateFiles(Path.Combine(_root, AtriumPaths.AdminFolder, "backup-work")).ShouldBeEmpty();
+        SecondTargetCopiesFinishedBackups();
     }
 
     private async Task ModelNeedsInstallAndRemove(string parent)
