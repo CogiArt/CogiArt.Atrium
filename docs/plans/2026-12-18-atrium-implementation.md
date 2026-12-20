@@ -768,6 +768,12 @@ first and the finished file is header + body (two passes, extra disk only while 
   restore role, no pg_hba change) with a CI round trip (backup, change rows, restore, old rows back, `_prerestore_` database kept); status probes the unix socket (public form for any
   user, exit 12 while no recovery key, exit 8 when stopped); unregister-app retains (rename + NOLOGIN) or deletes, rewrites hba/ident, removes the env file, the other app keeps
   working, pre-delete backup, backup folders stay. Reviews (security + architecture) started on these slices.
+  Review fixes (CI 50562930154 green): restore now loads as the unprivileged `atrium_restore` role by peer (ident root to atrium_restore, member of the app role), so a dump
+  cannot run code as postgres; env file written with CreateNew under a reparse-point check and recorded by exact path (`credentialsDir` holds the file path on Linux); unregister
+  validates retained entries and writes the registry before the rename; app group must equal the OS user name; root/postgres refused; backups root 0711.
+  **Known, not yet fixed (review):** move Linux compositions to `Platform/Linux/` and share one `LinuxHost` setup; split `RestoreMode`/`PgConnectionStyle` into strategies; restore of
+  a backup found under `app-made` should need an explicit admin confirmation (recovery public key is world-readable in the registry); restored key-ring folders become root-owned;
+  harden `atrium-backup.service` (NoNewPrivileges, ProtectHome, PrivateTmp); registry 0640; `install.sh` has no payload hash check.
   **Next slices (not done):** models on Linux, `atrium-speech.service`, key-ring per app (5.5 rest), Hostinger manual run via PC 1, (env file 0640 `root:<app group>`, peer line per app), 5.2a (`FileModeProtector` only after `/etc/atrium/admin` 0700 + 0600 keys are enforced),
   backup/restore/status on Linux, `atrium-speech.service`, 5.5 (two apps on one server), the Hostinger manual run via PC 1.
 - **Done P5:** CI `linux` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
