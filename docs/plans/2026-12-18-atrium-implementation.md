@@ -764,7 +764,11 @@ first and the finished file is header + body (two passes, extra disk only while 
   Backup on Linux (CI run 50552251164 green): `LinuxBackupComposition`, `PgConnectionStyle.Linux` (pg_dump over the socket as `atrium_backup` by peer, no password),
   `UnixAclWriter` (admin 0700, key files 0600; this is the 5.2a gate, test `App_key_files_are_0600_in_a_0700_folder`), `FinalPath` via `/proc/self/fd`, `BackupService`
   no longer Windows-only. CI proves a verified `.atrbak` whose bytes do not contain the table name. `register-app` creates the backup folders (0750, `app-made` 0770).
-  **Next slices (not done):** restore, status, unregister-app and models on Linux, `atrium-speech.service`, key-ring per app (5.5 rest), (env file 0640 `root:<app group>`, peer line per app), 5.2a (`FileModeProtector` only after `/etc/atrium/admin` 0700 + 0600 keys are enforced),
+  Restore, status and unregister-app on Linux (CI run 50561702009 green): restore loads the dump as `postgres` over the socket (`RestoreMode.Linux`, `pg_restore --role=app`, no
+  restore role, no pg_hba change) with a CI round trip (backup, change rows, restore, old rows back, `_prerestore_` database kept); status probes the unix socket (public form for any
+  user, exit 12 while no recovery key, exit 8 when stopped); unregister-app retains (rename + NOLOGIN) or deletes, rewrites hba/ident, removes the env file, the other app keeps
+  working, pre-delete backup, backup folders stay. Reviews (security + architecture) started on these slices.
+  **Next slices (not done):** models on Linux, `atrium-speech.service`, key-ring per app (5.5 rest), Hostinger manual run via PC 1, (env file 0640 `root:<app group>`, peer line per app), 5.2a (`FileModeProtector` only after `/etc/atrium/admin` 0700 + 0600 keys are enforced),
   backup/restore/status on Linux, `atrium-speech.service`, 5.5 (two apps on one server), the Hostinger manual run via PC 1.
 - **Done P5:** CI `linux` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
 
