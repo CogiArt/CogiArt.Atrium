@@ -51,6 +51,7 @@ public sealed class LinuxSpeechProvisioner(
     private const string IdleUnloadVariable = "Stt__IdleUnloadSeconds=";
     private const UnixFileMode SpeechFolderMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute;
     private const UnixFileMode SpeechFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead;
+    private const UnixFileMode AdminTokenMode = UnixFileMode.UserRead;
     private const UnixFileMode ModelsMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
     private const UnixFileMode EnvironmentMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromMinutes(1);
@@ -122,11 +123,10 @@ public sealed class LinuxSpeechProvisioner(
         var token = SecretFile.Read(AdminTokenFile);
         redactor.Register(token);
         AtomicFile.Write(ClientsFile, Encoding.UTF8.GetBytes(Speech.SpeechServiceProvisioner.ClientsHeader), overwrite: false);
-        foreach (var file in new[] { AdminTokenFile, ClientsFile })
-        {
-            File.SetUnixFileMode(file, SpeechFileMode);
-            runner.Run("chown", ["root:" + AtriumNames.SpeechUser, file], CommandTimeout);
-        }
+        File.SetUnixFileMode(AdminTokenFile, AdminTokenMode);
+        runner.Run("chown", [AtriumNames.SpeechUser + ":" + AtriumNames.SpeechUser, AdminTokenFile], CommandTimeout);
+        File.SetUnixFileMode(ClientsFile, SpeechFileMode);
+        runner.Run("chown", ["root:" + AtriumNames.SpeechUser, ClientsFile], CommandTimeout);
 
         return token;
     }

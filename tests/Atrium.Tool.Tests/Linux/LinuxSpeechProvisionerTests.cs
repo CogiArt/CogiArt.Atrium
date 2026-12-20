@@ -65,7 +65,8 @@ public class LinuxSpeechProvisionerTests
         environment.ShouldContain("ASPNETCORE_URLS=http://127.0.0.1:" + section.Port);
         environment.ShouldContain("Stt__ApiKeyFile=");
         environment.ShouldNotContain(File.ReadAllText(Path.Combine(_layout.Speech, AtriumPaths.SpeechAdminTokenFile)).Trim());
-        File.GetUnixFileMode(Path.Combine(_layout.Speech, AtriumPaths.SpeechAdminTokenFile)).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
+        File.GetUnixFileMode(Path.Combine(_layout.Speech, AtriumPaths.SpeechAdminTokenFile)).ShouldBe(UnixFileMode.UserRead);
+        _runner.Calls.ShouldContain(call => call.FileName == "chown" && call.Arguments[0] == "atrium-speech:atrium-speech" && call.Arguments[1].EndsWith("admin-token", StringComparison.Ordinal));
     }
 
     [Test]
