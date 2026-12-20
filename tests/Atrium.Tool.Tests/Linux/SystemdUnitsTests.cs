@@ -40,6 +40,8 @@ public class SystemdUnitsTests
         var timer = SystemdUnits.BackupTimer("Atrium nightly backup");
 
         service.ShouldContain("Type=oneshot");
+        service.ShouldContain("NoNewPrivileges=true");
+        service.ShouldContain("ProtectHome=true");
         service.ShouldContain("ExecStart=\"/usr/lib/atrium/atrium\" backup --all --reason nightly");
         timer.ShouldContain("OnCalendar=*-*-* 02:10:00");
         timer.ShouldContain("RandomizedDelaySec=40min");

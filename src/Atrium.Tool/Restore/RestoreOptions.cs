@@ -10,4 +10,4 @@ namespace Atrium.Tool.Restore;
 /// <param name="App">The registered app whose database is replaced.</param>
 /// <param name="BackupFile">Path of the .atrbak file.</param>
 /// <param name="RecoveryKeyPrompt">Ask for the recovery key (new computer); the key is typed in, never an argument.</param>
-public sealed record RestoreOptions(AppId App, string BackupFile, bool RecoveryKeyPrompt);
+public sealed record RestoreOptions(AppId App, string BackupFile, bool RecoveryKeyPrompt, bool ConfirmAppMade = false);

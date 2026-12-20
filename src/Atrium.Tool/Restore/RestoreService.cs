@@ -86,6 +86,11 @@ public sealed class RestoreService(
             throw new AtriumToolException(AtriumExitCode.Error, $"Another app uses a database name that the restore of '{app.Id}' needs. Nothing was changed.");
         }
 
+        if (!options.ConfirmAppMade && Path.GetFullPath(options.BackupFile).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Contains(AtriumPaths.AppMadeFolder, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new AtriumToolException(AtriumExitCode.Error, $"{options.BackupFile} was written by the app itself, not by Atrium. Check it and run again with --confirm-app-made. Nothing was changed.");
+        }
+
         if (!File.Exists(options.BackupFile))
         {
             throw new AtriumToolException(AtriumExitCode.Error, $"{options.BackupFile} does not exist. Nothing was changed.");

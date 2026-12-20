@@ -19,8 +19,9 @@ public static class RestoreCommand
         var app = new Option<string>("--app") { Required = true, Description = "App id; the app must be registered on this computer." };
         var backup = new Option<string>("--backup") { Required = true, Description = "Path of the .atrbak file." };
         var prompt = new Option<bool>("--recovery-key-prompt") { Description = "Ask for the recovery key (restore on a new computer)." };
-        var command = new Command("restore", "Replace an app's database with the contents of a backup.") { app, backup, prompt };
-        command.SetAction(parsed => run(new RestoreOptions(AppId.Parse(parsed.GetValue(app)!), parsed.GetValue(backup)!, parsed.GetValue(prompt))));
+        var appMade = new Option<bool>("--confirm-app-made") { Description = "Allow a backup from the app-made folder, which the app itself wrote." };
+        var command = new Command("restore", "Replace an app's database with the contents of a backup.") { app, backup, prompt, appMade };
+        command.SetAction(parsed => run(new RestoreOptions(AppId.Parse(parsed.GetValue(app)!), parsed.GetValue(backup)!, parsed.GetValue(prompt), parsed.GetValue(appMade))));
         return command;
     }
 }

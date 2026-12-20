@@ -69,6 +69,9 @@ public static class SystemdUnits
             string.Empty,
             "[Service]",
             "Type=oneshot",
+            "NoNewPrivileges=true",
+            "ProtectHome=true",
+            "PrivateTmp=true",
             $"ExecStart={Quote(toolPath)} backup --all --reason nightly");
 
     public static string BackupTimer(string description) =>

@@ -25,6 +25,8 @@ case "${ID:-} ${ID_LIKE:-}" in
     *) fail "only Debian and Ubuntu are supported (found ${ID:-unknown})" ;;
 esac
 command -v apt-get >/dev/null 2>&1 || fail "apt-get not found"
+[ -r "$PAYLOAD_DIR/SHA256SUMS" ] || fail "the payload has no SHA256SUMS file"
+(cd "$PAYLOAD_DIR" && sha256sum --check --quiet SHA256SUMS) || fail "the payload does not match its SHA256SUMS; download it again"
 [ -x "$TOOL_SOURCE" ] || fail "the payload has no tool at $TOOL_SOURCE"
 
 export DEBIAN_FRONTEND=noninteractive

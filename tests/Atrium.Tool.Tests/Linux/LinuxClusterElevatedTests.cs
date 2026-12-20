@@ -233,6 +233,13 @@ public class LinuxClusterElevatedTests
             var file = Directory.EnumerateFiles(layout.Backups(app), "*.atrbak").Single();
             Sql("distillsvc", "delete from notes; insert into notes values (9, 'z')");
 
+            var appMadeFile = Path.Combine(layout.Backups(app), Atrium.Tool.Constants.AtriumPaths.AppMadeFolder, Path.GetFileName(file));
+            File.Copy(file, appMadeFile);
+            var refused = await Should.ThrowAsync<Atrium.Tool.Cli.AtriumToolException>(() => Atrium.Tool.Platform.Linux.LinuxRestoreComposition.Create(layout, _log.Factory, _log.Redactor)
+                .RunAsync(new Atrium.Tool.Restore.RestoreOptions(app, appMadeFile, false), null, CancellationToken.None));
+            refused.Message.ShouldContain("--confirm-app-made");
+            File.Delete(appMadeFile);
+
             await Atrium.Tool.Platform.Linux.LinuxRestoreComposition.Create(layout, _log.Factory, _log.Redactor)
                 .RunAsync(new Atrium.Tool.Restore.RestoreOptions(app, file, false), null, CancellationToken.None);
 
