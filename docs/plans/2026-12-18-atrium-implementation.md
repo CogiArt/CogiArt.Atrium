@@ -787,7 +787,11 @@ first and the finished file is header + body (two passes, extra disk only while 
   `rotate-recovery-key` (console only; key shown once, status turns 12 to 0, key not in registry), `backup-target`, `remove` (exit 4 with apps, data kept by default, `--delete-data` drops only
   the `19/atrium` cluster after the marker check, the distribution `main` cluster is untouched). Bug found by the remove test and fixed: ensure after a keep-data removal had created a new
   installation id and refused the existing cluster; it now re-uses id, port, backup settings and recovery-key state from the removed registry.
-  **Still open on Linux:** Stt in the Linux payload and `install.sh` (`stt/Klacks.Stt` + `stt-version.txt` under the program folder), arm64 Stt build, a CI job that runs the spec §10 cases end to end through
+  **Linux payload + end-to-end (CI 50572505693 green):** `scripts/save-atrium-payload-linux.sh <rid> <ver> <out>` builds tool + pinned Stt (commit-checked) + `install.sh`; install.sh copies `stt/` to
+  `/usr/lib/atrium/stt`. CI job `linux-install` installs the payload on Ubuntu and drives the installed CLI: status, register-app, backup, restore (row count checked), unregister --delete-data, remove --delete-data;
+  the arm64 payload is only built. Found and fixed on the way: status never asked the speech service (always "unhealthy"), and delete-data failed after a restore because the `_prerestore_` copy still depended on the role
+  (also fixed for Windows).
+  **Still open on Linux (old line, payload part done):** Stt in the Linux payload and `install.sh` (`stt/Klacks.Stt` + `stt-version.txt` under the program folder), arm64 Stt build, a CI job that runs the spec §10 cases end to end through
   the installed CLI (5.4), the Hostinger manual run (PC 1), restore from `app-made` confirmation and service hardening (see review list).
   **Next slices (not done):** models on Linux, `atrium-speech.service`, key-ring per app (5.5 rest), Hostinger manual run via PC 1, (env file 0640 `root:<app group>`, peer line per app), 5.2a (`FileModeProtector` only after `/etc/atrium/admin` 0700 + 0600 keys are enforced),
   backup/restore/status on Linux, `atrium-speech.service`, 5.5 (two apps on one server), the Hostinger manual run via PC 1.
