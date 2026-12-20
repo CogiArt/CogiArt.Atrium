@@ -1,0 +1,54 @@
+# Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+#
+# Atrium compose fragment: one PostgreSQL 19 and one speech service for all apps of this compose project. Nothing is published to the
+# host; apps reach the services on the compose network. An app compose includes this file:
+#   include:
+#     - path: atrium/compose.atrium.yaml
+# Secrets are files you create once (mode 0400): atrium-admin (PostgreSQL superuser password), atrium-speech-admin (speech admin key).
+# State of this slice: the services start; the provision, backup and restore one-shot jobs of the Atrium tool are not written yet.
+
+name: atrium
+
+services:
+  atrium-postgres:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/atrium-admin
+    secrets:
+      - atrium-admin
+    volumes:
+      - atrium-pgdata:/var/lib/postgresql
+    networks:
+      - atrium
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  atrium-speech:
+    image: ghcr.io/heribertg/klacks-stt:1.3.0
+    restart: unless-stopped
+    environment:
+      Stt__ApiKeyFile: /run/secrets/atrium-speech-admin
+    secrets:
+      - atrium-speech-admin
+    volumes:
+      - atrium-stt-models:/models
+    networks:
+      - atrium
+
+secrets:
+  atrium-admin:
+    file: ./secrets/atrium-admin
+  atrium-speech-admin:
+    file: ./secrets/atrium-speech-admin
+
+volumes:
+  atrium-pgdata:
+  atrium-stt-models:
+
+networks:
+  atrium:
+    name: atrium

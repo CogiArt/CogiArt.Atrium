@@ -272,6 +272,31 @@ jobs:
           if ($registry.apps | Where-Object { $_.id -eq 'sampleapp' }) { throw 'sampleapp is still registered' }
           if (-not ($registry.retained | Where-Object { $_.app -eq 'sampleapp' -or $_.id -eq 'sampleapp' })) { throw "the data of sampleapp was not kept: $($registry.retained | ConvertTo-Json -Depth 4)" }
 
+  docker:
+    name: docker (image builds, compose fragment is valid)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -f docker/Dockerfile -t atrium:ci .
+      - name: Tool runs in the image (usage exit code 2) and pg_dump 19 is present
+        run: |
+          set +e
+          docker run --rm atrium:ci
+          code=$?
+          set -e
+          [ "$code" -eq 2 ] || { echo "expected exit 2, got $code"; exit 1; }
+          docker run --rm --entrypoint pg_dump atrium:ci --version | grep -q "(PostgreSQL) 19"
+      - name: Compose fragment parses
+        run: |
+          mkdir -p docker/secrets
+          printf 'x' > docker/secrets/atrium-admin
+          printf 'x' > docker/secrets/atrium-speech-admin
+          docker compose -f docker/compose.atrium.yaml config --quiet
+
   windows-elevated:
     name: windows-elevated (${{ matrix.rid }})
     strategy:
