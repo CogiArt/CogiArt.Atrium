@@ -28,7 +28,7 @@ public static class LinuxRegisterAppComposition
             host.Runner,
             TimeProvider.System,
             host.Factory.CreateLogger<LinuxRegisterAppService>())
-            .RunAsync(options.App, options.ServiceAccount, options.ServiceName, options.SecretsOut, CancellationToken.None).GetAwaiter().GetResult();
+            .RunAsync(options.App, options.ServiceAccount, options.ServiceName, options.SecretsOut, options.KeyringDir, CancellationToken.None).GetAwaiter().GetResult();
         return (int)AtriumExitCode.Ok;
     }
 }

@@ -307,6 +307,60 @@ public class LinuxClusterElevatedTests
         }
     }
 
+    [Test]
+    public async Task Key_rings_are_private_per_app_and_each_backup_holds_only_its_own()
+    {
+        var envFolder = "/etc/atrium-test-apps";
+        Directory.CreateDirectory(envFolder);
+        foreach (var user in new[] { "distillsvc", "penninosvc" })
+        {
+            _runner.Run("useradd", ["--system", "--no-create-home", "--shell", "/usr/sbin/nologin", user], Wait);
+        }
+
+        try
+        {
+            EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+            var service = RegisterService();
+            var distill = Atrium.Tool.Apps.AppId.Parse("distill");
+            var pennino = Atrium.Tool.Apps.AppId.Parse("pennino");
+            service.RunAsync(distill, "distillsvc", "distill", envFolder + "/distill.env", envFolder + "/distill-keys", CancellationToken.None).GetAwaiter().GetResult();
+            service.RunAsync(pennino, "penninosvc", "pennino", envFolder + "/pennino.env", envFolder + "/pennino-keys", CancellationToken.None).GetAwaiter().GetResult();
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() =>
+                service.RunAsync(pennino, "penninosvc", "pennino", envFolder + "/pennino.env", envFolder + "/distill-keys/inner", CancellationToken.None).GetAwaiter().GetResult())
+                .Message.ShouldContain("overlaps");
+
+            _runner.Run("runuser", ["-u", "distillsvc", "--", "sh", "-c", "echo distill-secret > " + envFolder + "/distill-keys/ring.key"], Wait);
+            _runner.Run("runuser", ["-u", "penninosvc", "--", "sh", "-c", "echo pennino-secret > " + envFolder + "/pennino-keys/ring.key"], Wait);
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "penninosvc", "--", "cat", envFolder + "/distill-keys/ring.key"], Wait))
+                .Message.ShouldContain("Permission denied");
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "distillsvc", "--", "ls", envFolder + "/pennino-keys"], Wait))
+                .Message.ShouldContain("Permission denied");
+
+            var layout = LinuxAtriumLayout.Production();
+            await Atrium.Tool.Platform.Linux.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunAsync(null, Atrium.Tool.Backup.BackupReasons.PreAppUpdate, CancellationToken.None);
+
+            foreach (var app in new[] { distill, pennino })
+            {
+                var file = Directory.EnumerateFiles(layout.Backups(app), "*.atrbak").Single();
+                var bytes = File.ReadAllBytes(file);
+                bytes.AsSpan().IndexOf("distill-secret"u8).ShouldBe(-1);
+                bytes.AsSpan().IndexOf("pennino-secret"u8).ShouldBe(-1);
+            }
+
+            UnregisterService().RunAsync(distill, false, CancellationToken.None).GetAwaiter().GetResult();
+            Directory.Exists(envFolder + "/pennino-keys").ShouldBeTrue();
+            _runner.Run("runuser", ["-u", "penninosvc", "--", "cat", envFolder + "/pennino-keys/ring.key"], Wait).Output.ShouldContain("pennino-secret");
+        }
+        finally
+        {
+            Directory.Delete(envFolder, true);
+            foreach (var user in new[] { "distillsvc", "penninosvc" })
+            {
+                TryRun("userdel", user);
+            }
+        }
+    }
+
     private LinuxUnregisterAppService UnregisterService()
     {
         var layout = LinuxAtriumLayout.Production();

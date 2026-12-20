@@ -47,7 +47,10 @@ public sealed partial class LinuxRegisterAppService(
     private static readonly string[] ReservedUsers = ["root", "postgres"];
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromMinutes(1);
 
-    public async Task RunAsync(AppId app, string osUser, string serviceName, string environmentFile, CancellationToken cancellationToken)
+    public Task RunAsync(AppId app, string osUser, string serviceName, string environmentFile, CancellationToken cancellationToken) =>
+        RunAsync(app, osUser, serviceName, environmentFile, keyringDir: null, cancellationToken);
+
+    public async Task RunAsync(AppId app, string osUser, string serviceName, string environmentFile, string? keyringDir, CancellationToken cancellationToken)
     {
         if (!OsUser().IsMatch(osUser) || !Path.IsPathFullyQualified(environmentFile) || serviceName.Any(char.IsControl))
         {
@@ -80,12 +83,22 @@ public sealed partial class LinuxRegisterAppService(
             throw new AtriumToolException(AtriumExitCode.Error, $"The OS user {osUser} belongs to another app; nothing was changed.");
         }
 
+        if (keyringDir is not null)
+        {
+            CheckKeyringFolder(app, keyringDir, registry, environmentFile);
+        }
+
         var admin = adminFactory(registry.Postgres.Port);
         await EnsureRoleAndDatabaseAsync(admin, role, database, cancellationToken).ConfigureAwait(false);
-        var apps = registry.Apps.Where(other => other != existing).Append(Entry(app, database, role, serviceName, osUser, environmentFile, existing)).ToList();
+        var apps = registry.Apps.Where(other => other != existing).Append(Entry(app, database, role, serviceName, osUser, environmentFile, existing, keyringDir)).ToList();
         provisioner.WriteAccessFiles(apps.Select(entry => (entry.ServiceAccount, entry.Role, entry.Database)).ToList());
         await admin.ExecuteAsync(ReloadSql, cancellationToken).ConfigureAwait(false);
         EnsureBackupFolders(app, group);
+        if (keyringDir is not null)
+        {
+            EnsureKeyringFolder(keyringDir, osUser, group);
+        }
+
         WriteEnvironmentFile(environmentFile, group, registry.Postgres.Port, database, role);
         store.Write(registry with { Apps = apps });
         logger.LogInformation("Registered app {App} for OS user {User}.", app.Value, osUser);
@@ -124,6 +137,28 @@ public sealed partial class LinuxRegisterAppService(
         }
     }
 
+    private void CheckKeyringFolder(AppId app, string keyringDir, AtriumRegistry registry, string environmentFile)
+    {
+        if (!Path.IsPathFullyQualified(keyringDir))
+        {
+            throw new AtriumToolException(AtriumExitCode.Usage, $"'{keyringDir}' is not an absolute path. Nothing was changed.");
+        }
+
+        var reserved = AppFolders.ForeignTo(app, registry.Apps, layout).Append(Path.GetDirectoryName(environmentFile)!);
+        if (FolderOverlap.FirstClash(keyringDir, reserved) is { } clash)
+        {
+            throw new AtriumToolException(AtriumExitCode.Error, $"The key ring folder '{keyringDir}' overlaps '{clash}'. Nothing was changed.");
+        }
+    }
+
+    private void EnsureKeyringFolder(string folder, string osUser, string group)
+    {
+        PathGuard.EnsureNoReparsePoint(folder);
+        Directory.CreateDirectory(folder);
+        File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        runner.Run("chown", [osUser + ":" + group, folder], CommandTimeout);
+    }
+
     private void EnsureBackupFolders(AppId app, string group)
     {
         var folder = layout.Backups(app);
@@ -153,7 +188,7 @@ public sealed partial class LinuxRegisterAppService(
         File.Move(partial, path, overwrite: true);
     }
 
-    private AppEntry Entry(AppId app, DatabaseName database, string role, string serviceName, string osUser, string environmentFile, AppEntry? existing) =>
+    private AppEntry Entry(AppId app, DatabaseName database, string role, string serviceName, string osUser, string environmentFile, AppEntry? existing, string? keyringDir) =>
         new(
             app.Value,
             existing?.Instance,
@@ -166,6 +201,7 @@ public sealed partial class LinuxRegisterAppService(
             existing?.Models ?? [],
             existing?.RegisteredAt ?? time.GetUtcNow(),
             existing?.AtriumMinVersion ?? DefaultAppVersion,
+            KeyringDir: keyringDir ?? existing?.KeyringDir,
             CredentialsDir: environmentFile);
 
     [GeneratedRegex(@"^[a-z_][a-z0-9_-]{0,31}\z", RegexOptions.CultureInvariant)]
