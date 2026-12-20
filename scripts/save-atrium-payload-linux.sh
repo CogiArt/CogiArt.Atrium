@@ -27,4 +27,4 @@ dotnet publish "$WORK/stt-source/Klacks.Stt/Klacks.Stt.csproj" -c Release -r "$R
 printf '%s' "$STT_VERSION" > "$OUT/stt/stt-version.txt"
 cp "$ROOT/installer/linux/install.sh" "$OUT/install.sh"
 chmod 0755 "$OUT/install.sh" "$OUT/tool/atrium"
-(cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+(cd "$OUT" && find . -type f -print0 | sort -z | xargs -0 sha256sum > "$WORK/SHA256SUMS" && mv "$WORK/SHA256SUMS" SHA256SUMS)
