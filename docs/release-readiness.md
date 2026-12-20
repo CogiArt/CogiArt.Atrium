@@ -16,18 +16,22 @@ Status 2026-12-20, written by the Atrium session on PC 2. No tag is set; tags ar
 
 Blocking for a release that apps can consume:
 
-1. **Task 2.7 versioning**: done in code. `register-app --atrium-min-version` (exit 13); `payload.json` carries `channel` (`dev` default, `release` for tag runs of the release workflow); a release payload refuses an intact installed copy of the same version with other files ("two different builds") and repairs a damaged one. Not done: CI tag-order check is in `release.yml`, but nothing tests the Windows `ensure` path of this end to end (unit tests only).
+1. **Task 2.7 versioning**: done in code. `register-app --atrium-min-version` (exit 13); `payload.json` carries `channel` (`dev` default, `release` for tag runs of the release workflow); a release payload refuses an intact installed copy of the same version with other files ("two different builds") and repairs a damaged one. The tag-order check lives in `release.yml` and has not run on a real tag. The release-channel rule is covered by unit tests only, not by a real elevated `ensure` with a release payload.
 2. **Release workflow** `release.yml` exists: tag `vX.Y.Z` (refused unless newer than every earlier tag) builds the four payloads (win-x64, win-arm64, linux-x64, linux-arm64) and opens a DRAFT pre-release; `workflow_dispatch` with a version is a dry run (run 50578992402 green on all four payloads). The draft-release job itself has never run (needs a tag).
-3. **P10.1/P10.2**: `installer/windows/Atrium.iss.inc` is proven by CI job `inno-silent` (windows-latest, elevated): a sample setup built from the real win-x64 payload installs with /VERYSILENT, registers the app, creates no recovery key, and its silent uninstaller unregisters it and keeps the data (retained entry). Found and fixed by it: the include ran before the payload was unpacked (now ssPostInstall), looked for the tool at an invented path (now read from the ARP entry), and register-app needs the parent of the secrets folder (created). Not proven: the interactive recovery-key prompt, the delete-data Yes path, models download, arm64 Windows.
+3. **P10.1/P10.2**: `installer/windows/Atrium.iss.inc` is proven by CI job `inno-silent` (windows-latest, elevated): a sample setup built from the real win-x64 payload installs with /VERYSILENT, registers the app, creates no recovery key, and its silent uninstaller unregisters it and keeps the data (retained entry). Found and fixed by it: the include ran before the payload was unpacked (now ssPostInstall), looked for the tool at an invented path (now read from the ARP entry), and register-app needs the parent of the secrets folder (created). Not proven: the interactive recovery-key prompt, the delete-data Yes path, models download, arm64 Windows; the owner steps for these are in `docs/owner-manual-tests.md`.
 4. **Linux arm64 run proof**: the linux-arm64 payload builds on a real arm64 runner, but `linux-install` runs x64 only. Windows arm64 has its elevated CI leg.
-5. **Owner-gated** (see plan P5): key helper window glance and Uninstall click on PC 1 (elevated); NuGet publish go; second backup copy on PC 2; Hostinger manual Linux run through PC 1.
+5. **Owner-gated** (nothing here is mine to do): Hostinger manual Linux run (via PC 1); key helper window glance and the Uninstall click (PC 1, elevated); NuGet publish go; P7 push go (Klacks.Common main untouched until then); the v0.1.0 tag go; second backup copy on PC 2.
 6. **Signing** is outside this repo (shared signing package with Distill). Unsigned Windows payloads must not be called a release.
 
 Not blocking for v0.1.0 but promised in the spec:
 
-- **P6 Docker**: slice 6.1a only. `docker/Dockerfile` (tool + PostgreSQL 19 client tools) builds and the tool answers in it; `docker/compose.atrium.yaml` (atrium-postgres, atrium-speech, secrets, no published ports) parses (CI job `docker`). The services were never started in CI, and the tool has no Docker mode yet: the provision, backup and restore one-shot jobs need a Docker platform composition (TCP admin connection with the password file, flock on the registry volume) that does not exist.
+- **P6 Docker**: slice 6.1a only, the rest is designed, not built (plan P6 lists the next slices). `docker/Dockerfile` (tool + PostgreSQL 19 client tools) builds and the tool answers in it; `docker/compose.atrium.yaml` (atrium-postgres, atrium-speech, secrets, no published ports) parses (CI job `docker`). The services were never started in CI, and the tool has no Docker mode yet: the provision, backup and restore one-shot jobs need a Docker platform composition (TCP admin connection with the password file, flock on the registry volume) that does not exist.
 - **P8 PostgreSQL major upgrade**, **P9 Distill move guide**: not started. Until P8 exists, a future PG major cannot be rolled out by Atrium.
 - **P7 Klacks.Common client**: owner decides on the push; nothing in Atrium depends on it, but no app can consume Atrium without it.
+
+## Exit codes (tool)
+
+0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer Atrium kept, 6 old Distill structure, 7 port problem, 8 PostgreSQL or speech service unhealthy, 9 recovery key mismatch, 10 restore verification failed, 11 registered but models not installed, 12 status only: healthy but no recovery key yet, **13 installed Atrium older than the app's `--atrium-min-version`**.
 
 ## Known gaps in what exists
 
@@ -39,4 +43,4 @@ Not blocking for v0.1.0 but promised in the spec:
 
 ## Proposed order
 
-Task 2.7 rest → P10.1/P10.2 (payload zips already come from the release workflow) → arm64 runner proof → owner-gated items → tag (owner).
+Owner manual tests (`docs/owner-manual-tests.md`) → arm64 Linux run proof → owner-gated items → signing → tag (owner). Docker, P8 and P9 can follow v0.1.0.

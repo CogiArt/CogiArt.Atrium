@@ -791,13 +791,14 @@ first and the finished file is header + body (two passes, extra disk only while 
   `/usr/lib/atrium/stt`. CI job `linux-install` installs the payload on Ubuntu and drives the installed CLI: status, register-app, backup, restore (row count checked), unregister --delete-data, remove --delete-data;
   the arm64 payload is only built. Found and fixed on the way: status never asked the speech service (always "unhealthy"), and delete-data failed after a restore because the `_prerestore_` copy still depended on the role
   (also fixed for Windows).
-  **Still open on Linux (old line, payload part done):** Stt in the Linux payload and `install.sh` (`stt/Klacks.Stt` + `stt-version.txt` under the program folder), arm64 Stt build, a CI job that runs the spec §10 cases end to end through
-  the installed CLI (5.4), the Hostinger manual run (PC 1), restore from `app-made` confirmation and service hardening (see review list).
-  **Next slices (not done):** models on Linux, `atrium-speech.service`, key-ring per app (5.5 rest), Hostinger manual run via PC 1, (env file 0640 `root:<app group>`, peer line per app), 5.2a (`FileModeProtector` only after `/etc/atrium/admin` 0700 + 0600 keys are enforced),
-  backup/restore/status on Linux, `atrium-speech.service`, 5.5 (two apps on one server), the Hostinger manual run via PC 1.
-- **Done P5:** CI `linux` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
+  **Review items status 2026-12-20:** done: compositions in `Platform/Linux/`, `app-made` needs `--confirm-app-made`, backup unit hardened, payload checksum in `install.sh`. Open: restored key-ring folders become root-owned;
+  `RestoreMode`/`PgConnectionStyle` are flags, not strategies; registry stays 0644 on purpose (apps read it, no secrets). Open on Linux otherwise: arm64 run proof, real model download, the Hostinger manual run (PC 1),
+  rotate-recovery-key/backup-target/remove are done (see slice log above); `lock-probe` and the key helper do not exist on Linux (not needed).
+- **Done P5:** CI `linux-elevated` and `linux-install` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
 
 ## P6 Docker (W9; size M) — tier D only
+
+**Status 2026-12-20: 6.1a built (image + compose fragment, CI job `docker`); everything else designed, not built.** The tool has no Docker platform composition yet: a TCP admin connection with the password file, `flock` on a file in the registry volume, no systemd, and one-shot provision/backup/restore jobs on top. That is several slices (6.1b composition and provision, 6.1c backup job, 6.2 restore path unit, 6.3 CI job that starts the services); start with 6.1b.
 
 - **6.1** (M, D, **[SEC]**: secrets, mounts) `docker/Dockerfile` image `atrium` (tool + PG 19 client tools; speech runs from the Klacks.Stt image pinned by
   `pins/stt-version`, not from this image); `docker/compose.atrium.yaml` fragment: `atrium-postgres` (`POSTGRES_PASSWORD_FILE`), `atrium-speech`, one-shot
