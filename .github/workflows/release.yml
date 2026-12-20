@@ -152,6 +152,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Collect the payloads
         env:
           GH_TOKEN: ${{ github.token }}
@@ -161,6 +164,7 @@ jobs:
           set -eu
           mkdir -p dist
           gh run download "$RUN_ID" --repo "$REPO" --dir dist
+          cp installer/windows/Atrium.iss.inc dist/Atrium.iss.inc
           find dist -type f
       - name: Open a draft pre-release
         env:
@@ -170,5 +174,5 @@ jobs:
         run: |
           set -eu
           gh release create "$TAG" --repo "$REPO" --draft --prerelease --title "Atrium $TAG (unsigned, draft)" \
-            --notes "Payloads for win-x64, win-arm64, linux-x64 and linux-arm64. The Windows files are not signed. Not published until a person reviews and publishes this draft." \
+            --notes "Payloads for win-x64, win-arm64, linux-x64 and linux-arm64, and Atrium.iss.inc for app setups. The Windows files are not signed. Not published until a person reviews and publishes this draft." \
             $(find dist -type f)

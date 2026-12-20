@@ -18,7 +18,7 @@ Blocking for a release that apps can consume:
 
 1. **Task 2.7 versioning, rest**: `register-app --atrium-min-version` is done (exit 13, because 11 is "models not installed"). Missing: `channel` dev/release in `payload.json` and the same-version rule (an intact release copy with other hashes is refused).
 2. **Release workflow** `release.yml` exists: tag `vX.Y.Z` (refused unless newer than every earlier tag) builds the four payloads (win-x64, win-arm64, linux-x64, linux-arm64) and opens a DRAFT pre-release; `workflow_dispatch` with a version is a dry run (run 50578992402 green on all four payloads). The draft-release job itself has never run (needs a tag).
-3. **P10.2** release artifacts `atrium-payload-<rid>.zip` and `Atrium.iss.inc`, and **P10.1** the Inno include with the recovery-key page. Not started.
+3. **P10.1/P10.2**: `installer/windows/Atrium.iss.inc` exists and a sample setup compiles with ISCC in CI (job `inno-include`); the draft release attaches it. Never run for real: no silent install/uninstall of a dummy service yet, no run of the recovery-key prompt (it uses the tool's console, not a wizard page).
 4. **Linux arm64 run proof**: the linux-arm64 payload builds on a real arm64 runner, but `linux-install` runs x64 only. Windows arm64 has its elevated CI leg.
 5. **Owner-gated** (see plan P5): key helper window glance and Uninstall click on PC 1 (elevated); NuGet publish go; second backup copy on PC 2; Hostinger manual Linux run through PC 1.
 6. **Signing** is outside this repo (shared signing package with Distill). Unsigned Windows payloads must not be called a release.
