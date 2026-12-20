@@ -122,7 +122,7 @@ public static class Program
     private static int Status(StatusOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsStatusComposition.Run(options, log, Console.Out)
-            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+            : LinuxStatusComposition.Run(options, log, Console.Out);
 
     private static int Ensure(EnsureOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()

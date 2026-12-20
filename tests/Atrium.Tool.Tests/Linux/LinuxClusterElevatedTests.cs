@@ -247,6 +247,21 @@ public class LinuxClusterElevatedTests
         }
     }
 
+    [Test]
+    public void Status_reports_the_cluster_as_answering_for_any_user_and_exit_8_when_it_is_stopped()
+    {
+        EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+        var options = new Atrium.Tool.Status.StatusOptions(true, true);
+
+        using var log = new Atrium.Tool.Logging.AtriumLog(new Atrium.Tool.Logging.SecretRedactor(), [], TimeProvider.System);
+        var output = new StringWriter();
+        Atrium.Tool.Status.LinuxStatusComposition.Run(options, log, output).ShouldBe(0);
+        output.ToString().ShouldContain("\"healthy\"");
+
+        TryRun("systemctl", "stop", AtriumNames.PostgresUnitName);
+        Atrium.Tool.Status.LinuxStatusComposition.Run(options, log, new StringWriter()).ShouldBe((int)AtriumExitCode.Unhealthy);
+    }
+
     private void Sql(string osUser, string sql) => Psql(osUser, "distill", "distill", sql);
 
     private string Psql(string osUser, string role, string database, string sql) =>
