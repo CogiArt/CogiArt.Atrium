@@ -82,7 +82,7 @@ public static class Program
     private static int UnregisterApp(AppId app, bool deleteData, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsUnregisterAppComposition.Run(app, deleteData, log.Redactor, Console.Error)
-            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+            : LinuxEnsureComposition.UnregisterApp(app, deleteData, log.Redactor, Console.Error);
 
     private static int Models(ModelsOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()

@@ -2,6 +2,7 @@
 
 using System.Reflection;
 using System.Runtime.Versioning;
+using Atrium.Tool.Backup;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Ensure;
@@ -75,6 +76,30 @@ public static class LinuxEnsureComposition
             TimeProvider.System,
             factory.CreateLogger<LinuxRegisterAppService>())
             .RunAsync(options.App, options.ServiceAccount, options.ServiceName, options.SecretsOut, CancellationToken.None).GetAwaiter().GetResult();
+        return (int)AtriumExitCode.Ok;
+    }
+
+    public static int UnregisterApp(AppId app, bool deleteData, SecretRedactor redactor, TextWriter error)
+    {
+        if (!Environment.IsPrivilegedProcess)
+        {
+            throw new AtriumToolException(AtriumExitCode.Error, "atrium unregister-app needs root; nothing was changed.");
+        }
+
+        var layout = LinuxAtriumLayout.Production();
+        using var log = new AtriumLog(redactor, [new TextWriterLogSink(error), new FileLogSink(layout.Logs)], TimeProvider.System);
+        var factory = new AtriumLoggerFactory(log);
+        var runner = new ProcessRunner(factory.CreateLogger<ProcessRunner>());
+        var systemd = new SystemdManager(runner, SystemdManager.ProductionUnitFolder);
+        new LinuxUnregisterAppService(
+            new LinuxProvisioningLock(layout.LockFile),
+            new RegistryStore(layout.Root, factory.CreateLogger<RegistryStore>()),
+            port => new SocketPostgresAdmin(port),
+            new LinuxClusterProvisioner(layout, runner, systemd, TimeProvider.System, factory.CreateLogger<LinuxClusterProvisioner>()),
+            TimeProvider.System,
+            factory.CreateLogger<LinuxUnregisterAppService>(),
+            (registry, id, token) => LinuxBackupComposition.Create(layout, factory, redactor).RunWithRegistryAsync(registry, [id], BackupReasons.PreDelete, token))
+            .RunAsync(app, deleteData, CancellationToken.None).GetAwaiter().GetResult();
         return (int)AtriumExitCode.Ok;
     }
 

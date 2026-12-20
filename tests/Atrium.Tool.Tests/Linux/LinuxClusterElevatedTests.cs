@@ -262,6 +262,64 @@ public class LinuxClusterElevatedTests
         Atrium.Tool.Status.LinuxStatusComposition.Run(options, log, new StringWriter()).ShouldBe((int)AtriumExitCode.Unhealthy);
     }
 
+    [Test]
+    public void Unregistering_one_app_keeps_the_other_running_and_retains_or_deletes_the_data()
+    {
+        var envFolder = "/etc/atrium-test-apps";
+        Directory.CreateDirectory(envFolder);
+        foreach (var user in new[] { "distillsvc", "penninosvc" })
+        {
+            _runner.Run("useradd", ["--system", "--no-create-home", "--shell", "/usr/sbin/nologin", user], Wait);
+        }
+
+        try
+        {
+            EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+            var service = RegisterService();
+            var distill = Atrium.Tool.Apps.AppId.Parse("distill");
+            var pennino = Atrium.Tool.Apps.AppId.Parse("pennino");
+            service.RunAsync(distill, "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
+            service.RunAsync(pennino, "penninosvc", "pennino", envFolder + "/pennino.env", CancellationToken.None).GetAwaiter().GetResult();
+            Psql("penninosvc", "pennino", "pennino", "create table t(id int); insert into t values (1)");
+
+            UnregisterService().RunAsync(distill, false, CancellationToken.None).GetAwaiter().GetResult();
+
+            Psql("penninosvc", "pennino", "pennino", "select count(*) from t").ShouldBe("1");
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("distillsvc", "distill", "distill", "select 1")).Message.ShouldContain("FATAL");
+            File.Exists(envFolder + "/distill.env").ShouldBeFalse();
+            File.Exists(envFolder + "/pennino.env").ShouldBeTrue();
+            var retained = _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select datname from pg_database where datname like 'distill\\_retained\\_%'"], Wait).Output.Trim();
+            retained.ShouldNotBeEmpty();
+
+            UnregisterService().RunAsync(pennino, true, CancellationToken.None).GetAwaiter().GetResult();
+
+            _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select count(*) from pg_database where datname = 'pennino'"], Wait).Output.Trim().ShouldBe("0");
+            _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select count(*) from pg_roles where rolname = 'pennino'"], Wait).Output.Trim().ShouldBe("0");
+            Directory.Exists(LinuxAtriumLayout.Production().Backups(pennino)).ShouldBeTrue();
+        }
+        finally
+        {
+            Directory.Delete(envFolder, true);
+            foreach (var user in new[] { "distillsvc", "penninosvc" })
+            {
+                TryRun("userdel", user);
+            }
+        }
+    }
+
+    private LinuxUnregisterAppService UnregisterService()
+    {
+        var layout = LinuxAtriumLayout.Production();
+        return new LinuxUnregisterAppService(
+            new Atrium.Tool.Locking.LinuxProvisioningLock(layout.LockFile),
+            new Atrium.Tool.Registry.RegistryStore(layout.Root, _log.For<Atrium.Tool.Registry.RegistryStore>()),
+            port => new SocketPostgresAdmin(port),
+            new LinuxClusterProvisioner(layout, _runner, _systemd, TimeProvider.System, _log.For<LinuxClusterProvisioner>()),
+            TimeProvider.System,
+            _log.For<LinuxUnregisterAppService>(),
+            (registry, id, token) => Atrium.Tool.Apps.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunWithRegistryAsync(registry, [id], Atrium.Tool.Backup.BackupReasons.PreDelete, token));
+    }
+
     private void Sql(string osUser, string sql) => Psql(osUser, "distill", "distill", sql);
 
     private string Psql(string osUser, string role, string database, string sql) =>
