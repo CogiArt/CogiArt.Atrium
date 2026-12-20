@@ -12,6 +12,7 @@
 ;   AtriumMinVersion      oldest Atrium the app accepts (X.Y.Z)
 ;   AtriumAppVersion      version of the app being installed
 ;
+; The folder above AtriumSecretsOut is created if it is missing (the tool needs it to exist).
 ; The app calls AtriumInstall from CurStepChanged(ssPostInstall) and AtriumUninstall from CurUninstallStepChanged(usUninstall), and
 ; AtriumUninstallInit from InitializeUninstall. Everything runs elevated and waits for the tool. A silent setup never creates the
 ; recovery key; an interactive one offers it and the tool shows the key in its own console window (type the last group back).
@@ -134,6 +135,7 @@ begin
     if SuppressibleMsgBox(AtriumExitMessage(Code), mbCriticalError, MB_OK, IDOK) = IDOK then;
     RaiseException(AtriumExitMessage(Code));
   end;
+  ForceDirectories(ExtractFileDir(ExpandConstant('{#AtriumSecretsOut}')));
   if (not AtriumRun(AtriumInstalledToolPath, AtriumRegisterParameters, SW_HIDE, Code)) or AtriumFailed(Code) then
   begin
     if SuppressibleMsgBox(AtriumExitMessage(Code), mbCriticalError, MB_OK, IDOK) = IDOK then;
