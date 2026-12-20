@@ -48,7 +48,7 @@ public static class SystemdUnits
             string.Empty,
             "[Service]",
             $"User={AtriumNames.SpeechUser}",
-            $"WorkingDirectory={Quote(workingDirectory)}",
+            $"WorkingDirectory={Quote(workingDirectory).Trim('"')}",
             $"EnvironmentFile={Quote(Slash(adminFolder, SpeechEnvironmentFile))}",
             $"ExecStart={Quote(sttExecutable)}",
             "Restart=on-failure",
