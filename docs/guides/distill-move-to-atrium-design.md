@@ -6,6 +6,8 @@ description (`server-setup.sh`, `distill-api`, `distill-stt`, `19/main`, peer au
 
 Source of truth for the final guide: this file becomes `docs/guides/distill-move-to-atrium.md` after the rehearsal, with timings and row counts.
 
+Owner decision open: copy models vs re-download (P9-c/d parked until then).
+
 ## What stays and what moves
 
 | Thing | Today (per spec) | After |

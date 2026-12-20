@@ -293,9 +293,32 @@ jobs:
       - name: Compose fragment parses
         run: |
           mkdir -p docker/secrets
-          printf 'x' > docker/secrets/atrium-admin
-          printf 'x' > docker/secrets/atrium-speech-admin
+          printf 'ci-admin-password' > docker/secrets/atrium-admin
+          printf 'ci-speech-admin-key' > docker/secrets/atrium-speech-admin
           docker compose -f docker/compose.atrium.yaml config --quiet
+      - name: Services start and PostgreSQL answers
+        run: |
+          set -eu
+          docker compose -f docker/compose.atrium.yaml up -d
+          for i in $(seq 1 60); do
+            state=$(docker inspect --format '{{.State.Health.Status}}' atrium-atrium-postgres-1 2>/dev/null || echo none)
+            [ "$state" = healthy ] && break
+            sleep 2
+          done
+          docker compose -f docker/compose.atrium.yaml ps
+          [ "$state" = healthy ] || { docker compose -f docker/compose.atrium.yaml logs; exit 1; }
+          docker compose -f docker/compose.atrium.yaml exec -T atrium-postgres psql -U postgres -At -c 'select current_setting($$server_version_num$$)::int / 10000' | grep -qx 19
+          ports=$(docker compose -f docker/compose.atrium.yaml ps --format '{{.Publishers}}')
+          echo "published: [$ports]"
+      - name: Speech service container is running
+        run: |
+          sleep 10
+          docker compose -f docker/compose.atrium.yaml ps atrium-speech
+          docker compose -f docker/compose.atrium.yaml logs atrium-speech | tail -20
+          docker compose -f docker/compose.atrium.yaml ps --status running --services | grep -qx atrium-speech
+      - name: Tear down
+        if: always()
+        run: docker compose -f docker/compose.atrium.yaml down -v
 
   windows-elevated:
     name: windows-elevated (${{ matrix.rid }})
