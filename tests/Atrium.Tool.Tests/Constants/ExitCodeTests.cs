@@ -24,15 +24,16 @@ public class ExitCodeTests
     [TestCase(AtriumExitCode.RestoreVerificationFailed, 10)]
     [TestCase(AtriumExitCode.ModelsNotInstalled, 11)]
     [TestCase(AtriumExitCode.RecoveryKeyMissing, 12)]
+    [TestCase(AtriumExitCode.AtriumTooOld, 13)]
     public void Exit_codes_match_spec(AtriumExitCode code, int expected)
     {
         ((int)code).ShouldBe(expected);
     }
 
     [Test]
-    public void Spec_defines_exactly_thirteen_exit_codes()
+    public void Exit_codes_are_the_spec_codes_plus_atrium_too_old()
     {
-        Enum.GetValues<AtriumExitCode>().Length.ShouldBe(13);
+        Enum.GetValues<AtriumExitCode>().Length.ShouldBe(14);
     }
 
     [Test]

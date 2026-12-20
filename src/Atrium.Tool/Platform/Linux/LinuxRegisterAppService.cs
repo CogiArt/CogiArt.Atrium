@@ -55,6 +55,9 @@ public sealed partial class LinuxRegisterAppService(
         RunAsync(app, osUser, serviceName, environmentFile, keyringDir: null, cancellationToken);
 
     public async Task RunAsync(AppId app, string osUser, string serviceName, string environmentFile, string? keyringDir, CancellationToken cancellationToken)
+        => await RunAsync(app, osUser, serviceName, environmentFile, keyringDir, null, null, cancellationToken).ConfigureAwait(false);
+
+    public async Task RunAsync(AppId app, string osUser, string serviceName, string environmentFile, string? keyringDir, string? appVersion, string? atriumMinVersion, CancellationToken cancellationToken)
     {
         if (!OsUser().IsMatch(osUser) || !Path.IsPathFullyQualified(environmentFile) || serviceName.Any(char.IsControl))
         {
@@ -68,6 +71,7 @@ public sealed partial class LinuxRegisterAppService(
             throw new AtriumToolException(AtriumExitCode.Error, "Atrium is not installed on this computer; run atrium ensure first. Nothing was changed.");
         }
 
+        AtriumMinVersion.Require(atriumMinVersion, registry.AtriumVersion);
         if (ReservedUsers.Contains(osUser))
         {
             throw new AtriumToolException(AtriumExitCode.Usage, $"The OS user {osUser} cannot be an app account. Nothing was changed.");
@@ -94,7 +98,7 @@ public sealed partial class LinuxRegisterAppService(
 
         var admin = adminFactory(registry.Postgres.Port);
         await EnsureRoleAndDatabaseAsync(admin, role, database, cancellationToken).ConfigureAwait(false);
-        var apps = registry.Apps.Where(other => other != existing).Append(Entry(app, database, role, serviceName, osUser, environmentFile, existing, keyringDir)).ToList();
+        var apps = registry.Apps.Where(other => other != existing).Append(Entry(app, database, role, serviceName, osUser, environmentFile, existing, keyringDir, appVersion, atriumMinVersion)).ToList();
         provisioner.WriteAccessFiles(apps.Select(entry => (entry.ServiceAccount, entry.Role, entry.Database)).ToList());
         await admin.ExecuteAsync(ReloadSql, cancellationToken).ConfigureAwait(false);
         EnsureBackupFolders(app, group);
@@ -215,11 +219,11 @@ public sealed partial class LinuxRegisterAppService(
         File.Move(partial, path, overwrite: true);
     }
 
-    private AppEntry Entry(AppId app, DatabaseName database, string role, string serviceName, string osUser, string environmentFile, AppEntry? existing, string? keyringDir) =>
+    private AppEntry Entry(AppId app, DatabaseName database, string role, string serviceName, string osUser, string environmentFile, AppEntry? existing, string? keyringDir, string? appVersion, string? atriumMinVersion) =>
         new(
             app.Value,
             existing?.Instance,
-            existing?.AppVersion ?? DefaultAppVersion,
+            appVersion ?? existing?.AppVersion ?? DefaultAppVersion,
             database.Value,
             role,
             serviceName,
@@ -227,7 +231,7 @@ public sealed partial class LinuxRegisterAppService(
             app.Value,
             existing?.Models ?? [],
             existing?.RegisteredAt ?? time.GetUtcNow(),
-            existing?.AtriumMinVersion ?? DefaultAppVersion,
+            atriumMinVersion ?? existing?.AtriumMinVersion ?? DefaultAppVersion,
             KeyringDir: keyringDir ?? existing?.KeyringDir,
             CredentialsDir: environmentFile);
 

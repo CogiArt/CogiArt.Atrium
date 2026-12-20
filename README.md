@@ -36,7 +36,7 @@ distribution's `main` cluster. Run again at any time to update or repair.
   app's database, role and secrets folder (key-per-file). `--models a,b` records the speech models the app needs and downloads them
   after the registration (several hundred MB each; `--no-model-download` records only). Without `--models` nothing is downloaded and a
   registered app keeps the models it has. Exit 11: the app is registered but a model could not be installed; repeat `register-app` or
-  run `atrium models add`. An app id with `_` is refused while speech is installed (the speech client name has no `_`).
+  run `atrium models add`. `--atrium-min-version X.Y.Z`: the oldest Atrium the app accepts; exit 13 and nothing changed when the installed one is older. An app id with `_` is refused while speech is installed (the speech client name has no `_`).
 - `atrium models add|remove --app <id> --model <id>`: change the speech models an app needs. `add` installs the model through the speech
   service (admin token, never an app key); `remove` deletes the model folder when no registered app needs it any more. Models are
   `parakeet-tdt-0.6b-v3-int8`, `ribbon-1-int8` and `supertonic-3-int8`.

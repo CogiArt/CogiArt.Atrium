@@ -58,6 +58,7 @@ public sealed partial class RegisterAppService(
             throw new AtriumToolException(AtriumExitCode.Error, "Atrium is not installed on this computer; run atrium ensure first. Nothing was changed.");
         }
 
+        AtriumMinVersion.Require(options.AtriumMinVersion, registry.AtriumVersion);
         var app = options.App;
         var database = options.Database ?? DatabaseName.From(app);
         var existing = registry.Apps.FirstOrDefault(entry => string.Equals(entry.Id, app.Value, StringComparison.Ordinal));
@@ -230,7 +231,7 @@ public sealed partial class RegisterAppService(
         SttClient: options.App.Value,
         Models: options.Models ?? existing?.Models ?? [],
         RegisteredAt: existing?.RegisteredAt ?? time.GetUtcNow(),
-        AtriumMinVersion: existing?.AtriumMinVersion ?? registry.AtriumVersion,
+        AtriumMinVersion: options.AtriumMinVersion ?? existing?.AtriumMinVersion ?? registry.AtriumVersion,
         KeyringDir: options.KeyringDir,
         KeyringCertFile: options.KeyringCertFile,
         KeyringCertPasswordFile: options.KeyringCertPasswordFile,

@@ -33,10 +33,11 @@ public static class RegisterAppCommand
         var keyringPassword = new Option<string?>("--keyring-cert-password-file") { Description = "File holding the certificate password." };
         var appVersion = new Option<string?>("--app-version") { Description = "Version of the app being installed." };
         var noDownload = new Option<bool>("--no-model-download") { Description = "Record the models but download nothing." };
+        var minVersion = new Option<string?>("--atrium-min-version") { Description = "Oldest Atrium version the app accepts (exit 13 when the installed one is older)." };
         var rotate = new Option<bool>("--rotate-password") { Description = "Set a new database password." };
         var command = new Command(Name, "Create or repair an app's database, role, secrets and registry entry.")
         {
-            app, account, service, secretsOut, models, database, keyringDir, keyringCert, keyringPassword, appVersion, noDownload, rotate,
+            app, account, service, secretsOut, models, database, keyringDir, keyringCert, keyringPassword, appVersion, noDownload, rotate, minVersion,
         };
         command.SetAction(parsed => run(new RegisterAppOptions(
             AppId.Parse(parsed.GetValue(app)!),
@@ -50,7 +51,8 @@ public static class RegisterAppCommand
             parsed.GetValue(keyringPassword),
             parsed.GetValue(appVersion),
             parsed.GetValue(rotate),
-            parsed.GetValue(noDownload))));
+            parsed.GetValue(noDownload),
+            parsed.GetValue(minVersion))));
         return command;
     }
 }

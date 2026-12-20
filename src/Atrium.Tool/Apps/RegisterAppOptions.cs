@@ -14,6 +14,7 @@ namespace Atrium.Tool.Apps;
 /// <param name="KeyringDir">The app's key ring folder, included in its backups.</param>
 /// <param name="KeyringCertFile">The key ring certificate file.</param>
 /// <param name="KeyringCertPasswordFile">File holding the certificate password; never the password itself.</param>
+/// <param name="AtriumMinVersion">Oldest Atrium the app accepts; registration stops with exit 13 when the installed one is older.</param>
 /// <param name="AppVersion">Version of the app being installed.</param>
 /// <param name="NoModelDownload">Record the models but download nothing.</param>
 /// <param name="RotatePassword">Set a new database password even when the app keeps a working one.</param>
@@ -29,4 +30,5 @@ public sealed record RegisterAppOptions(
     string? KeyringCertPasswordFile = null,
     string? AppVersion = null,
     bool RotatePassword = false,
-    bool NoModelDownload = false);
+    bool NoModelDownload = false,
+    string? AtriumMinVersion = null);

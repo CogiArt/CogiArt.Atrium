@@ -476,7 +476,7 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
   intact copy with different files is refused (exit 1), so two builds never share a version on a customer machine. `dev` payloads
   replace it, which keeps CI and trial installs working.
 - Apps pin a minimum Atrium version: their installer bundles a payload at least that new and passes
-  `register-app --atrium-min-version X.Y.Z` (stored as `atriumMinVersion`); an older installed Atrium → exit 11, nothing changed.
+  `register-app --atrium-min-version X.Y.Z` (stored as `atriumMinVersion`); an older installed Atrium → exit 13 (11 is taken by "models not installed"), nothing changed.
 
 ### 8.12 Per-platform thin installers (PC2-11)
 
