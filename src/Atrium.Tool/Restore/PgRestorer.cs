@@ -11,21 +11,24 @@ namespace Atrium.Tool.Restore;
 /// PGPASSWORD, never an argument; any non-zero exit throws.
 /// </summary>
 /// <param name="tools">Runs the tool.</param>
-public sealed class PgRestorer(ToolProcess tools) : IDatabaseRestorer
+public sealed class PgRestorer(ToolProcess tools, bool overSocketAsPostgres = false) : IDatabaseRestorer
 {
-    private const string RestoreTool = "pg_restore.exe";
+    private const string WindowsRestoreTool = "pg_restore.exe";
+    private const string LinuxRestoreTool = "pg_restore";
+    private const string SocketFolder = "/var/run/postgresql";
+    private const string SocketUser = "postgres";
     private const string PasswordVariable = "PGPASSWORD";
 
     public async Task RestoreAsync(PostgresSection postgres, string database, string appRole, string restorePassword, string dumpPath, CancellationToken cancellationToken)
     {
-        var tool = Path.Combine(postgres.BinDir ?? throw new InvalidOperationException("The registry has no PostgreSQL tool folder."), RestoreTool);
+        var tool = Path.Combine(postgres.BinDir ?? throw new InvalidOperationException("The registry has no PostgreSQL tool folder."), overSocketAsPostgres ? LinuxRestoreTool : WindowsRestoreTool);
         await tools.RunAsync(
             tool,
             [
-                "--no-owner", "--no-privileges", "--exit-on-error", "--no-password", $"--role={appRole}", $"--host={AtriumDefaults.LoopbackAddress}",
-                $"--port={postgres.Port}", $"--username={AtriumNames.RestoreRole}", $"--dbname={database}", dumpPath,
+                "--no-owner", "--no-privileges", "--exit-on-error", "--no-password", $"--role={appRole}", $"--host={(overSocketAsPostgres ? SocketFolder : AtriumDefaults.LoopbackAddress)}",
+                $"--port={postgres.Port}", $"--username={(overSocketAsPostgres ? SocketUser : AtriumNames.RestoreRole)}", $"--dbname={database}", dumpPath,
             ],
-            new Dictionary<string, string> { [PasswordVariable] = restorePassword },
+            overSocketAsPostgres ? new Dictionary<string, string>() : new Dictionary<string, string> { [PasswordVariable] = restorePassword },
             TimeSpan.FromHours(AtriumDefaults.DumpTimeoutHours),
             cancellationToken).ConfigureAwait(false);
     }

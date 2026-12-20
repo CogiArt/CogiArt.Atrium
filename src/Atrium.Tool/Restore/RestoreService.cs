@@ -40,6 +40,7 @@ namespace Atrium.Tool.Restore;
 /// <param name="redactor">Learns the temporary password.</param>
 /// <param name="time">Clock for the old database's name.</param>
 /// <param name="logger">Progress log.</param>
+/// <param name="mode">How the dump is loaded (Windows: temporary role; Linux: postgres by peer).</param>
 public sealed class RestoreService(
     AtriumLayout layout,
     IProvisioningLock provisioningLock,
@@ -51,8 +52,11 @@ public sealed class RestoreService(
     IDatabaseRestorer restorer,
     SecretRedactor redactor,
     TimeProvider time,
-    ILogger<RestoreService> logger)
+    ILogger<RestoreService> logger,
+    RestoreMode? mode = null)
 {
+    private readonly RestoreMode _mode = mode ?? RestoreMode.Windows;
+
     private const string WorkFolder = "restore-work";
     private const string RestoreSuffix = "_restore";
     private const string PreRestoreInfix = "_prerestore_";
@@ -106,8 +110,12 @@ public sealed class RestoreService(
         {
             var counts = ReadSections(backup, dumpPath, out var keyring, out var certificate);
             var restorePassword = PasswordGenerator.New(redactor);
-            var superuserPassword = SecretFile.Read(Path.Combine(layout.Admin, AtriumPaths.PgSuperuserFile));
-            redactor.Register(superuserPassword);
+            var superuserPassword = _mode.ReadSuperuserPassword(layout);
+            if (superuserPassword.Length > 0)
+            {
+                redactor.Register(superuserPassword);
+            }
+
             var superuser = adminFactory(registry.Postgres.Port, superuserPassword, NpgsqlPostgresAdmin.MaintenanceDatabase);
             await RestoreAndSwapAsync(registry, app, oldName, dumpPath, counts, restorePassword, superuser, superuserPassword, cancellationToken).ConfigureAwait(false);
             TryPutBackMissingFiles(app, keyring, certificate);
@@ -179,18 +187,26 @@ public sealed class RestoreService(
         try
         {
             await superuser.ExecuteAsync(RestoreSql.DropDatabase(restoreDb), cancellationToken).ConfigureAwait(false);
-            await superuser.ExecuteAsync(RestoreSql.DropRole, cancellationToken).ConfigureAwait(false);
+            if (_mode.UsesRestoreRole)
+            {
+                await superuser.ExecuteAsync(RestoreSql.DropRole, cancellationToken).ConfigureAwait(false);
+            }
+
             await superuser.ExecuteAsync(RestoreSql.CreateDatabase(restoreDb, app.Role), cancellationToken).ConfigureAwait(false);
             foreach (var sql in RestoreSql.Privileges(restoreDb, app.Role))
             {
                 await superuser.ExecuteAsync(sql, cancellationToken).ConfigureAwait(false);
             }
 
-            await superuser.ExecuteAsync(RestoreSql.CreateRole(ScramVerifier.Create(restorePassword)), cancellationToken).ConfigureAwait(false);
-            await superuser.ExecuteAsync(RestoreSql.GrantAppRole(app.Role), cancellationToken).ConfigureAwait(false);
-            await provisioner.ApplyAccessAsync(
-                dataDir, Databases(registry), cancellationToken,
-                [new HbaEntry(restoreDb, AtriumNames.RestoreRole), new HbaEntry(restoreDb, AtriumNames.AdminRole)]).ConfigureAwait(false);
+            if (_mode.UsesRestoreRole)
+            {
+                await superuser.ExecuteAsync(RestoreSql.CreateRole(ScramVerifier.Create(restorePassword)), cancellationToken).ConfigureAwait(false);
+                await superuser.ExecuteAsync(RestoreSql.GrantAppRole(app.Role), cancellationToken).ConfigureAwait(false);
+                await provisioner.ApplyAccessAsync(
+                    dataDir, Databases(registry), cancellationToken,
+                    [new HbaEntry(restoreDb, AtriumNames.RestoreRole), new HbaEntry(restoreDb, AtriumNames.AdminRole)]).ConfigureAwait(false);
+            }
+
             try
             {
                 await restorer.RestoreAsync(registry.Postgres, restoreDb, app.Role, restorePassword, dumpPath, cancellationToken).ConfigureAwait(false);
@@ -202,7 +218,11 @@ public sealed class RestoreService(
 
             await superuser.ExecuteAsync(RestoreSql.ResetDatabaseSettings(restoreDb), cancellationToken).ConfigureAwait(false);
             var restored = adminFactory(registry.Postgres.Port, superuserPassword, restoreDb);
-            await restored.ExecuteAsync(RestoreSql.ReassignOwned(app.Role), cancellationToken).ConfigureAwait(false);
+            if (_mode.UsesRestoreRole)
+            {
+                await restored.ExecuteAsync(RestoreSql.ReassignOwned(app.Role), cancellationToken).ConfigureAwait(false);
+            }
+
             await VerifyAsync(restored, counts, cancellationToken).ConfigureAwait(false);
             await SwapAsync(superuser, app.Database, restoreDb, oldName, cancellationToken).ConfigureAwait(false);
             swapped = true;
@@ -218,6 +238,11 @@ public sealed class RestoreService(
         if (!swapped)
         {
             await TryAsync(() => superuser.ExecuteAsync(RestoreSql.DropDatabase(restoreDb), CancellationToken.None), $"drop the database {restoreDb}").ConfigureAwait(false);
+        }
+
+        if (!_mode.UsesRestoreRole)
+        {
+            return;
         }
 
         await TryAsync(() => superuser.ExecuteAsync(RestoreSql.DropRole, CancellationToken.None), $"drop the role {AtriumNames.RestoreRole}").ConfigureAwait(false);

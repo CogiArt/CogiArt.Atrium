@@ -211,6 +211,42 @@ public class LinuxClusterElevatedTests
         }
     }
 
+    [Test]
+    public async Task Restore_puts_the_backed_up_rows_back_and_keeps_the_old_database()
+    {
+        var envFolder = "/etc/atrium-test-apps";
+        Directory.CreateDirectory(envFolder);
+        _runner.Run("useradd", ["--system", "--no-create-home", "--shell", "/usr/sbin/nologin", "distillsvc"], Wait);
+        try
+        {
+            EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+            var app = Atrium.Tool.Apps.AppId.Parse("distill");
+            RegisterService().RunAsync(app, "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
+            Sql("distillsvc", "create table notes(id int, body text); insert into notes values (1, 'a'), (2, 'b')");
+            var layout = LinuxAtriumLayout.Production();
+            await Atrium.Tool.Apps.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunAsync(null, Atrium.Tool.Backup.BackupReasons.PreAppUpdate, CancellationToken.None);
+            var file = Directory.EnumerateFiles(layout.Backups(app), "*.atrbak").Single();
+            Sql("distillsvc", "delete from notes; insert into notes values (9, 'z')");
+
+            await Atrium.Tool.Restore.LinuxRestoreComposition.Create(layout, _log.Factory, _log.Redactor)
+                .RunAsync(new Atrium.Tool.Restore.RestoreOptions(app, file, false), null, CancellationToken.None);
+
+            Psql("distillsvc", "distill", "distill", "select count(*) from notes where id in (1,2)").ShouldBe("2");
+            Psql("distillsvc", "distill", "distill", "select count(*) from notes where id = 9").ShouldBe("0");
+            _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select count(*) from pg_database where datname like 'distill\\_prerestore\\_%'"], Wait).Output.Trim().ShouldBe("1");
+        }
+        finally
+        {
+            Directory.Delete(envFolder, true);
+            TryRun("userdel", "distillsvc");
+        }
+    }
+
+    private void Sql(string osUser, string sql) => Psql(osUser, "distill", "distill", sql);
+
+    private string Psql(string osUser, string role, string database, string sql) =>
+        _runner.Run("runuser", ["-u", osUser, "--", "psql", "-h", Socket, "-p", "5580", "-U", role, "-d", database, "-At", "-c", sql], Wait).Output.Trim();
+
     private string Psql(string osUser, string role, string database)
     {
         var result = _runner.Run("runuser", ["-u", osUser, "--", "psql", "-h", Socket, "-p", "5580", "-U", role, "-d", database, "-At", "-c", "select 1"], Wait);

@@ -97,7 +97,7 @@ public static class Program
     private static int Restore(Atrium.Tool.Restore.RestoreOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? Atrium.Tool.Restore.WindowsRestoreComposition.Run(options, log.Redactor, Console.Error)
-            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+            : Atrium.Tool.Restore.LinuxRestoreComposition.Run(options, log.Redactor, Console.Error);
 
     private static int RotateRecoveryKey(AtriumLog log) =>
         OperatingSystem.IsWindows()
