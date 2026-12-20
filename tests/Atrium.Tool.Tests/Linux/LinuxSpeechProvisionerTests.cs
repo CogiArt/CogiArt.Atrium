@@ -49,7 +49,7 @@ public class LinuxSpeechProvisionerTests
     [Test]
     public async Task First_run_creates_the_user_files_unit_and_returns_the_service_section()
     {
-        _runner.Behaviour = (file, _) => file == "id" ? new ProcessResult(1, string.Empty, "no such user") : new ProcessResult(0, string.Empty, string.Empty);
+        _runner.Behaviour = (file, _) => file == "id" ? throw new AtriumToolException(AtriumExitCode.Error, "no such user") : new ProcessResult(0, string.Empty, string.Empty);
 
         var section = await Provisioner().EnsureAsync("/opt/atrium/stt/Klacks.Stt", "1.3.0", null, CancellationToken.None);
 

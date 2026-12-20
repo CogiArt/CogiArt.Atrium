@@ -409,11 +409,8 @@ public class LinuxClusterElevatedTests
         finally
         {
             TryRun("systemctl", "disable", "--now", "atrium-speech.service");
-            if (_systemd.UnitExists("atrium-speech.service"))
-            {
-                _systemd.RemoveUnit("atrium-speech.service");
-            }
-
+            File.Delete("/etc/systemd/system/atrium-speech.service");
+            TryRun("systemctl", "daemon-reload");
             TryRun("userdel", "atrium-speech");
             Directory.Delete(layout.ProgramBase, true);
             foreach (var folder in new[] { layout.Speech, layout.SttModels })
