@@ -9,6 +9,7 @@ Written by the Atrium session on PC 2 (OLDHOERBI). Main is `9446051` or later; C
 - **Exit codes:** 0-12 as before; new **13 `AtriumTooOld`** (`register-app --atrium-min-version`). Plan said 11, but 11 is "models not installed"; spec, README and tests follow 13.
 - **Release workflow `release.yml`:** tag `vX.Y.Z` (must be newer than all earlier tags) builds four payloads and opens a draft pre-release only. Dry run via dispatch built all four payloads (run 50578992402).
 - **Bugs found by the new tests and fixed:** ensure after a keep-data removal made a new install id and refused its own cluster; Linux status never asked the speech service; delete-data failed after a restore (the `_prerestore_` copy depended on the role; Windows too).
+- **P10.1/10.2 first slice:** `installer/windows/Atrium.iss.inc` (ensure, register-app, exit-code messages, optional recovery key through the tool's console, delete-data prompt default No) plus a sample setup that ISCC compiles in CI (job `inno-include`, green). The draft release attaches the include. Limits: compiled only, never run; no silent install/uninstall test with a dummy service; the recovery key is the tool's console window, not a wizard page.
 - Docs: `docs/release-readiness.md`, README Linux section, DevKnowledge `atrium/atrium-linux-native-2026-12-20.md`.
 
 ## Verified where
@@ -35,7 +36,7 @@ Written by the Atrium session on PC 2 (OLDHOERBI). Main is `9446051` or later; C
 ## Known and unfixed
 
 - Task 2.7 rest: no `channel` in `payload.json`, no same-version rule.
-- P10.1 (Inno include with the recovery-key page) and P10.2 not started. P6 Docker, P8 PG major upgrade, P9 Distill move guide not started.
+- P10.1/P10.2: include exists but was never executed (see above). P6 Docker, P8 PG major upgrade, P9 Distill move guide not started.
 - `release.yml` draft-release job has never run (needs a tag).
 - Linux: `models add` untested with a real download; no Debian or older-Ubuntu runner; restore does not yet put a missing key ring folder back with the right owner (restored folders end up root-owned).
 - Duplicated composition setup between Windows and Linux; `RestoreMode`/`PgConnectionStyle` are flags, not strategies.
