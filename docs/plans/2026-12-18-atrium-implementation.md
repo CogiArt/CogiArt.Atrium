@@ -774,6 +774,9 @@ first and the finished file is header + body (two passes, extra disk only while 
   **Known, not yet fixed (review):** move Linux compositions to `Platform/Linux/` and share one `LinuxHost` setup; split `RestoreMode`/`PgConnectionStyle` into strategies; restore of
   a backup found under `app-made` should need an explicit admin confirmation (recovery public key is world-readable in the registry); restored key-ring folders become root-owned;
   harden `atrium-backup.service` (NoNewPrivileges, ProtectHome, PrivateTmp); registry 0640; `install.sh` has no payload hash check.
+  Compositions moved to `Platform/Linux/` with a shared `LinuxHost` (CI 50563455678). **5.5 done** (CI green after m88): `register-app --keyring-dir` on Linux creates the folder
+  owned by the app user (0700), refuses overlaps with the env folder and other apps; CI test `Key_rings_are_private_per_app_and_each_backup_holds_only_its_own`: no cross read/list,
+  both backups hold neither secret in clear text, unregistering one leaves the other's ring readable. Key-ring certificate files on Linux are not handled yet.
   **Next slices (not done):** models on Linux, `atrium-speech.service`, key-ring per app (5.5 rest), Hostinger manual run via PC 1, (env file 0640 `root:<app group>`, peer line per app), 5.2a (`FileModeProtector` only after `/etc/atrium/admin` 0700 + 0600 keys are enforced),
   backup/restore/status on Linux, `atrium-speech.service`, 5.5 (two apps on one server), the Hostinger manual run via PC 1.
 - **Done P5:** CI `linux` green; one manual run on the Hostinger runner via PC 1 (note result in the plan).
