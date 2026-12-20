@@ -1,0 +1,174 @@
+name: Release
+
+# A tag vX.Y.Z builds the four payloads and opens a DRAFT pre-release with them; nothing is published without a person pressing the
+# button. workflow_dispatch with a version builds the same payloads as workflow artifacts and creates no release (dry run).
+# The Windows payloads are NOT signed here (signing is a shared package outside this repository), so the release stays a draft.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version for a dry run (X.Y.Z); no release is created"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  version:
+    name: version (tag order)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Pick the version and refuse a tag that is not newer than every earlier tag
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -eu
+          if [ "$EVENT" = "workflow_dispatch" ]; then version=$INPUT_VERSION; else version=${REF_NAME#v}; fi
+          printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "'$version' is not X.Y.Z"; exit 1; }
+          if [ "$EVENT" != "workflow_dispatch" ]; then
+            newest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' | sed 's/^v//' | grep -vx "$version" | sort -V | tail -n 1 || true)
+            if [ -n "$newest" ] && [ "$(printf '%s\n%s\n' "$newest" "$version" | sort -V | tail -n 1)" != "$version" ]; then
+              echo "tag v$version is not newer than v$newest"; exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  tests:
+    name: tests
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet test Atrium.slnx -c Release --filter "TestCategory!=Elevated&TestCategory!=LinuxElevated"
+
+  payload-linux:
+    name: payload (${{ matrix.rid }})
+    needs: [version, tests]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: linux-x64
+            os: ubuntu-latest
+          - rid: linux-arm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build the payload
+        env:
+          RID: ${{ matrix.rid }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -eu
+          sh scripts/save-atrium-payload-linux.sh "$RID" "$VERSION" "$RUNNER_TEMP/payload"
+          mkdir -p dist
+          tar -C "$RUNNER_TEMP/payload" -czf "dist/atrium-payload-$RID.tar.gz" .
+          (cd dist && sha256sum "atrium-payload-$RID.tar.gz" > "atrium-payload-$RID.tar.gz.sha256")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: payload-${{ matrix.rid }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
+
+  payload-windows:
+    name: payload (${{ matrix.rid }})
+    needs: [version, tests]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+          - rid: win-arm64
+            os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build the payload
+        shell: pwsh
+        env:
+          RID: ${{ matrix.rid }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          $payload = Join-Path $env:RUNNER_TEMP 'payload'
+          & pwsh scripts/Save-AtriumPayload.ps1 -Rid $env:RID -Out $payload -AtriumVersion $env:VERSION
+          if ($LASTEXITCODE -ne 0) { throw "payload script failed with $LASTEXITCODE" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $zip = "dist/atrium-payload-$($env:RID).zip"
+          Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $zip
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          "$hash  atrium-payload-$($env:RID).zip" | Set-Content -NoNewline -Path "$zip.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: payload-${{ matrix.rid }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
+
+  draft-release:
+    name: draft release
+    if: github.event_name == 'push'
+    needs: [version, payload-linux, payload-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Collect the payloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          mkdir -p dist
+          gh run download "$RUN_ID" --repo "$REPO" --dir dist
+          find dist -type f
+      - name: Open a draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          gh release create "$TAG" --repo "$REPO" --draft --prerelease --title "Atrium $TAG (unsigned, draft)" \
+            --notes "Payloads for win-x64, win-arm64, linux-x64 and linux-arm64. The Windows files are not signed. Not published until a person reviews and publishes this draft." \
+            $(find dist -type f)
