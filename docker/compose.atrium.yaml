@@ -5,6 +5,9 @@
 #   include:
 #     - path: atrium/compose.atrium.yaml
 # Secrets are files you create once (mode 0400): atrium-admin (PostgreSQL superuser password), atrium-speech-admin (speech admin key).
+# The speech service runs as uid 1654 (user "app" of the Klacks.Stt image) and refuses a key file that other users can read:
+#   chmod 0400 secrets/atrium-speech-admin && chown 1654:1654 secrets/atrium-speech-admin
+# Inside the compose network the speech service listens on http://atrium-speech:8000 (the image default), not on 5575.
 # State of this slice: the services start; the provision, backup and restore one-shot jobs of the Atrium tool are not written yet.
 
 name: atrium

@@ -295,6 +295,8 @@ jobs:
           mkdir -p docker/secrets
           printf 'ci-admin-password' > docker/secrets/atrium-admin
           printf 'ci-speech-admin-key' > docker/secrets/atrium-speech-admin
+          chmod 0400 docker/secrets/atrium-speech-admin
+          sudo chown 1654:1654 docker/secrets/atrium-speech-admin
           docker compose -f docker/compose.atrium.yaml config --quiet
       - name: Services start and PostgreSQL answers
         run: |
