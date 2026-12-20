@@ -505,6 +505,42 @@ public class LinuxClusterElevatedTests
         Atrium.Tool.Platform.Linux.LinuxStatusComposition.Run(options, statusLog, new StringWriter()).ShouldBe(0);
     }
 
+    [Test]
+    public void Remove_refuses_while_an_app_is_registered_keeps_data_by_default_and_never_touches_the_distribution_cluster()
+    {
+        var envFolder = "/etc/atrium-test-apps";
+        Directory.CreateDirectory(envFolder);
+        _runner.Run("useradd", ["--system", "--no-create-home", "--shell", "/usr/sbin/nologin", "distillsvc"], Wait);
+        try
+        {
+            EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+            var distill = Atrium.Tool.Apps.AppId.Parse("distill");
+            RegisterService().RunAsync(distill, "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
+            using var host = LinuxHost.Open("test", _log.Redactor, TextWriter.Null);
+            var remove = LinuxRemoveComposition.Create(host, TextWriter.Null);
+
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => remove.Run(false)).Code.ShouldBe(AtriumExitCode.AppsRegistered);
+
+            UnregisterService().RunAsync(distill, true, CancellationToken.None).GetAwaiter().GetResult();
+            remove.Run(false);
+            Atrium.Tool.Registry.RegistryJson.Parse(File.ReadAllText(LinuxAtriumLayout.Production().RegistryFile)).Removed.ShouldBeTrue();
+            _systemd.UnitExists(AtriumNames.PostgresUnitName).ShouldBeFalse();
+            _runner.Run("pg_lsclusters", ["--no-header"], Wait).Output.ShouldContain("atrium");
+
+            EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+            remove.Run(true);
+            Directory.Exists(LinuxAtriumLayout.Production().Root).ShouldBeFalse();
+            var clusters = _runner.Run("pg_lsclusters", ["--no-header"], Wait).Output;
+            clusters.ShouldNotContain("atrium");
+            clusters.ShouldContain("main");
+        }
+        finally
+        {
+            Directory.Delete(envFolder, true);
+            TryRun("userdel", "distillsvc");
+        }
+    }
+
     private sealed class LastGroupReader(StringWriter shown) : TextReader
     {
         public override string? ReadLine()

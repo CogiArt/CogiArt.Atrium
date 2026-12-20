@@ -112,7 +112,7 @@ public static class Program
     private static int Remove(bool deleteData, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsRemoveComposition.Run(deleteData, log.Redactor, Console.Error)
-            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+            : Platform.Linux.LinuxRemoveComposition.Run(deleteData, log.Redactor, Console.Error);
 
     private static int LockProbe(int holdMilliseconds, string recordFile) =>
         OperatingSystem.IsWindows()
