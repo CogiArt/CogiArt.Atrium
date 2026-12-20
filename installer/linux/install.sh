@@ -8,6 +8,7 @@ PAYLOAD_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 TOOL_SOURCE="$PAYLOAD_DIR/tool/atrium"
 TOOL_TARGET=/usr/lib/atrium/atrium
 TOOL_LINK=/usr/local/sbin/atrium
+STT_TARGET=/usr/lib/atrium/stt
 PGDG_SCRIPT=/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
 
 fail() {
@@ -38,5 +39,12 @@ apt-get install -y "postgresql-$PG_MAJOR"
 install -d -m 0755 /usr/lib/atrium
 install -m 0755 "$TOOL_SOURCE" "$TOOL_TARGET"
 ln -sfn "$TOOL_TARGET" "$TOOL_LINK"
+
+if [ -d "$PAYLOAD_DIR/stt" ]; then
+    rm -rf "$STT_TARGET.new"
+    cp -a "$PAYLOAD_DIR/stt" "$STT_TARGET.new"
+    rm -rf "$STT_TARGET"
+    mv "$STT_TARGET.new" "$STT_TARGET"
+fi
 
 exec "$TOOL_TARGET" ensure --payload "$PAYLOAD_DIR" "$@"

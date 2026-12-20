@@ -49,7 +49,7 @@ jobs:
         with:
           persist-credentials: false
       - name: shellcheck
-        run: shellcheck installer/linux/*.sh
+        run: shellcheck installer/linux/*.sh scripts/*.sh
 
   pack-format:
     name: pack-format (never published)
@@ -161,6 +161,49 @@ jobs:
         run: dotnet build Atrium.slnx -c Debug
       - name: Linux elevated tests (as root)
         run: sudo env "PATH=$PATH" "DOTNET_ROOT=$DOTNET_ROOT" "HOME=$HOME" "ATRIUM_STT_PUBLISH=$ATRIUM_STT_PUBLISH" "ATRIUM_STT_VERSION=$ATRIUM_STT_VERSION" ATRIUM_IT=1 GITHUB_ACTIONS=true DOTNET_NOLOGO=true dotnet test Atrium.slnx -c Debug --no-build --filter "TestCategory=LinuxElevated" --logger "console;verbosity=normal"
+
+  linux-install:
+    name: linux-install (installed CLI end to end)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Payload linux-arm64 builds (not run)
+        run: sh scripts/save-atrium-payload-linux.sh linux-arm64 0.0.0 "$RUNNER_TEMP/payload-arm64"
+      - name: Payload linux-x64
+        run: sh scripts/save-atrium-payload-linux.sh linux-x64 0.0.0 "$RUNNER_TEMP/payload"
+      - name: Install with install.sh
+        run: sudo sh "$RUNNER_TEMP/payload/install.sh"
+      - name: Status, app, backup, restore, unregister, remove through the installed CLI
+        run: |
+          set -eu
+          set +e
+          atrium status --public --json > "$RUNNER_TEMP/status.json"; code=$?
+          set -e
+          cat "$RUNNER_TEMP/status.json"
+          [ "$code" -eq 0 ] || [ "$code" -eq 12 ] || { echo "status exit $code"; exit 1; }
+          port=$(jq -r .postgres.port "$RUNNER_TEMP/status.json")
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin appa
+          sudo mkdir -p /etc/appa
+          sudo atrium register-app --app appa --service-account appa --service-name appa --secrets-out /etc/appa/appa.env --no-model-download
+          sudo cat /etc/appa/appa.env
+          sudo -u appa psql -h /var/run/postgresql -p "$port" -U appa -d appa -c "create table t(i int); insert into t values (1),(2)"
+          sudo atrium backup --app appa
+          file=$(sudo sh -c 'ls /var/lib/atrium/backups/appa/*.atrbak | head -n 1')
+          sudo -u appa psql -h /var/run/postgresql -p "$port" -U appa -d appa -c "delete from t"
+          sudo atrium restore --app appa --backup "$file"
+          count=$(sudo -u appa psql -h /var/run/postgresql -p "$port" -U appa -d appa -At -c "select count(*) from t")
+          [ "$count" = "2" ] || { echo "restore gave $count rows"; exit 1; }
+          sudo atrium unregister-app --app appa --delete-data
+          sudo atrium remove --delete-data
+          ! pg_lsclusters --no-header | grep -q atrium
+          pg_lsclusters --no-header | grep -q main
+          sudo atrium --version || true
 
   windows-elevated:
     name: windows-elevated (${{ matrix.rid }})
