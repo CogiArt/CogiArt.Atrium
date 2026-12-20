@@ -67,6 +67,11 @@ public class LinuxClusterElevatedTests
             Directory.Delete(LinuxAtriumLayout.Production().Root, true);
         }
 
+        if (Directory.Exists(LinuxAtriumLayout.Production().BackupsRoot))
+        {
+            Directory.Delete(LinuxAtriumLayout.Production().BackupsRoot, true);
+        }
+
         _log.Dispose();
     }
 
