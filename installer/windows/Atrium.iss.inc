@@ -41,8 +41,20 @@ begin
 end;
 
 function AtriumInstalledToolPath: String;
+var
+  Command: String;
+  Closing: Integer;
 begin
-  Result := ExpandConstant('{commonpf64}\Atrium\atrium.exe');
+  Result := '';
+  if RegQueryStringValue(HKLM64, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Atrium', 'UninstallString', Command) then
+  begin
+    if (Length(Command) > 2) and (Command[1] = '"') then
+    begin
+      Delete(Command, 1, 1);
+      Closing := Pos('"', Command);
+      if Closing > 0 then Result := Copy(Command, 1, Closing - 1);
+    end;
+  end;
 end;
 
 function AtriumLanguageTag: String;

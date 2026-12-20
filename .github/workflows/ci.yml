@@ -223,6 +223,50 @@ jobs:
           & $iscc.FullName installer/windows/sample/Sample.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
 
+  inno-silent:
+    name: inno-silent (silent install and uninstall of a sample app)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build the payload
+        shell: pwsh
+        run: |
+          pwsh scripts/Save-AtriumPayload.ps1 -Rid win-x64 -Out "$env:RUNNER_TEMP\payload" -WorkDirectory "$env:RUNNER_TEMP\payload-work" -AtriumVersion 0.1.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compile the sample setup
+        shell: pwsh
+        run: |
+          $iscc = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Inno Setup 6", "$env:ProgramFiles\Inno Setup 6" -Filter ISCC.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup --no-progress -y | Out-Host; $iscc = Get-Item "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc.FullName "/DAtriumPayloadDir=$env:RUNNER_TEMP\payload" /DNoModels "/O$env:RUNNER_TEMP\setup-out" installer/windows/sample/Sample.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
+      - name: Silent install registers the app
+        shell: pwsh
+        run: |
+          $setup = Start-Process -FilePath "$env:RUNNER_TEMP\setup-out\SampleSetup.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\setup.log" -Wait -PassThru
+          if (Test-Path "$env:RUNNER_TEMP\setup.log") { Get-Content "$env:RUNNER_TEMP\setup.log" | Select-Object -Last 40 }
+          if ($setup.ExitCode -ne 0) { throw "setup exit code $($setup.ExitCode)" }
+          $registry = Get-Content -Raw "$env:ProgramData\Atrium\atrium.json" | ConvertFrom-Json
+          if (-not ($registry.apps | Where-Object { $_.id -eq 'sampleapp' })) { throw 'sampleapp is not registered' }
+          if ($registry.backup.recoveryKey.state -ne 'missing') { throw "a silent setup must not create the recovery key, state is $($registry.backup.recoveryKey.state)" }
+          if (-not (Test-Path "$env:ProgramData\SampleApp\secrets")) { throw 'secrets folder missing' }
+          Get-Service AtriumPostgres | Out-Host
+      - name: Silent uninstall keeps the data
+        shell: pwsh
+        run: |
+          $uninstaller = Get-ChildItem "$env:ProgramFiles\SampleApp" -Filter 'unins*.exe' | Select-Object -First 1
+          $run = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "uninstall exit code $($run.ExitCode)" }
+          $registry = Get-Content -Raw "$env:ProgramData\Atrium\atrium.json" | ConvertFrom-Json
+          if ($registry.apps | Where-Object { $_.id -eq 'sampleapp' }) { throw 'sampleapp is still registered' }
+          if (-not ($registry.retained | Where-Object { $_.app -eq 'sampleapp' -or $_.id -eq 'sampleapp' })) { throw "the data of sampleapp was not kept: $($registry.retained | ConvertTo-Json -Depth 4)" }
+
   windows-elevated:
     name: windows-elevated (${{ matrix.rid }})
     strategy:

@@ -1,11 +1,15 @@
 ; Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 ; Sample app setup that includes Atrium.iss.inc; CI compiles it with ISCC to keep the include valid.
+#ifndef AtriumPayloadDir
 #define AtriumPayloadDir "..\..\..\build\sample-payload"
+#endif
 #define AtriumAppId "sampleapp"
 #define AtriumServiceAccount "NT SERVICE\SampleApp"
 #define AtriumServiceName "SampleApp"
 #define AtriumSecretsOut "{commonappdata}\SampleApp\secrets"
+#ifndef NoModels
 #define AtriumModels "parakeet-tdt-0.6b-v3-int8"
+#endif
 #define AtriumMinVersion "0.1.0"
 #define AtriumAppVersion "1.0.0"
 
