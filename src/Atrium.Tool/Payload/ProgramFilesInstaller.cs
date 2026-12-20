@@ -36,6 +36,13 @@ public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServ
             return versionDir;
         }
 
+        if (Directory.Exists(versionDir) && string.Equals(manifest.Channel, PayloadChannels.Release, StringComparison.Ordinal) && InstalledCopyIsIntact(versionDir))
+        {
+            throw new AtriumToolException(
+                AtriumExitCode.Error,
+                $"Two different builds carry the version {manifest.AtriumVersion}: the installed copy is intact and differs from this payload. Nothing was changed.");
+        }
+
         foreach (var folder in new[] { layout.ProgramBase, layout.VersionsRoot })
         {
             acl.SetExclusive(folder, WindowsAtriumLayout.ProgramAcl);
@@ -64,6 +71,20 @@ public sealed class ProgramFilesInstaller(AtriumLayout layout, string rid, IServ
         SweepLeftovers();
         logger.LogInformation("Program files of Atrium {Version} copied to {Folder}.", manifest.AtriumVersion, versionDir);
         return versionDir;
+    }
+
+    private bool InstalledCopyIsIntact(string versionDir)
+    {
+        try
+        {
+            var installed = PayloadManifest.Parse(File.ReadAllText(Path.Combine(versionDir, PayloadManifest.FileName)));
+            PayloadVerifier.VerifyAgainst(versionDir, rid, installed);
+            return true;
+        }
+        catch (Exception problem) when (problem is AtriumToolException or IOException or System.Text.Json.JsonException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private bool Matches(string versionDir, PayloadManifest manifest)

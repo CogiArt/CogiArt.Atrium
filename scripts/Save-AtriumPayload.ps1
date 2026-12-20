@@ -23,6 +23,7 @@ param(
     [string]$PostgresZip,
     [string]$SttPublish,
     [string]$AtriumVersion,
+    [ValidateSet('dev', 'release')][string]$Channel = 'dev',
     [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release'
 )
 
@@ -155,6 +156,7 @@ $files = foreach ($file in Get-ChildItem -LiteralPath $output -Recurse -File | S
 }
 $manifest = [ordered]@{
     atriumVersion = $AtriumVersion
+    channel = $Channel
     rid = $Rid
     postgres = [ordered]@{ major = [int]$pins.major; version = $pins.version; sha256 = $pin.sha256 }
     stt = [ordered]@{ version = $sttPin.version; commit = $sttPin.commit }

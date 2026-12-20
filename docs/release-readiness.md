@@ -16,7 +16,7 @@ Status 2026-12-20, written by the Atrium session on PC 2. No tag is set; tags ar
 
 Blocking for a release that apps can consume:
 
-1. **Task 2.7 versioning, rest**: `register-app --atrium-min-version` is done (exit 13, because 11 is "models not installed"). Missing: `channel` dev/release in `payload.json` and the same-version rule (an intact release copy with other hashes is refused).
+1. **Task 2.7 versioning**: done in code. `register-app --atrium-min-version` (exit 13); `payload.json` carries `channel` (`dev` default, `release` for tag runs of the release workflow); a release payload refuses an intact installed copy of the same version with other files ("two different builds") and repairs a damaged one. Not done: CI tag-order check is in `release.yml`, but nothing tests the Windows `ensure` path of this end to end (unit tests only).
 2. **Release workflow** `release.yml` exists: tag `vX.Y.Z` (refused unless newer than every earlier tag) builds the four payloads (win-x64, win-arm64, linux-x64, linux-arm64) and opens a DRAFT pre-release; `workflow_dispatch` with a version is a dry run (run 50578992402 green on all four payloads). The draft-release job itself has never run (needs a tag).
 3. **P10.1/P10.2**: `installer/windows/Atrium.iss.inc` exists and a sample setup compiles with ISCC in CI (job `inno-include`); the draft release attaches it. Never run for real: no silent install/uninstall of a dummy service yet, no run of the recovery-key prompt (it uses the tool's console, not a wizard page).
 4. **Linux arm64 run proof**: the linux-arm64 payload builds on a real arm64 runner, but `linux-install` runs x64 only. Windows arm64 has its elevated CI leg.
