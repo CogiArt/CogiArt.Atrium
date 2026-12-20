@@ -401,7 +401,7 @@ public class LinuxClusterElevatedTests
             catch (Atrium.Tool.Cli.AtriumToolException failure)
             {
                 var unit = File.ReadAllText("/etc/systemd/system/atrium-speech.service");
-                var verify = new System.Diagnostics.Process { StartInfo = new System.Diagnostics.ProcessStartInfo("systemd-analyze", ["verify", "/etc/systemd/system/atrium-speech.service"]) { RedirectStandardError = true, RedirectStandardOutput = true } };
+                var verify = new System.Diagnostics.Process { StartInfo = new System.Diagnostics.ProcessStartInfo("journalctl", ["-u", "atrium-speech.service", "-n", "40", "--no-pager"]) { RedirectStandardError = true, RedirectStandardOutput = true } };
                 verify.Start();
                 var text = verify.StandardError.ReadToEnd() + verify.StandardOutput.ReadToEnd();
                 throw new InvalidOperationException(failure.Message + "\n" + unit + "\n" + text, failure);
