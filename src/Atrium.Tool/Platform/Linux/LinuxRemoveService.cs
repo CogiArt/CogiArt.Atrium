@@ -62,11 +62,6 @@ public sealed class LinuxRemoveService(
 
         foreach (var unit in Units.Where(systemd.UnitExists))
         {
-            if (systemd.IsActive(unit))
-            {
-                systemd.Stop(unit);
-            }
-
             systemd.RemoveUnit(unit);
         }
 

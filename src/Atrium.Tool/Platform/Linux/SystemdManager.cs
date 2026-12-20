@@ -49,8 +49,15 @@ public sealed class SystemdManager(IProcessRunner runner, string unitFolder) : I
 
     public bool IsActive(string unit)
     {
-        var result = runner.Run(Systemctl, ["is-active", "--quiet", Checked(unit)], Timeout);
-        return result.ExitCode == 0;
+        var name = Checked(unit);
+        try
+        {
+            return runner.Run(Systemctl, ["is-active", "--quiet", name], Timeout).ExitCode == 0;
+        }
+        catch (AtriumToolException)
+        {
+            return false;
+        }
     }
 
     public void RemoveUnit(string unit)
