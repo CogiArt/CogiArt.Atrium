@@ -16,7 +16,6 @@ public sealed class PgRestorer(ToolProcess tools, bool overSocketAsPostgres = fa
     private const string WindowsRestoreTool = "pg_restore.exe";
     private const string LinuxRestoreTool = "pg_restore";
     private const string SocketFolder = Platform.Linux.LinuxPostgresConf.SocketFolder;
-    private const string SocketUser = "postgres";
     private const string PasswordVariable = "PGPASSWORD";
 
     public async Task RestoreAsync(PostgresSection postgres, string database, string appRole, string restorePassword, string dumpPath, CancellationToken cancellationToken)
@@ -26,7 +25,7 @@ public sealed class PgRestorer(ToolProcess tools, bool overSocketAsPostgres = fa
             tool,
             [
                 "--no-owner", "--no-privileges", "--exit-on-error", "--no-password", $"--role={appRole}", $"--host={(overSocketAsPostgres ? SocketFolder : AtriumDefaults.LoopbackAddress)}",
-                $"--port={postgres.Port}", $"--username={(overSocketAsPostgres ? SocketUser : AtriumNames.RestoreRole)}", $"--dbname={database}", dumpPath,
+                $"--port={postgres.Port}", $"--username={AtriumNames.RestoreRole}", $"--dbname={database}", dumpPath,
             ],
             overSocketAsPostgres ? new Dictionary<string, string>() : new Dictionary<string, string> { [PasswordVariable] = restorePassword },
             TimeSpan.FromHours(AtriumDefaults.DumpTimeoutHours),

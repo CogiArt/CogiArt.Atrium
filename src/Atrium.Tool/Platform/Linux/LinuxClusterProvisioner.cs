@@ -79,15 +79,19 @@ public sealed class LinuxClusterProvisioner(
         return created;
     }
 
-    public void WriteAccessFiles(IReadOnlyList<(string OsUser, string Role, string Database)> apps)
+    public void WriteAccessFiles(IReadOnlyList<(string OsUser, string Role, string Database)> apps, string? restoreDatabase = null)
     {
         var configDir = ConfigDir(AtriumDefaults.PostgresMajor);
-        var hba = LinuxHbaWriter.Render(apps.Select(app => new HbaEntry(app.Database, app.Role)), PostgresOsUser, AtriumNames.BackupRole);
+        var hba = LinuxHbaWriter.Render(
+            apps.Select(app => new HbaEntry(app.Database, app.Role)).Concat(restoreDatabase is null ? [] : [new HbaEntry(restoreDatabase, AtriumNames.RestoreRole)]),
+            PostgresOsUser,
+            AtriumNames.BackupRole);
         var ident = PgIdentWriter.Render(
         [
             (PostgresOsUser, PostgresOsUser),
             ("root", PostgresOsUser),
             ("root", AtriumNames.BackupRole),
+            .. restoreDatabase is null ? [] : new[] { ("root", AtriumNames.RestoreRole) },
             .. apps.Select(app => (app.OsUser, app.Role)),
         ]);
         WriteConfig(Path.Combine(configDir, Hba), hba);

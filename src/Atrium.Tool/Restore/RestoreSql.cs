@@ -31,6 +31,9 @@ public static class RestoreSql
     public static string CreateRole(string verifier) =>
         $"CREATE ROLE {SqlIdentifier.Quoted(AtriumNames.RestoreRole)} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '{verifier}'";
 
+    public static string CreateRoleWithoutPassword { get; } =
+        $"CREATE ROLE {SqlIdentifier.Quoted(AtriumNames.RestoreRole)} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS";
+
     public static string GrantAppRole(string appRole) => $"GRANT {SqlIdentifier.Quoted(appRole)} TO {SqlIdentifier.Quoted(AtriumNames.RestoreRole)}";
 
     public static string BlockConnections(string database) => $"ALTER DATABASE {SqlIdentifier.Quoted(database)} ALLOW_CONNECTIONS false";

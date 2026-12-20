@@ -41,6 +41,7 @@ public sealed class LinuxEnsureService(
     ILogger<LinuxEnsureService> logger)
 {
     private const UnixFileMode AdminMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+    private const UnixFileMode TraverseOnlyMode = AdminMode | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
     private const UnixFileMode PublicFolderMode = AdminMode | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
     private const UnixFileMode RegistryMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
     private const string PostgresDescription = "Atrium Database";
@@ -87,11 +88,10 @@ public sealed class LinuxEnsureService(
         File.SetUnixFileMode(layout.Root, PublicFolderMode);
         Directory.CreateDirectory(layout.Admin);
         File.SetUnixFileMode(layout.Admin, AdminMode);
-        foreach (var folder in new[] { layout.Logs, layout.BackupsRoot })
-        {
-            Directory.CreateDirectory(folder);
-            File.SetUnixFileMode(folder, AdminMode);
-        }
+        Directory.CreateDirectory(layout.Logs);
+        File.SetUnixFileMode(layout.Logs, AdminMode);
+        Directory.CreateDirectory(layout.BackupsRoot);
+        File.SetUnixFileMode(layout.BackupsRoot, TraverseOnlyMode);
     }
 
     private AtriumRegistry Next(AtriumRegistry? previous, Guid installId, int port, string postgresVersion)

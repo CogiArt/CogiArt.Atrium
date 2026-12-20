@@ -44,6 +44,7 @@ public sealed partial class LinuxRegisterAppService(
     private const UnixFileMode EnvironmentMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead;
     private const UnixFileMode BackupFolderMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute;
     private const UnixFileMode AppMadeFolderMode = BackupFolderMode | UnixFileMode.GroupWrite;
+    private static readonly string[] ReservedUsers = ["root", "postgres"];
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromMinutes(1);
 
     public async Task RunAsync(AppId app, string osUser, string serviceName, string environmentFile, CancellationToken cancellationToken)
@@ -60,7 +61,17 @@ public sealed partial class LinuxRegisterAppService(
             throw new AtriumToolException(AtriumExitCode.Error, "Atrium is not installed on this computer; run atrium ensure first. Nothing was changed.");
         }
 
+        if (ReservedUsers.Contains(osUser))
+        {
+            throw new AtriumToolException(AtriumExitCode.Usage, $"The OS user {osUser} cannot be an app account. Nothing was changed.");
+        }
+
         var group = GroupOf(osUser);
+        if (!string.Equals(group, osUser, StringComparison.Ordinal))
+        {
+            throw new AtriumToolException(AtriumExitCode.Error, $"The primary group of {osUser} is {group}; it must be a group of the same name that only this app uses. Nothing was changed.");
+        }
+
         var database = DatabaseName.From(app);
         var role = app.Value;
         var existing = registry.Apps.FirstOrDefault(entry => string.Equals(entry.Id, app.Value, StringComparison.Ordinal));

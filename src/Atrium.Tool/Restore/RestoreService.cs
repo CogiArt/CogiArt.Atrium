@@ -200,11 +200,19 @@ public sealed class RestoreService(
 
             if (_mode.UsesRestoreRole)
             {
-                await superuser.ExecuteAsync(RestoreSql.CreateRole(ScramVerifier.Create(restorePassword)), cancellationToken).ConfigureAwait(false);
+                var createRole = _mode.RestoreRoleHasPassword ? RestoreSql.CreateRole(ScramVerifier.Create(restorePassword)) : RestoreSql.CreateRoleWithoutPassword;
+                await superuser.ExecuteAsync(createRole, cancellationToken).ConfigureAwait(false);
                 await superuser.ExecuteAsync(RestoreSql.GrantAppRole(app.Role), cancellationToken).ConfigureAwait(false);
-                await provisioner.ApplyAccessAsync(
-                    dataDir, Databases(registry), cancellationToken,
-                    [new HbaEntry(restoreDb, AtriumNames.RestoreRole), new HbaEntry(restoreDb, AtriumNames.AdminRole)]).ConfigureAwait(false);
+                if (_mode.ApplyAccess is { } open)
+                {
+                    await open(registry, restoreDb, superuser, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    await provisioner.ApplyAccessAsync(
+                        dataDir, Databases(registry), cancellationToken,
+                        [new HbaEntry(restoreDb, AtriumNames.RestoreRole), new HbaEntry(restoreDb, AtriumNames.AdminRole)]).ConfigureAwait(false);
+                }
             }
 
             try
@@ -246,7 +254,11 @@ public sealed class RestoreService(
         }
 
         await TryAsync(() => superuser.ExecuteAsync(RestoreSql.DropRole, CancellationToken.None), $"drop the role {AtriumNames.RestoreRole}").ConfigureAwait(false);
-        await TryAsync(() => provisioner.ApplyAccessAsync(registry.Postgres.DataDir, Databases(registry), CancellationToken.None), "remove the temporary pg_hba lines").ConfigureAwait(false);
+        await TryAsync(
+            () => _mode.ApplyAccess is { } close
+                ? close(registry, null, superuser, CancellationToken.None)
+                : provisioner.ApplyAccessAsync(registry.Postgres.DataDir, Databases(registry), CancellationToken.None),
+            "remove the temporary pg_hba lines").ConfigureAwait(false);
     }
 
     private async Task TryAsync(Func<Task> step, string what)
