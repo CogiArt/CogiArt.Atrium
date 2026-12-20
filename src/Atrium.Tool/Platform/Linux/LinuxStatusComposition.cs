@@ -3,12 +3,13 @@
 using System.Net.Sockets;
 using System.Runtime.Versioning;
 using Atrium.Tool.Logging;
+using Atrium.Tool.Status;
 using Atrium.Tool.Paths;
 using Atrium.Tool.Platform.Linux;
 using Atrium.Tool.Registry;
 using Microsoft.Extensions.Logging;
 
-namespace Atrium.Tool.Status;
+namespace Atrium.Tool.Platform.Linux;
 
 /// <summary>
 /// Runs atrium status on Debian/Ubuntu. PostgreSQL counts as answering when its socket accepts a connection, which any user can

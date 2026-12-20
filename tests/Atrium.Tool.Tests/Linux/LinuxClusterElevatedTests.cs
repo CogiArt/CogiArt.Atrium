@@ -188,7 +188,7 @@ public class LinuxClusterElevatedTests
 
             try
             {
-                await Atrium.Tool.Apps.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunAsync(null, Atrium.Tool.Backup.BackupReasons.PreAppUpdate, CancellationToken.None);
+                await Atrium.Tool.Platform.Linux.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunAsync(null, Atrium.Tool.Backup.BackupReasons.PreAppUpdate, CancellationToken.None);
             }
             catch (Atrium.Tool.Cli.AtriumToolException failure)
             {
@@ -229,11 +229,11 @@ public class LinuxClusterElevatedTests
             RegisterService().RunAsync(app, "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
             Sql("distillsvc", "create table notes(id int, body text); insert into notes values (1, 'a'), (2, 'b')");
             var layout = LinuxAtriumLayout.Production();
-            await Atrium.Tool.Apps.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunAsync(null, Atrium.Tool.Backup.BackupReasons.PreAppUpdate, CancellationToken.None);
+            await Atrium.Tool.Platform.Linux.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunAsync(null, Atrium.Tool.Backup.BackupReasons.PreAppUpdate, CancellationToken.None);
             var file = Directory.EnumerateFiles(layout.Backups(app), "*.atrbak").Single();
             Sql("distillsvc", "delete from notes; insert into notes values (9, 'z')");
 
-            await Atrium.Tool.Restore.LinuxRestoreComposition.Create(layout, _log.Factory, _log.Redactor)
+            await Atrium.Tool.Platform.Linux.LinuxRestoreComposition.Create(layout, _log.Factory, _log.Redactor)
                 .RunAsync(new Atrium.Tool.Restore.RestoreOptions(app, file, false), null, CancellationToken.None);
 
             Psql("distillsvc", "distill", "distill", "select count(*) from notes where id in (1,2)").ShouldBe("2");
@@ -255,11 +255,11 @@ public class LinuxClusterElevatedTests
 
         using var log = new Atrium.Tool.Logging.AtriumLog(new Atrium.Tool.Logging.SecretRedactor(), [], TimeProvider.System);
         var output = new StringWriter();
-        Atrium.Tool.Status.LinuxStatusComposition.Run(options, log, output).ShouldBe((int)AtriumExitCode.RecoveryKeyMissing);
+        Atrium.Tool.Platform.Linux.LinuxStatusComposition.Run(options, log, output).ShouldBe((int)AtriumExitCode.RecoveryKeyMissing);
         output.ToString().ShouldContain("\"healthy\"");
 
         TryRun("systemctl", "stop", AtriumNames.PostgresUnitName);
-        Atrium.Tool.Status.LinuxStatusComposition.Run(options, log, new StringWriter()).ShouldBe((int)AtriumExitCode.Unhealthy);
+        Atrium.Tool.Platform.Linux.LinuxStatusComposition.Run(options, log, new StringWriter()).ShouldBe((int)AtriumExitCode.Unhealthy);
     }
 
     [Test]
@@ -317,7 +317,7 @@ public class LinuxClusterElevatedTests
             new LinuxClusterProvisioner(layout, _runner, _systemd, TimeProvider.System, _log.For<LinuxClusterProvisioner>()),
             TimeProvider.System,
             _log.For<LinuxUnregisterAppService>(),
-            (registry, id, token) => Atrium.Tool.Apps.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunWithRegistryAsync(registry, [id], Atrium.Tool.Backup.BackupReasons.PreDelete, token));
+            (registry, id, token) => Atrium.Tool.Platform.Linux.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunWithRegistryAsync(registry, [id], Atrium.Tool.Backup.BackupReasons.PreDelete, token));
     }
 
     private void Sql(string osUser, string sql) => Psql(osUser, "distill", "distill", sql);

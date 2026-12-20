@@ -11,9 +11,10 @@ using Atrium.Tool.Paths;
 using Atrium.Tool.Platform.Linux;
 using Atrium.Tool.Processes;
 using Atrium.Tool.Registry;
+using Atrium.Tool.Restore;
 using Microsoft.Extensions.Logging;
 
-namespace Atrium.Tool.Restore;
+namespace Atrium.Tool.Platform.Linux;
 
 /// <summary>
 /// Runs <c>atrium restore</c> on Debian/Ubuntu as root: the dump is loaded as postgres over the socket (peer authentication), the
@@ -26,16 +27,9 @@ public static class LinuxRestoreComposition
 
     public static int Run(RestoreOptions options, SecretRedactor redactor, TextWriter error)
     {
-        if (!Environment.IsPrivilegedProcess)
-        {
-            throw new AtriumToolException(AtriumExitCode.Error, "atrium restore needs root; nothing was changed.");
-        }
-
-        var layout = LinuxAtriumLayout.Production();
-        Directory.CreateDirectory(layout.Logs);
-        using var log = new AtriumLog(redactor, [new TextWriterLogSink(error), new FileLogSink(layout.Logs)], TimeProvider.System);
+        using var host = LinuxHost.Open("atrium restore", redactor, error);
         using var recovery = options.RecoveryKeyPrompt ? RecoveryKeyPrompt.Read(Console.In, Console.Error, !Console.IsInputRedirected) : null;
-        Create(layout, new AtriumLoggerFactory(log), redactor).RunAsync(options, recovery, CancellationToken.None).GetAwaiter().GetResult();
+        Create(host.Layout, host.Factory, redactor).RunAsync(options, recovery, CancellationToken.None).GetAwaiter().GetResult();
         return (int)AtriumExitCode.Ok;
     }
 

@@ -77,12 +77,12 @@ public static class Program
     private static int RegisterApp(RegisterAppOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsRegisterAppComposition.Run(options, log.Redactor, Console.Error)
-            : LinuxEnsureComposition.RegisterApp(options, log.Redactor, Console.Error);
+            : Platform.Linux.LinuxRegisterAppComposition.Run(options, log.Redactor, Console.Error);
 
     private static int UnregisterApp(AppId app, bool deleteData, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsUnregisterAppComposition.Run(app, deleteData, log.Redactor, Console.Error)
-            : LinuxEnsureComposition.UnregisterApp(app, deleteData, log.Redactor, Console.Error);
+            : Platform.Linux.LinuxUnregisterAppComposition.Run(app, deleteData, log.Redactor, Console.Error);
 
     private static int Models(ModelsOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
@@ -92,12 +92,12 @@ public static class Program
     private static int Backup(BackupOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsBackupComposition.Run(options, log.Redactor, Console.Error)
-            : LinuxBackupComposition.Run(options, log.Redactor, Console.Error);
+            : Platform.Linux.LinuxBackupComposition.Run(options, log.Redactor, Console.Error);
 
     private static int Restore(Atrium.Tool.Restore.RestoreOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? Atrium.Tool.Restore.WindowsRestoreComposition.Run(options, log.Redactor, Console.Error)
-            : Atrium.Tool.Restore.LinuxRestoreComposition.Run(options, log.Redactor, Console.Error);
+            : Platform.Linux.LinuxRestoreComposition.Run(options, log.Redactor, Console.Error);
 
     private static int RotateRecoveryKey(AtriumLog log) =>
         OperatingSystem.IsWindows()
@@ -122,10 +122,10 @@ public static class Program
     private static int Status(StatusOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsStatusComposition.Run(options, log, Console.Out)
-            : LinuxStatusComposition.Run(options, log, Console.Out);
+            : Platform.Linux.LinuxStatusComposition.Run(options, log, Console.Out);
 
     private static int Ensure(EnsureOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsEnsureComposition.Run(options, log.Redactor, Console.Error)
-            : LinuxEnsureComposition.Run(log.Redactor, Console.Error);
+            : Platform.Linux.LinuxEnsureComposition.Run(log.Redactor, Console.Error);
 }

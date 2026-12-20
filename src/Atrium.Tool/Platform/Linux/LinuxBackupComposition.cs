@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Runtime.Versioning;
+using Atrium.Tool.Apps;
 using Atrium.Tool.Backup;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
@@ -11,7 +12,7 @@ using Atrium.Tool.Platform.Linux;
 using Atrium.Tool.Registry;
 using Microsoft.Extensions.Logging;
 
-namespace Atrium.Tool.Apps;
+namespace Atrium.Tool.Platform.Linux;
 
 /// <summary>
 /// Runs <c>atrium backup</c> on Debian/Ubuntu as root: peer authentication as the backup role, no password. The keys are stored in
@@ -22,15 +23,8 @@ public static class LinuxBackupComposition
 {
     public static int Run(BackupOptions options, SecretRedactor redactor, TextWriter error)
     {
-        if (!Environment.IsPrivilegedProcess)
-        {
-            throw new AtriumToolException(AtriumExitCode.Error, "atrium backup needs root; nothing was changed.");
-        }
-
-        var layout = LinuxAtriumLayout.Production();
-        Directory.CreateDirectory(layout.Logs);
-        using var log = new AtriumLog(redactor, [new TextWriterLogSink(error), new FileLogSink(layout.Logs)], TimeProvider.System);
-        Create(layout, new AtriumLoggerFactory(log), redactor).RunAsync(options.Apps, options.Reason, CancellationToken.None).GetAwaiter().GetResult();
+        using var host = LinuxHost.Open("atrium backup", redactor, error);
+        Create(host.Layout, host.Factory, redactor).RunAsync(options.Apps, options.Reason, CancellationToken.None).GetAwaiter().GetResult();
         return (int)AtriumExitCode.Ok;
     }
 
