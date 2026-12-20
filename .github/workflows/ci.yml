@@ -257,6 +257,11 @@ jobs:
           if ($registry.backup.recoveryKey.state -ne 'missing') { throw "a silent setup must not create the recovery key, state is $($registry.backup.recoveryKey.state)" }
           if (-not (Test-Path "$env:ProgramData\SampleApp\secrets")) { throw 'secrets folder missing' }
           Get-Service AtriumPostgres | Out-Host
+      - name: Atrium logs
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem "$env:ProgramData\Atrium\logs" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
       - name: Silent uninstall keeps the data
         shell: pwsh
         run: |
