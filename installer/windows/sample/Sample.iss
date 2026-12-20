@@ -31,7 +31,7 @@ Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 [Code]
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssInstall then AtriumInstall;
+  if CurStep = ssPostInstall then AtriumInstall;
 end;
 
 function InitializeUninstall: Boolean;

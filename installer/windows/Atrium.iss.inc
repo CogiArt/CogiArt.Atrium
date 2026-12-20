@@ -12,7 +12,7 @@
 ;   AtriumMinVersion      oldest Atrium the app accepts (X.Y.Z)
 ;   AtriumAppVersion      version of the app being installed
 ;
-; The app calls AtriumInstall from CurStepChanged(ssInstall) and AtriumUninstall from CurUninstallStepChanged(usUninstall), and
+; The app calls AtriumInstall from CurStepChanged(ssPostInstall) and AtriumUninstall from CurUninstallStepChanged(usUninstall), and
 ; AtriumUninstallInit from InitializeUninstall. Everything runs elevated and waits for the tool. A silent setup never creates the
 ; recovery key; an interactive one offers it and the tool shows the key in its own console window (type the last group back).
 
