@@ -394,7 +394,18 @@ public class LinuxClusterElevatedTests
         File.WriteAllText(Path.Combine(sttFolder, "stt-version.txt"), version);
         try
         {
-            EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+            try
+            {
+                EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+            }
+            catch (Atrium.Tool.Cli.AtriumToolException failure)
+            {
+                var unit = File.ReadAllText("/etc/systemd/system/atrium-speech.service");
+                var verify = new System.Diagnostics.Process { StartInfo = new System.Diagnostics.ProcessStartInfo("systemd-analyze", ["verify", "/etc/systemd/system/atrium-speech.service"]) { RedirectStandardError = true, RedirectStandardOutput = true } };
+                verify.Start();
+                var text = verify.StandardError.ReadToEnd() + verify.StandardOutput.ReadToEnd();
+                throw new InvalidOperationException(failure.Message + "\n" + unit + "\n" + text, failure);
+            }
 
             var registry = File.ReadAllText(layout.RegistryFile);
             registry.ShouldContain("\"stt\"");
