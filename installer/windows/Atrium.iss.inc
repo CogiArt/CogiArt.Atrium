@@ -124,21 +124,21 @@ end;
 procedure AtriumInstall;
 var
   Code: Integer;
+  Window: Integer;
   Interactive: Boolean;
 begin
   Interactive := (not WizardSilent) and
     (MsgBox('Create the Atrium recovery key now?' + #13#10 + #13#10 +
       'It is the only way to restore your backups on another computer. It is shown once in a console window; write it down and keep it like a master password. ' +
       'You can also create it later.', mbConfirmation, MB_YESNO) = IDYES);
-  if (not AtriumRun(AtriumToolPath, AtriumEnsureParameters(Interactive), SW_SHOWNORMAL, Code)) or AtriumFailed(Code) then
+  if Interactive then Window := SW_SHOWNORMAL else Window := SW_HIDE;
+  if (not AtriumRun(AtriumToolPath, AtriumEnsureParameters(Interactive), Window, Code)) or AtriumFailed(Code) then
   begin
-    if SuppressibleMsgBox(AtriumExitMessage(Code), mbCriticalError, MB_OK, IDOK) = IDOK then;
     RaiseException(AtriumExitMessage(Code));
   end;
   ForceDirectories(ExtractFileDir(ExpandConstant('{#AtriumSecretsOut}')));
   if (not AtriumRun(AtriumInstalledToolPath, AtriumRegisterParameters, SW_HIDE, Code)) or AtriumFailed(Code) then
   begin
-    if SuppressibleMsgBox(AtriumExitMessage(Code), mbCriticalError, MB_OK, IDOK) = IDOK then;
     RaiseException(AtriumExitMessage(Code));
   end;
   if Code = AtriumExitModelsNotInstalled then
