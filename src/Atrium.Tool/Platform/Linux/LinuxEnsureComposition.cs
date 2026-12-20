@@ -8,6 +8,7 @@ using Atrium.Tool.Locking;
 using Atrium.Tool.Logging;
 using Atrium.Tool.Ports;
 using Atrium.Tool.Registry;
+using Atrium.Tool.Speech;
 using Microsoft.Extensions.Logging;
 
 namespace Atrium.Tool.Platform.Linux;
@@ -34,7 +35,9 @@ public static class LinuxEnsureComposition
             new RegistryStore(host.Layout.Root, host.Factory.CreateLogger<RegistryStore>()),
             new TcpPortProbe(),
             Path.Combine(host.Layout.ProgramBase, AtriumNames.ToolExecutable),
-            host.Factory.CreateLogger<LinuxEnsureService>()).RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+            host.Factory.CreateLogger<LinuxEnsureService>(),
+            new LinuxSpeechProvisioner(
+                host.Layout, host.Systemd, host.Runner, new TcpPortProbe(), new HttpSpeechProbe(), host.Redactor, host.Factory.CreateLogger<LinuxSpeechProvisioner>())).RunAsync(CancellationToken.None).GetAwaiter().GetResult();
         return (int)AtriumExitCode.Ok;
     }
 

@@ -377,6 +377,55 @@ public class LinuxClusterElevatedTests
             (registry, id, token) => Atrium.Tool.Platform.Linux.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunWithRegistryAsync(registry, [id], Atrium.Tool.Backup.BackupReasons.PreDelete, token));
     }
 
+    [Test]
+    public async Task Speech_service_runs_as_its_own_user_and_refuses_requests_without_a_key()
+    {
+        var publish = Environment.GetEnvironmentVariable("ATRIUM_STT_PUBLISH");
+        var version = Environment.GetEnvironmentVariable("ATRIUM_STT_VERSION");
+        if (string.IsNullOrEmpty(publish) || string.IsNullOrEmpty(version))
+        {
+            Assert.Ignore("No Klacks.Stt publish folder was provided.");
+        }
+
+        var layout = LinuxAtriumLayout.Production();
+        var sttFolder = Path.Combine(layout.ProgramBase, "stt");
+        Directory.CreateDirectory(sttFolder);
+        _runner.Run("cp", ["-a", publish + "/.", sttFolder], Wait);
+        File.WriteAllText(Path.Combine(sttFolder, "stt-version.txt"), version);
+        try
+        {
+            EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+
+            var registry = File.ReadAllText(layout.RegistryFile);
+            registry.ShouldContain("\"stt\"");
+            _runner.Run("systemctl", ["is-active", "atrium-speech.service"], Wait).Output.Trim().ShouldBe("active");
+            _runner.Run("ps", ["-o", "user=", "-C", "Klacks.Stt"], Wait).Output.Trim().ShouldBe("atrium-speech");
+            var port = System.Text.Json.Nodes.JsonNode.Parse(registry)!["stt"]!["port"]!.GetValue<int>();
+            using var client = new HttpClient();
+            (await client.GetAsync($"http://127.0.0.1:{port}/version")).StatusCode.ShouldBe(System.Net.HttpStatusCode.Unauthorized);
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "nobody", "--", "cat", Path.Combine(layout.Speech, "admin-token")], Wait))
+                .Message.ShouldContain("Permission denied");
+        }
+        finally
+        {
+            TryRun("systemctl", "disable", "--now", "atrium-speech.service");
+            if (_systemd.UnitExists("atrium-speech.service"))
+            {
+                _systemd.RemoveUnit("atrium-speech.service");
+            }
+
+            TryRun("userdel", "atrium-speech");
+            Directory.Delete(layout.ProgramBase, true);
+            foreach (var folder in new[] { layout.Speech, layout.SttModels })
+            {
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, true);
+                }
+            }
+        }
+    }
+
     private void Sql(string osUser, string sql) => Psql(osUser, "distill", "distill", sql);
 
     private string Psql(string osUser, string role, string database, string sql) =>
@@ -408,7 +457,9 @@ public class LinuxClusterElevatedTests
         new Atrium.Tool.Registry.RegistryStore(LinuxAtriumLayout.Production().Root, _log.For<Atrium.Tool.Registry.RegistryStore>()),
         new Atrium.Tool.Ports.TcpPortProbe(),
         "/usr/lib/atrium/atrium",
-        _log.For<LinuxEnsureService>());
+        _log.For<LinuxEnsureService>(),
+        new LinuxSpeechProvisioner(
+            LinuxAtriumLayout.Production(), _systemd, _runner, new Atrium.Tool.Ports.TcpPortProbe(), new Atrium.Tool.Speech.HttpSpeechProbe(), _log.Redactor, _log.For<LinuxSpeechProvisioner>(), TimeSpan.FromSeconds(60)));
 
     private bool Ready()
     {

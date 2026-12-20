@@ -45,4 +45,5 @@ public static class AtriumDefaults
     public const int PasswordBytes = 32;
     public const int AppKeyBytes = 32;
     public const string UnknownVersion = "0.0.0";
+    public const string SttVersionFile = "stt-version.txt";
 }

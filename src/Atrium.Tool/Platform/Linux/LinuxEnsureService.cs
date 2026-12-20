@@ -27,6 +27,7 @@ namespace Atrium.Tool.Platform.Linux;
 /// <param name="toolPath">Path of the installed tool, named in the backup unit.</param>
 /// <param name="displayNames">Display name table for the unit descriptions.</param>
 /// <param name="logger">Progress log.</param>
+/// <param name="speech">Sets up the speech service when the payload brings one; null leaves speech alone.</param>
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class LinuxEnsureService(
     AtriumLayout layout,
@@ -38,7 +39,8 @@ public sealed class LinuxEnsureService(
     IRegistryStore store,
     IPortProbe portProbe,
     string toolPath,
-    ILogger<LinuxEnsureService> logger)
+    ILogger<LinuxEnsureService> logger,
+    LinuxSpeechProvisioner? speech = null)
 {
     private const UnixFileMode AdminMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
     private const UnixFileMode TraverseOnlyMode = AdminMode | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
@@ -70,7 +72,8 @@ public sealed class LinuxEnsureService(
         systemd.Enable(AtriumNames.BackupTimer);
         systemd.Start(AtriumNames.BackupTimer);
 
-        store.Write(Next(active, installId, port, version));
+        var stt = await EnsureSpeechAsync(active?.Stt, cancellationToken).ConfigureAwait(false);
+        store.Write(Next(active, installId, port, version, stt));
         File.SetUnixFileMode(layout.RegistryFile, RegistryMode);
         logger.LogInformation("Atrium {Version} ensured; PostgreSQL on port {Port}.", atriumVersion, port);
         return active is null ? EnsureOutcome.Installed : EnsureOutcome.Repaired;
@@ -94,7 +97,21 @@ public sealed class LinuxEnsureService(
         File.SetUnixFileMode(layout.BackupsRoot, TraverseOnlyMode);
     }
 
-    private AtriumRegistry Next(AtriumRegistry? previous, Guid installId, int port, string postgresVersion)
+    private async Task<SttSection?> EnsureSpeechAsync(SttSection? previous, CancellationToken cancellationToken)
+    {
+        var folder = Path.Combine(layout.ProgramBase, AtriumDefaults.SttPayloadFolder);
+        var executable = Path.Combine(folder, ForeignServiceNames.SpeechLinuxExecutable);
+        var versionFile = Path.Combine(folder, AtriumDefaults.SttVersionFile);
+        if (speech is null || !File.Exists(executable) || !File.Exists(versionFile))
+        {
+            return previous;
+        }
+
+        var version = (await File.ReadAllTextAsync(versionFile, cancellationToken).ConfigureAwait(false)).Trim();
+        return await speech.EnsureAsync(executable, version, previous, cancellationToken).ConfigureAwait(false);
+    }
+
+    private AtriumRegistry Next(AtriumRegistry? previous, Guid installId, int port, string postgresVersion, SttSection? stt)
     {
         var major = AtriumDefaults.PostgresMajor;
         var postgres = new PostgresSection(
@@ -102,6 +119,6 @@ public sealed class LinuxEnsureService(
         var backup = previous?.Backup
             ?? new BackupSection(layout.BackupsRoot, AtriumDefaults.BackupRetentionDays, new RecoveryKeyInfo(RecoveryKeyState.Missing));
         return new AtriumRegistry(
-            AtriumDefaults.RegistrySchemaVersion, atriumVersion, installId, postgres, previous?.Stt, previous?.Apps ?? [], previous?.Retained ?? [], backup);
+            AtriumDefaults.RegistrySchemaVersion, atriumVersion, installId, postgres, stt, previous?.Apps ?? [], previous?.Retained ?? [], backup);
     }
 }

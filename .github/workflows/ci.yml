@@ -147,10 +147,20 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y postgresql-19
           pg_lsclusters
+      - name: Klacks.Stt linux-x64 at the pinned commit
+        run: |
+          version=$(jq -r .version pins/stt.json)
+          commit=$(jq -r .commit pins/stt.json)
+          git clone --quiet --depth 1 --branch "v$version" "$(jq -r .repository pins/stt.json)" "$RUNNER_TEMP/stt-source"
+          head=$(git -C "$RUNNER_TEMP/stt-source" rev-parse HEAD)
+          if [ "$head" != "$commit" ]; then echo "Klacks.Stt v$version is $head, not the pinned $commit"; exit 1; fi
+          dotnet publish "$RUNNER_TEMP/stt-source/Klacks.Stt/Klacks.Stt.csproj" -c Release -r linux-x64 --self-contained true -o "$RUNNER_TEMP/stt-publish" -nologo
+          echo "ATRIUM_STT_PUBLISH=$RUNNER_TEMP/stt-publish" >> "$GITHUB_ENV"
+          echo "ATRIUM_STT_VERSION=$version" >> "$GITHUB_ENV"
       - name: Build
         run: dotnet build Atrium.slnx -c Debug
       - name: Linux elevated tests (as root)
-        run: sudo env "PATH=$PATH" "DOTNET_ROOT=$DOTNET_ROOT" "HOME=$HOME" ATRIUM_IT=1 GITHUB_ACTIONS=true DOTNET_NOLOGO=true dotnet test Atrium.slnx -c Debug --no-build --filter "TestCategory=LinuxElevated" --logger "console;verbosity=normal"
+        run: sudo env "PATH=$PATH" "DOTNET_ROOT=$DOTNET_ROOT" "HOME=$HOME" "ATRIUM_STT_PUBLISH=$ATRIUM_STT_PUBLISH" "ATRIUM_STT_VERSION=$ATRIUM_STT_VERSION" ATRIUM_IT=1 GITHUB_ACTIONS=true DOTNET_NOLOGO=true dotnet test Atrium.slnx -c Debug --no-build --filter "TestCategory=LinuxElevated" --logger "console;verbosity=normal"
 
   windows-elevated:
     name: windows-elevated (${{ matrix.rid }})
