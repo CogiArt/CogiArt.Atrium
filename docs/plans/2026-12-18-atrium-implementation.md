@@ -798,7 +798,7 @@ first and the finished file is header + body (two passes, extra disk only while 
 
 ## P6 Docker (W9; size M) — tier D only
 
-**Status 2026-12-20: 6.1a built (image + compose fragment, CI job `docker`); everything else designed, not built.** The tool has no Docker platform composition yet: a TCP admin connection with the password file, `flock` on a file in the registry volume, no systemd, and one-shot provision/backup/restore jobs on top. That is several slices (6.1b composition and provision, 6.1c backup job, 6.2 restore path unit, 6.3 CI job that starts the services); start with 6.1b.
+**Status 2026-12-20: 6.1a (image + compose fragment) and 6.1b (services start in CI job `docker`) built; everything else designed, not built.** The tool has no Docker platform composition yet: a TCP admin connection with the password file, `flock` on a file in the registry volume, no systemd, and one-shot provision/backup/restore jobs on top. That is several slices (6.1b composition and provision, 6.1c backup job, 6.2 restore path unit, 6.3 CI job that starts the services); start with 6.1b.
 
 - **6.1** (M, D, **[SEC]**: secrets, mounts) `docker/Dockerfile` image `atrium` (tool + PG 19 client tools; speech runs from the Klacks.Stt image pinned by
   `pins/stt-version`, not from this image); `docker/compose.atrium.yaml` fragment: `atrium-postgres` (`POSTGRES_PASSWORD_FILE`), `atrium-speech`, one-shot

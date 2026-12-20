@@ -25,7 +25,10 @@ Blocking for a release that apps can consume:
 
 Not blocking for v0.1.0 but promised in the spec:
 
-- **P6 Docker**: slice 6.1a only, the rest is designed, not built (plan P6 lists the next slices). `docker/Dockerfile` (tool + PostgreSQL 19 client tools) builds and the tool answers in it; `docker/compose.atrium.yaml` (atrium-postgres, atrium-speech, secrets, no published ports) parses (CI job `docker`). The services were never started in CI, and the tool has no Docker mode yet: the provision, backup and restore one-shot jobs need a Docker platform composition (TCP admin connection with the password file, flock on the registry volume) that does not exist.
+- **P6 Docker** (per slice):
+  - 6.1a **built**: `docker/Dockerfile` (tool + PostgreSQL 19 client; the tool answers in it) and `docker/compose.atrium.yaml`, validated by `docker compose config`.
+  - 6.1b **built** (CI job `docker`, run 50609499704): the compose services really start: `atrium-postgres` (postgres:19, password from a secret file) becomes healthy and reports major 19; `atrium-speech` (pinned Klacks.Stt image) stays up with its admin key as a 0400 secret owned by uid 1654 (the image refuses a wider file). Nothing is published to the host (printed in the log, not asserted).
+  - 6.1c-6.3 **designed, not built**: a Docker platform composition of the tool (registry and lock in a volume with `flock`; admin connection over TCP with the password file; password-based roles; key-per-file secrets written into the app's secrets volume; no systemd, no ACLs), then the one-shot jobs `atrium-provision` (ensure + register-app), `atrium-backup` (host timer) and `atrium-restore` (host path unit, no admin secret mounted), and a CI job that runs an app compose through them. None of this exists; the tool in the image only answers its usage text.
 - **P8 PostgreSQL major upgrade**, **P9 Distill move guide**: not started. Until P8 exists, a future PG major cannot be rolled out by Atrium.
 - **P7 Klacks.Common client**: owner decides on the push; nothing in Atrium depends on it, but no app can consume Atrium without it.
 
