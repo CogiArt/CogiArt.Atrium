@@ -484,6 +484,36 @@ public class LinuxClusterElevatedTests
         }
     }
 
+    [Test]
+    public void Recovery_key_is_shown_once_confirmed_by_typing_the_last_group_and_status_turns_ok()
+    {
+        EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+        var options = new Atrium.Tool.Status.StatusOptions(false, true);
+        using var statusLog = new Atrium.Tool.Logging.AtriumLog(new Atrium.Tool.Logging.SecretRedactor(), [], TimeProvider.System);
+        Atrium.Tool.Platform.Linux.LinuxStatusComposition.Run(options, statusLog, new StringWriter()).ShouldBe((int)AtriumExitCode.RecoveryKeyMissing);
+        var output = new StringWriter();
+
+        using (var host = LinuxHost.Open("test", _log.Redactor, TextWriter.Null))
+        {
+            LinuxRecoveryKeyComposition.Run(host, new LastGroupReader(output), output).ShouldBe(0);
+        }
+
+        var key = output.ToString().Split('\n').Select(line => line.Trim()).Single(line => line.Count(character => character == '-') >= 10);
+        var registry = File.ReadAllText(LinuxAtriumLayout.Production().RegistryFile);
+        registry.ShouldNotContain(key);
+        registry.ShouldContain("confirmed");
+        Atrium.Tool.Platform.Linux.LinuxStatusComposition.Run(options, statusLog, new StringWriter()).ShouldBe(0);
+    }
+
+    private sealed class LastGroupReader(StringWriter shown) : TextReader
+    {
+        public override string? ReadLine()
+        {
+            var key = shown.ToString().Split('\n').Select(line => line.Trim()).First(line => line.Count(character => character == '-') >= 10);
+            return key[(key.LastIndexOf('-') + 1)..];
+        }
+    }
+
     private void Sql(string osUser, string sql) => Psql(osUser, "distill", "distill", sql);
 
     private string Psql(string osUser, string role, string database, string sql) =>

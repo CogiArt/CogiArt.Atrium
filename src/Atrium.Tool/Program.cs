@@ -102,12 +102,12 @@ public static class Program
     private static int RotateRecoveryKey(AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsRecoveryKeyComposition.Run(log.Redactor, Console.Error)
-            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+            : Platform.Linux.LinuxRecoveryKeyComposition.Run(log.Redactor, Console.Error);
 
     private static int BackupTarget(string? target, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsBackupTargetComposition.Run(target, log.Redactor, Console.Error)
-            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+            : Platform.Linux.LinuxBackupTargetComposition.Run(target, log.Redactor, Console.Error);
 
     private static int Remove(bool deleteData, AtriumLog log) =>
         OperatingSystem.IsWindows()
