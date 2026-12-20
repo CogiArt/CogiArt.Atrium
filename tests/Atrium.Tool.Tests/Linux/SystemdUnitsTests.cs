@@ -26,7 +26,7 @@ public class SystemdUnitsTests
         var unit = SystemdUnits.SpeechService("Atrium Speech", "/usr/lib/atrium/versions/1.0.0/stt/Klacks.Stt", "/etc/atrium/admin", "/var/lib/atrium/speech");
 
         unit.ShouldContain("User=atrium-speech");
-        unit.ShouldContain("EnvironmentFile=\"/etc/atrium/admin/speech.env\"");
+        unit.ShouldContain("EnvironmentFile=/etc/atrium/admin/speech.env");
         unit.ShouldContain("After=network.target atrium-postgres.service");
         unit.ShouldContain("NoNewPrivileges=true");
         unit.ShouldContain("ProtectSystem=strict");
