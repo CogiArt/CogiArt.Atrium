@@ -205,6 +205,24 @@ jobs:
           pg_lsclusters --no-header | grep -q main
           sudo atrium --version || true
 
+  inno-include:
+    name: inno-include (ISCC compiles the sample setup)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile the sample setup
+        shell: pwsh
+        run: |
+          $iscc = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Inno Setup 6", "$env:ProgramFiles\Inno Setup 6" -Filter ISCC.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup --no-progress -y | Out-Host; $iscc = Get-Item "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          New-Item -ItemType Directory -Force -Path build/sample-payload/tool | Out-Null
+          Set-Content -Path build/sample-payload/tool/atrium.exe -Value 'stub'
+          & $iscc.FullName installer/windows/sample/Sample.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
+
   windows-elevated:
     name: windows-elevated (${{ matrix.rid }})
     strategy:
