@@ -36,7 +36,7 @@ Written by the Atrium session on PC 2 (OLDHOERBI). Main is `9446051` or later; C
 ## Known and unfixed
 
 - Task 2.7: channel and same-version rule are in and unit-tested (3 tests with a fake installer), not run through a real elevated `ensure`.
-- P10.1/P10.2: silent paths proven in CI; interactive and delete-data paths not. P6 Docker, P8 PG major upgrade, P9 Distill move guide not started.
+- P10.1/P10.2: silent paths proven in CI; interactive and delete-data paths not. P6 Docker: image and compose fragment build/parse in CI (job `docker`, CI 50598999834), services never started, no Docker mode in the tool. P8 PG major upgrade, P9 Distill move guide not started.
 - `release.yml` draft-release job has never run (needs a tag).
 - Linux: `models add` untested with a real download; no Debian or older-Ubuntu runner; restore does not yet put a missing key ring folder back with the right owner (restored folders end up root-owned).
 - Duplicated composition setup between Windows and Linux; `RestoreMode`/`PgConnectionStyle` are flags, not strategies.

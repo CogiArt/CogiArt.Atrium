@@ -25,7 +25,7 @@ Blocking for a release that apps can consume:
 
 Not blocking for v0.1.0 but promised in the spec:
 
-- **P6 Docker** (image, compose fragment, provision/backup/restore jobs): not started.
+- **P6 Docker**: slice 6.1a only. `docker/Dockerfile` (tool + PostgreSQL 19 client tools) builds and the tool answers in it; `docker/compose.atrium.yaml` (atrium-postgres, atrium-speech, secrets, no published ports) parses (CI job `docker`). The services were never started in CI, and the tool has no Docker mode yet: the provision, backup and restore one-shot jobs need a Docker platform composition (TCP admin connection with the password file, flock on the registry volume) that does not exist.
 - **P8 PostgreSQL major upgrade**, **P9 Distill move guide**: not started. Until P8 exists, a future PG major cannot be rolled out by Atrium.
 - **P7 Klacks.Common client**: owner decides on the push; nothing in Atrium depends on it, but no app can consume Atrium without it.
 
