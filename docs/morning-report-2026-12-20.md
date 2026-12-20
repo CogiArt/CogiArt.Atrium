@@ -1,0 +1,42 @@
+# Atrium morning report, 2026-12-20
+
+Written by the Atrium session on PC 2 (OLDHOERBI). Main is `9446051` or later; CI was green on every code slice listed here.
+
+## Done since 2026-12-19
+
+- **P4 backups and recovery (Windows):** encrypted `.atrbak` per app, nightly task, retention, restore with row-count check and rename swap, recovery key (shown once, rotate), second backup target, key helper `atrium-keyhelper.exe` with URL scheme.
+- **P5 Linux (Debian/Ubuntu, PGDG 19), all commands:** ensure, status, register-app (key ring, env file, per-app speech key), unregister-app, backup, restore, models, rotate-recovery-key, backup-target, remove. Own cluster `19/atrium`, peer auth, speech service `atrium-speech.service`, Linux payload script and `install.sh` with checksum check.
+- **Exit codes:** 0-12 as before; new **13 `AtriumTooOld`** (`register-app --atrium-min-version`). Plan said 11, but 11 is "models not installed"; spec, README and tests follow 13.
+- **Release workflow `release.yml`:** tag `vX.Y.Z` (must be newer than all earlier tags) builds four payloads and opens a draft pre-release only. Dry run via dispatch built all four payloads (run 50578992402).
+- **Bugs found by the new tests and fixed:** ensure after a keep-data removal made a new install id and refused its own cluster; Linux status never asked the speech service; delete-data failed after a restore (the `_prerestore_` copy depended on the role; Windows too).
+- Docs: `docs/release-readiness.md`, README Linux section, DevKnowledge `atrium/atrium-linux-native-2026-12-20.md`.
+
+## Verified where
+
+| Claim | On real hardware | Only in CI |
+|---|---|---|
+| Windows ensure/register/backup/restore/remove | no (PC 2 is not elevated) | yes, `windows-elevated` x64 and arm64 |
+| Linux all commands, speech service, installed CLI end to end | no | yes, `linux-elevated`, `linux-install` on ubuntu-latest (x64) |
+| Key helper window | no | only unit and CI tests, nobody has looked at the window |
+| Payload builds, four RIDs | no | yes (dispatch dry run) |
+| Linux arm64 payload | no | built on an arm64 runner, never run |
+| Real speech model download, real Stt transcription | no | no (fake in unit tests; CI starts the real Stt without a model) |
+
+## Owner-gated (not mine to do)
+
+1. Hostinger manual Linux run (via PC 1): `sudo sh install.sh` from a built Linux payload on a real server.
+2. Key helper window glance and the Uninstall click (PC 1, elevated).
+3. NuGet publish go (`Atrium.Backup.Format`).
+4. P7 push go (Klacks.Common main stays untouched until then).
+5. v0.1.0 tag go (the workflow only makes a draft).
+6. Signing of the Windows payloads (outside this repo).
+7. Second backup copy on PC 2.
+
+## Known and unfixed
+
+- Task 2.7 rest: no `channel` in `payload.json`, no same-version rule.
+- P10.1 (Inno include with the recovery-key page) and P10.2 not started. P6 Docker, P8 PG major upgrade, P9 Distill move guide not started.
+- `release.yml` draft-release job has never run (needs a tag).
+- Linux: `models add` untested with a real download; no Debian or older-Ubuntu runner; restore does not yet put a missing key ring folder back with the right owner (restored folders end up root-owned).
+- Duplicated composition setup between Windows and Linux; `RestoreMode`/`PgConnectionStyle` are flags, not strategies.
+- Registry is 0644 on purpose (no secrets in it).
