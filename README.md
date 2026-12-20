@@ -6,12 +6,29 @@ app never sees the administrator credential. Atrium backs up every app database 
 
 Klacks itself does not use Atrium.
 
-Status: in development. On Windows, `ensure`, `status`, `register-app`, `unregister-app` and `remove` work (phases P1 and P2).
-Speech (P3), backups (P4), Linux (P5) and Docker (P6) follow.
+Status: in development, no release yet (see [`docs/release-readiness.md`](docs/release-readiness.md)). Windows and Debian/Ubuntu Linux
+have the full command set (ensure, status, register-app, unregister-app, remove, models, backup, restore, recovery key, backup-target).
+Docker (P6) follows.
 Specification: [`docs/specs/2026-12-18-atrium-design.md`](docs/specs/2026-12-18-atrium-design.md), plan:
 [`docs/plans/2026-12-18-atrium-implementation.md`](docs/plans/2026-12-18-atrium-implementation.md).
 
-## Commands (Windows, elevated)
+## Install on Linux (Debian, Ubuntu)
+
+Run as root from the payload folder (it carries `install.sh`, `tool/`, `stt/` and `SHA256SUMS`; the script refuses a payload that does not match
+its checksums): `sudo sh install.sh`. It adds PostgreSQL 19 from the PGDG repository, copies the tool to `/usr/lib/atrium`, links
+`/usr/local/sbin/atrium`, and runs `atrium ensure`. Atrium uses its own cluster `19/atrium` (port from 5580) and never touches the
+distribution's `main` cluster. Run again at any time to update or repair.
+
+- Every command in the list below works the same on Linux, as root. An app is a Linux user: `atrium register-app --app <id> --service-account <user>
+  --service-name <unit> --secrets-out <env file>` creates a role without password (peer login through the socket) and writes the env
+  file (`0640 root:<user>`) with the connection and speech settings. The user's primary group must have the same name.
+- Backups go to `/var/lib/atrium/backups/<app>/`, nightly through `atrium-backup.timer` (about 02:10). The recovery key works as on Windows
+  (`atrium rotate-recovery-key` on a terminal).
+- Restore: `atrium restore --app <id> --backup <file>`. A file from the app's `app-made` folder needs `--confirm-app-made`.
+- Remove: `atrium remove` keeps the data; `atrium remove --delete-data` drops the Atrium cluster, the speech user and the Atrium folders. It
+  is refused (exit 4) while apps are registered.
+
+## Commands (Windows, elevated; on Linux as root with the same names)
 
 - `atrium ensure [--payload <folder>]`: install, update or repair Atrium from the bundled payload. An older payload keeps the newer
   Atrium (exit 0).
