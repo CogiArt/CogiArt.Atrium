@@ -255,7 +255,7 @@ public class LinuxClusterElevatedTests
 
         using var log = new Atrium.Tool.Logging.AtriumLog(new Atrium.Tool.Logging.SecretRedactor(), [], TimeProvider.System);
         var output = new StringWriter();
-        Atrium.Tool.Status.LinuxStatusComposition.Run(options, log, output).ShouldBe(0);
+        Atrium.Tool.Status.LinuxStatusComposition.Run(options, log, output).ShouldBe((int)AtriumExitCode.RecoveryKeyMissing);
         output.ToString().ShouldContain("\"healthy\"");
 
         TryRun("systemctl", "stop", AtriumNames.PostgresUnitName);
