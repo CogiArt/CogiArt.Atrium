@@ -717,8 +717,8 @@ first and the finished file is header + body (two passes, extra disk only while 
   `Second_instance_only_focuses_first` (mutex `Global\Atrium.KeyHelper`; no second key in registry), `Confirmed_state_creates_nothing`
   (PC2-18). Printing via a print dialog the user opens is allowed. No start-menu entry.
 - **Status 2026-12-19:** 4.1-4.9 and 4.6a done, CI green on all jobs (x64 + arm64). Owner/PC 1 list from P4: (1) glance at the key helper window on a real
-  desktop (no UI test exists; UAC prompt, label shows the key, confirm); (2) not done, review item 6 (low): idle timeout and screen-capture exclusion for
-  the key window; (3) known gaps recorded in the knowledge entry `atrium/atrium-backup-recovery-key-2026-12-19.md` (restore falls back only on the first
+  desktop (no UI test exists; UAC prompt, label shows the key, confirm); (2) review item 6 done 2026-12-20: idle wipe after 3 min and capture exclusion for
+  the key window (window code untested); (3) known gaps recorded in the knowledge entry `atrium/atrium-backup-recovery-key-2026-12-19.md` (restore falls back only on the first
   recovery wrap, no self-heal between the two renames, rotation killed between save and re-wrap); (4) `status` exits 12 while no recovery key exists, so
   any health check that treats non-zero as broken must read the JSON; (5) the NuGet package is built in CI (`pack-format`) and never published.
 - **Done P4:** CI: nightly run, same-machine restore, new-machine restore, rotation, RLS + large object, keyhelper tests on x64 and arm64.

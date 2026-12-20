@@ -21,7 +21,7 @@ change (a VM is best); an elevated PowerShell is needed for the tool steps.
 ## 3. Key helper window
 
 Run `atrium-keyhelper.exe` (or open `atrium-keyhelper:`) on a machine whose key state is `missing`. Check: UAC asks, the key is shown once,
-nothing is copyable by the program, typing the last group confirms, a second start only names the fingerprint.
+nothing is copyable by the program, typing the last group confirms, a second start only names the fingerprint. New (2026-12-20): wait 3 minutes without touching the window while the key is shown: the key must disappear and the message "removed from the screen because the window was idle" appear; start a screen capture or snipping tool while the key is shown: the window area must come out black or empty (capture exclusion).
 
 ## 4. Real speech models
 

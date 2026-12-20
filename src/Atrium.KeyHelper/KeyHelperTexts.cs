@@ -17,6 +17,7 @@ internal static class KeyHelperTexts
     internal const string Confirm = "Confirm";
     internal const string Done = "The recovery key is saved. {0}";
     internal const string NotConfirmed = "That is not the last group. Check what you wrote down and try again.";
+    internal const string TimedOut = "The key was removed from the screen because the window was idle. Nothing was saved; create the key again when you are ready to write it down.";
     internal const string Failed = "The key could not be saved: {0}";
     internal const string Close = "Close";
 }
