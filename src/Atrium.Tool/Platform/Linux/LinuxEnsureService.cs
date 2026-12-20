@@ -56,8 +56,9 @@ public sealed class LinuxEnsureService(
         using var held = provisioningLock.Acquire(TimeSpan.FromMinutes(AtriumDefaults.LockWaitMinutes));
         var registry = store.Read();
         var active = registry is { Removed: false } ? registry : null;
-        var port = active?.Postgres.Port ?? PortAllocator.Allocate(AtriumDefaults.PostgresFirstPort, AtriumDefaults.PostgresPortSearchWidth, portProbe);
-        var installId = active?.InstallId ?? Guid.NewGuid();
+        var kept = registry is null ? null : registry with { Removed = false, Apps = [] };
+        var port = kept?.Postgres.Port ?? PortAllocator.Allocate(AtriumDefaults.PostgresFirstPort, AtriumDefaults.PostgresPortSearchWidth, portProbe);
+        var installId = kept?.InstallId ?? Guid.NewGuid();
 
         PrepareFolders();
         provisioner.EnsureCluster(installId, port, PostgresDescription);
@@ -72,8 +73,8 @@ public sealed class LinuxEnsureService(
         systemd.Enable(AtriumNames.BackupTimer);
         systemd.Start(AtriumNames.BackupTimer);
 
-        var stt = await EnsureSpeechAsync(active?.Stt, cancellationToken).ConfigureAwait(false);
-        store.Write(Next(active, installId, port, version, stt));
+        var stt = await EnsureSpeechAsync(kept?.Stt, cancellationToken).ConfigureAwait(false);
+        store.Write(Next(kept, installId, port, version, stt));
         File.SetUnixFileMode(layout.RegistryFile, RegistryMode);
         logger.LogInformation("Atrium {Version} ensured; PostgreSQL on port {Port}.", atriumVersion, port);
         return active is null ? EnsureOutcome.Installed : EnsureOutcome.Repaired;
