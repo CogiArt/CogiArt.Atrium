@@ -413,6 +413,8 @@ public class LinuxClusterElevatedTests
             _runner.Run("systemctl", ["is-active", "atrium-speech.service"], Wait).Output.Trim().ShouldBe("active");
             _runner.Run("ps", ["-o", "user=", "-C", "Klacks.Stt"], Wait).Output.Trim().ShouldBe("atrium-speech");
             var port = System.Text.Json.Nodes.JsonNode.Parse(registry)!["stt"]!["port"]!.GetValue<int>();
+            new LinuxPortOwner(_runner).Of(port).ShouldBe("AtriumSpeech");
+            new LinuxPortOwner(_runner).Of(port + 1000).ShouldBeNull();
             using var client = new HttpClient();
             (await client.GetAsync($"http://127.0.0.1:{port}/version")).StatusCode.ShouldBe(System.Net.HttpStatusCode.Unauthorized);
             Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "nobody", "--", "cat", Path.Combine(layout.Speech, "admin-token")], Wait))
@@ -449,6 +451,12 @@ public class LinuxClusterElevatedTests
                 }
 
                 accepted.ShouldBeTrue();
+
+                var modelOptions = new Atrium.Tool.Cli.ModelsOptions(true, distill, "parakeet-tdt-0.6b-v3-int8", true);
+                LinuxModelsComposition.Run(modelOptions, _log.Redactor, TextWriter.Null).ShouldBe(0);
+                File.ReadAllText(layout.RegistryFile).ShouldContain("parakeet-tdt-0.6b-v3-int8");
+                LinuxModelsComposition.Run(modelOptions with { Add = false }, _log.Redactor, TextWriter.Null).ShouldBe(0);
+                File.ReadAllText(layout.RegistryFile).ShouldNotContain("parakeet-tdt-0.6b-v3-int8");
 
                 UnregisterService().RunAsync(distill, false, CancellationToken.None).GetAwaiter().GetResult();
                 File.ReadAllText(Path.Combine(layout.Speech, "clients")).ShouldNotContain("distill ");

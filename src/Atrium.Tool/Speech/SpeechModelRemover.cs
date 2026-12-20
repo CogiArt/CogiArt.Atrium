@@ -20,14 +20,14 @@ namespace Atrium.Tool.Speech;
 /// <param name="modelsLock">Serialises model downloads and deletions on this machine.</param>
 /// <param name="provisioningLock">Serialises all provisioning on this machine.</param>
 /// <param name="store">The registry.</param>
-/// <param name="services">Windows services.</param>
+/// <param name="service">Asks for, stops and starts the speech service.</param>
 /// <param name="logger">Progress log.</param>
 public sealed class SpeechModelRemover(
     AtriumLayout layout,
     IProvisioningLock modelsLock,
     IProvisioningLock provisioningLock,
     IRegistryStore store,
-    IServiceManager services,
+    ISpeechServiceControl service,
     ILogger logger)
 {
     private static readonly TimeSpan ServiceTimeout = TimeSpan.FromMinutes(AtriumDefaults.ServiceTimeoutMinutes);
@@ -54,13 +54,13 @@ public sealed class SpeechModelRemover(
             return;
         }
 
-        var running = services.Exists(AtriumNames.SpeechService);
+        var running = service.Exists();
         var deleted = false;
         try
         {
             if (running)
             {
-                services.Stop(AtriumNames.SpeechService, ServiceTimeout);
+                service.Stop(ServiceTimeout);
             }
 
             foreach (var folder in stale)
@@ -84,7 +84,7 @@ public sealed class SpeechModelRemover(
     {
         try
         {
-            services.Start(AtriumNames.SpeechService, ServiceTimeout);
+            service.Start(ServiceTimeout);
         }
         catch (Exception failure) when (!deleteSucceeded)
         {

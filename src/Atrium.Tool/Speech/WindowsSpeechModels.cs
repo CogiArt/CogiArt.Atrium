@@ -38,7 +38,7 @@ public static class WindowsSpeechModels
         ModelsLock(layout),
         new WindowsProvisioningLock(WindowsLockProbe.MutexName, layout.LockFile),
         new RegistryStore(layout.Root, factory.CreateLogger<RegistryStore>()),
-        new WindowsServiceManager(),
+        new WindowsSpeechServiceControl(new WindowsServiceManager()),
         factory.CreateLogger<SpeechModelRemover>());
 
     private static WindowsProvisioningLock ModelsLock(AtriumLayout layout) =>

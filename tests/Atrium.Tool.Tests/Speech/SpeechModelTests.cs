@@ -195,7 +195,7 @@ public class SpeechModelTests
     private SpeechModelInstaller Installer() => new(
         _layout, _models, _provisioning, _store, _client, _ => _listener, new SecretRedactor(), NullLogger.Instance);
 
-    private SpeechModelRemover Remover() => new(_layout, _models, _provisioning, _store, _services, NullLogger.Instance);
+    private SpeechModelRemover Remover() => new(_layout, _models, _provisioning, _store, new WindowsSpeechServiceControl(_services), NullLogger.Instance);
 
     private string ModelFolder(string model) => Path.Combine(_layout.SttModels, SpeechModelCatalog.Folders(model)[0]);
 

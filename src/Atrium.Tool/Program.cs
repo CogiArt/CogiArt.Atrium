@@ -87,7 +87,7 @@ public static class Program
     private static int Models(ModelsOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsModelsComposition.Run(options, log.Redactor, Console.Error)
-            : throw new AtriumToolException(AtriumExitCode.Error, LinuxNotYetText);
+            : Platform.Linux.LinuxModelsComposition.Run(options, log.Redactor, Console.Error);
 
     private static int Backup(BackupOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
