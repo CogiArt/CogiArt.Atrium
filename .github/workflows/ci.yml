@@ -246,6 +246,11 @@ jobs:
           if (-not $iscc) { choco install innosetup --no-progress -y | Out-Host; $iscc = Get-Item "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           & $iscc.FullName "/DAtriumPayloadDir=$env:RUNNER_TEMP\payload" /DNoModels "/O$env:RUNNER_TEMP\setup-out" installer/windows/sample/Sample.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
+      - name: Probe the exact ensure command line
+        shell: pwsh
+        run: |
+          & "$env:RUNNER_TEMP\payload\tool\atrium.exe" ensure --payload "$env:RUNNER_TEMP\payload" --language en --app-hint sampleapp --recovery-key defer 2>&1 | Out-Host
+          "exit code $LASTEXITCODE"
       - name: Silent install registers the app
         shell: pwsh
         run: |
