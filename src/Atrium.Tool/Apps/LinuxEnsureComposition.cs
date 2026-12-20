@@ -24,7 +24,7 @@ namespace Atrium.Tool.Apps;
 public static class LinuxEnsureComposition
 {
     private const string VersionSeparator = "+";
-    private const string FallbackVersion = "0.0.0";
+    private const string FallbackVersion = AtriumDefaults.UnknownVersion;
 
     public static int Run(SecretRedactor redactor, TextWriter error)
     {

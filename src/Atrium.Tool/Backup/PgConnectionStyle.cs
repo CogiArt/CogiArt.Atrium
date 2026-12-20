@@ -15,5 +15,5 @@ public sealed record PgConnectionStyle(string Host, string DumpExecutable, bool 
 {
     public static PgConnectionStyle Windows { get; } = new(AtriumDefaults.LoopbackAddress, "pg_dump.exe", true);
 
-    public static PgConnectionStyle Linux { get; } = new("/var/run/postgresql", "pg_dump", false);
+    public static PgConnectionStyle Linux { get; } = new(Platform.Linux.LinuxPostgresConf.SocketFolder, "pg_dump", false);
 }

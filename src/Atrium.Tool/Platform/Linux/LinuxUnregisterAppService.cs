@@ -66,7 +66,6 @@ public sealed class LinuxUnregisterAppService(
             ? await DeleteAsync(admin, registry, existing, remaining, database, cancellationToken).ConfigureAwait(false)
             : await RetainAsync(admin, registry, existing, remaining, database, cancellationToken).ConfigureAwait(false);
         DeleteEnvironmentFile(existing);
-        store.Write(next);
         logger.LogInformation("Unregistered app {App}; data {Data}.", app.Value, deleteData ? "deleted" : "kept");
     }
 
@@ -79,39 +78,49 @@ public sealed class LinuxUnregisterAppService(
             throw new AtriumToolException(AtriumExitCode.Error, $"A database '{retainedName}' exists already; unregister again tomorrow or delete the data. Nothing was changed.");
         }
 
+        var next = registry with
+        {
+            Apps = remaining,
+            Retained = registry.Retained.Append(new RetainedEntry(existing.Id, retainedName, existing.Role, time.GetUtcNow())).ToList(),
+        };
+        store.Write(next);
         if (await admin.ScalarAsync(AppSqlBuilder.DatabaseOwner(database.Value), cancellationToken).ConfigureAwait(false) is not null)
         {
             await admin.ExecuteAsync(AppSqlBuilder.RenameDatabase(database.Value, retainedName), cancellationToken).ConfigureAwait(false);
         }
 
-        return registry with
-        {
-            Apps = remaining,
-            Retained = registry.Retained.Append(new RetainedEntry(existing.Id, retainedName, existing.Role, time.GetUtcNow())).ToList(),
-        };
+        return next;
     }
 
     private async Task<AtriumRegistry> DeleteAsync(
         IPostgresAdmin admin, AtriumRegistry registry, AppEntry existing, List<AppEntry> remaining, DatabaseName database, CancellationToken cancellationToken)
     {
+        var foreign = remaining.Select(entry => entry.Database).ToHashSet(StringComparer.Ordinal);
         var retained = registry.Retained.Where(entry => string.Equals(entry.App, existing.Id, StringComparison.Ordinal)).ToList();
+        var bad = retained.FirstOrDefault(entry => !DatabaseName.TryLiveOf(entry.Database, out var live)
+            || !string.Equals(entry.Role, existing.Role, StringComparison.Ordinal)
+            || foreign.Contains(live.Value));
+        if (bad is not null)
+        {
+            throw new AtriumToolException(AtriumExitCode.Error, $"The retained entry names '{bad.Database}', which is not a retained database of this app. Nothing was changed.");
+        }
+
         foreach (var name in retained.Select(entry => entry.Database).Append(database.Value))
         {
             await admin.ExecuteAsync(AppSqlBuilder.DropDatabase(name), cancellationToken).ConfigureAwait(false);
         }
 
         await admin.ExecuteAsync(AppSqlBuilder.DropRole(existing.Role), cancellationToken).ConfigureAwait(false);
-        return registry with { Apps = remaining, Retained = registry.Retained.Where(entry => !retained.Contains(entry)).ToList() };
+        var next = registry with { Apps = remaining, Retained = registry.Retained.Where(entry => !retained.Contains(entry)).ToList() };
+        store.Write(next);
+        return next;
     }
 
     private static void DeleteEnvironmentFile(AppEntry existing)
     {
-        if (existing.CredentialsDir is { } folder && Directory.Exists(folder))
+        if (existing.CredentialsDir is { } file && Path.IsPathFullyQualified(file))
         {
-            foreach (var file in Directory.EnumerateFiles(folder, "*.env").Where(path => Path.GetFileName(path).StartsWith(existing.Id, StringComparison.Ordinal)))
-            {
-                File.Delete(file);
-            }
+            File.Delete(file);
         }
     }
 }

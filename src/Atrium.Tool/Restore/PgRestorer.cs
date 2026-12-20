@@ -15,7 +15,7 @@ public sealed class PgRestorer(ToolProcess tools, bool overSocketAsPostgres = fa
 {
     private const string WindowsRestoreTool = "pg_restore.exe";
     private const string LinuxRestoreTool = "pg_restore";
-    private const string SocketFolder = "/var/run/postgresql";
+    private const string SocketFolder = Platform.Linux.LinuxPostgresConf.SocketFolder;
     private const string SocketUser = "postgres";
     private const string PasswordVariable = "PGPASSWORD";
 

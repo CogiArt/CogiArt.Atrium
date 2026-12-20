@@ -44,4 +44,5 @@ public static class AtriumDefaults
     public const string LoopbackAddress = "127.0.0.1";
     public const int PasswordBytes = 32;
     public const int AppKeyBytes = 32;
+    public const string UnknownVersion = "0.0.0";
 }

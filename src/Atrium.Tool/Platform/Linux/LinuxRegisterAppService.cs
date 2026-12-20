@@ -38,7 +38,7 @@ public sealed partial class LinuxRegisterAppService(
     TimeProvider time,
     ILogger<LinuxRegisterAppService> logger)
 {
-    private const string DefaultAppVersion = "0.0.0";
+    private const string DefaultAppVersion = AtriumDefaults.UnknownVersion;
     private const string EnvironmentKey = "ConnectionStrings__Default";
     private const string ReloadSql = "SELECT pg_catalog.pg_reload_conf()";
     private const UnixFileMode EnvironmentMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead;
@@ -126,10 +126,17 @@ public sealed partial class LinuxRegisterAppService(
 
     private void WriteEnvironmentFile(string path, string group, int port, DatabaseName database, string role)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var folder = Path.GetDirectoryName(path)!;
+        Directory.CreateDirectory(folder);
+        PathGuard.EnsureNoReparsePoint(folder);
         var line = $"{EnvironmentKey}=Host={LinuxPostgresConf.SocketFolder};Port={port};Database={database.Value};Username={role}\n";
         var partial = path + AtriumNames.PartialSuffix;
-        File.WriteAllText(partial, line, new UTF8Encoding(false));
+        File.Delete(partial);
+        using (var stream = new FileStream(partial, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite }))
+        {
+            stream.Write(new UTF8Encoding(false).GetBytes(line));
+        }
+
         File.SetUnixFileMode(partial, EnvironmentMode);
         runner.Run("chown", ["root:" + group, partial], CommandTimeout);
         File.Move(partial, path, overwrite: true);
@@ -148,7 +155,7 @@ public sealed partial class LinuxRegisterAppService(
             existing?.Models ?? [],
             existing?.RegisteredAt ?? time.GetUtcNow(),
             existing?.AtriumMinVersion ?? DefaultAppVersion,
-            CredentialsDir: Path.GetDirectoryName(environmentFile));
+            CredentialsDir: environmentFile);
 
     [GeneratedRegex(@"^[a-z_][a-z0-9_-]{0,31}\z", RegexOptions.CultureInvariant)]
     private static partial Regex OsUser();
