@@ -12,6 +12,8 @@ namespace Atrium.Tool.Legacy;
 /// <param name="programDataRoot">ProgramData folder on Windows; unused on Linux.</param>
 public sealed class LegacyDistillDetector(Func<string, bool> serviceExists, string programDataRoot) : ILegacyDistillDetector
 {
+    public const string RefusalMessage = "An old Distill installation with its own database is present. Follow the manual move guide; nothing was changed.";
+
     public bool IsPresent() =>
         OperatingSystem.IsWindows()
             ? serviceExists(ForeignServiceNames.DistillPostgres)

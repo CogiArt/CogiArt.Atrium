@@ -2,8 +2,10 @@
 
 using System.Reflection;
 using System.Runtime.Versioning;
+using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Ensure;
+using Atrium.Tool.Legacy;
 using Atrium.Tool.Locking;
 using Atrium.Tool.Logging;
 using Atrium.Tool.Ports;
@@ -22,8 +24,9 @@ public static class LinuxEnsureComposition
     private const string VersionSeparator = "+";
     private const string FallbackVersion = AtriumDefaults.UnknownVersion;
 
-    public static int Run(SecretRedactor redactor, TextWriter error)
+    public static int Run(EnsureOptions options, SecretRedactor redactor, TextWriter error)
     {
+        LegacyDistillGuard.Refuse(options, new LegacyDistillDetector(_ => false, string.Empty));
         using var host = LinuxHost.Open("atrium ensure", redactor, error);
         new LinuxEnsureService(
             host.Layout,

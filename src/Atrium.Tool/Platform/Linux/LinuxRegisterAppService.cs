@@ -55,10 +55,11 @@ public sealed partial class LinuxRegisterAppService(
         RunAsync(app, osUser, serviceName, environmentFile, keyringDir: null, cancellationToken);
 
     public async Task RunAsync(AppId app, string osUser, string serviceName, string environmentFile, string? keyringDir, CancellationToken cancellationToken)
-        => await RunAsync(app, osUser, serviceName, environmentFile, keyringDir, null, null, cancellationToken).ConfigureAwait(false);
+        => await RunAsync(new LinuxRegisterAppRequest(app, osUser, serviceName, environmentFile, keyringDir), cancellationToken).ConfigureAwait(false);
 
-    public async Task RunAsync(AppId app, string osUser, string serviceName, string environmentFile, string? keyringDir, string? appVersion, string? atriumMinVersion, CancellationToken cancellationToken)
+    public async Task RunAsync(LinuxRegisterAppRequest request, CancellationToken cancellationToken)
     {
+        var (app, osUser, serviceName, environmentFile, keyringDir, appVersion, atriumMinVersion, _) = request;
         if (!OsUser().IsMatch(osUser) || !Path.IsPathFullyQualified(environmentFile) || serviceName.Any(char.IsControl))
         {
             throw new AtriumToolException(AtriumExitCode.Usage, "The OS user, the service name or the environment file path is not valid. Nothing was changed.");
@@ -83,9 +84,14 @@ public sealed partial class LinuxRegisterAppService(
             throw new AtriumToolException(AtriumExitCode.Error, $"The primary group of {osUser} is {group}; it must be a group of the same name that only this app uses. Nothing was changed.");
         }
 
-        var database = DatabaseName.From(app);
+        var database = request.Database ?? DatabaseName.From(app);
         var role = app.Value;
         var existing = registry.Apps.FirstOrDefault(entry => string.Equals(entry.Id, app.Value, StringComparison.Ordinal));
+        if (existing is not null && !string.Equals(existing.Database, database.Value, StringComparison.Ordinal))
+        {
+            throw new AtriumToolException(AtriumExitCode.Error, $"'{app.Value}' is registered with the database '{existing.Database}'; its database cannot change. Nothing was changed.");
+        }
+
         if (registry.Apps.Any(other => other != existing && string.Equals(other.ServiceAccount, osUser, StringComparison.Ordinal)))
         {
             throw new AtriumToolException(AtriumExitCode.Error, $"The OS user {osUser} belongs to another app; nothing was changed.");

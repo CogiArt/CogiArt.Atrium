@@ -127,5 +127,5 @@ public static class Program
     private static int Ensure(EnsureOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsEnsureComposition.Run(options, log.Redactor, Console.Error)
-            : Platform.Linux.LinuxEnsureComposition.Run(log.Redactor, Console.Error);
+            : Platform.Linux.LinuxEnsureComposition.Run(options, log.Redactor, Console.Error);
 }

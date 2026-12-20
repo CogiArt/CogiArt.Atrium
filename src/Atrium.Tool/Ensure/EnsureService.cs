@@ -2,6 +2,7 @@
 
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
+using Atrium.Tool.Legacy;
 using Atrium.Tool.Localization;
 using Atrium.Tool.Locking;
 using Atrium.Tool.Logging;
@@ -66,7 +67,7 @@ public sealed class EnsureService(
         {
             throw new AtriumToolException(
                 AtriumExitCode.LegacyDistill,
-                "An old Distill installation with its own database is present. Follow the manual move guide; nothing was changed.");
+                LegacyDistillDetector.RefusalMessage);
         }
 
         platform.Acl.SetExclusive(layout.Root, WindowsAtriumLayout.RootAcl);

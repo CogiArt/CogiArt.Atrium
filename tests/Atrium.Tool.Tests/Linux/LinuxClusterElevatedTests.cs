@@ -548,6 +548,36 @@ public class LinuxClusterElevatedTests
         }
     }
 
+    [Test]
+    public async Task An_app_can_be_registered_with_another_database_name_and_that_name_cannot_change()
+    {
+        var envFolder = "/etc/atrium-test-apps";
+        Directory.CreateDirectory(envFolder);
+        _runner.Run("useradd", ["--system", "--no-create-home", "--shell", "/usr/sbin/nologin", "distillsvc"], Wait);
+        try
+        {
+            EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+            var app = Atrium.Tool.Apps.AppId.Parse("distill");
+            var copy = Atrium.Tool.Apps.DatabaseName.Parse("distill_copy");
+
+            await RegisterService().RunAsync(
+                new LinuxRegisterAppRequest(app, "distillsvc", "distill", envFolder + "/distill.env", Database: copy), CancellationToken.None);
+
+            File.ReadAllText(envFolder + "/distill.env").ShouldContain("Database=distill_copy;");
+            Psql("distillsvc", "distill", "distill_copy", "select 1").ShouldBe("1");
+            var refused = await Should.ThrowAsync<Atrium.Tool.Cli.AtriumToolException>(() => RegisterService().RunAsync(
+                new LinuxRegisterAppRequest(app, "distillsvc", "distill", envFolder + "/distill.env"), CancellationToken.None));
+            refused.Message.ShouldContain("cannot change");
+            await UnregisterService().RunAsync(app, true, CancellationToken.None);
+            _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select count(*) from pg_database where datname = 'distill_copy'"], Wait).Output.Trim().ShouldBe("0");
+        }
+        finally
+        {
+            Directory.Delete(envFolder, true);
+            TryRun("userdel", "distillsvc");
+        }
+    }
+
     private sealed class LastGroupReader(StringWriter shown) : TextReader
     {
         public override string? ReadLine()

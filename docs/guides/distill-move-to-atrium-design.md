@@ -18,11 +18,8 @@ Source of truth for the final guide: this file becomes `docs/guides/distill-move
 
 ## What Atrium must offer that is missing today (found by reading the tool)
 
-1. **`register-app --database <name>` on Linux.** The option exists in the CLI and works on Windows, but `LinuxRegisterAppService` ignores it
-   (`DatabaseName.From(app)` only). The rehearsal copy `distill_copy` needs it. Small slice, with a CI test.
-2. **Legacy detector on Linux.** `ensure --app-hint distill` / `--allow-legacy-distill` only has the Windows detector. On Linux nothing stops a
-   Distill setup from running into an old structure, and the tool cannot tell whether `19/main`, `/etc/distill` or `distill-stt` exist. Needed for exit 6
-   and the hint page; small slice (unit test with a fake file system).
+1. ~~`register-app --database <name>` on Linux~~ **done 2026-12-20** (`LinuxRegisterAppRequest.Database`; CI test `An_app_can_be_registered_with_another_database_name_and_that_name_cannot_change`; the name cannot change afterwards).
+2. ~~Legacy detector on Linux~~ **done 2026-12-20**: the detector existed (`/etc/distill`) but Linux `ensure` ignored its options. It now refuses `--app-hint distill` with exit 6 while `/etc/distill` exists, unless `--allow-legacy-distill` is passed (unit-tested through `LegacyDistillGuard`). Only the folder `/etc/distill` counts on Linux, not the units; check in step 0 that the real server has it.
 3. **Loading a plain dump into an Atrium database.** Atrium restores only its own `.atrbak`. The old `distill-backup pre-deploy` produces an age-encrypted
    dump. The guide uses plain commands (`age -d`, `pg_restore`/`psql` as `postgres` into the Atrium socket, ownership to role `distill`); no new
    Atrium command is needed if the guide's commands are rehearsed, but this is the riskiest manual step (owner of objects, extensions, large objects).
@@ -70,7 +67,7 @@ Needs from PC 1/owner: the Distill repo's `server-setup.sh` and a VM; neither is
 
 | Slice | Content | Test |
 |---|---|---|
-| P9-a | `register-app --database` on Linux | `linux-elevated`: second database name, peer works, unregister drops it |
-| P9-b | Linux legacy-Distill detector, exit 6 | unit test with a fake file system |
+| P9-a | `register-app --database` on Linux (done) | `linux-elevated`: second database name, peer works, unregister drops it |
+| P9-b | Linux `ensure` honours the legacy-Distill guard, exit 6 (done) | unit test |
 | P9-c | free-disk check for restore and rehearsal (3x DB size) | unit test |
 | P9-d | optional: model copy instead of download, or a documented step | decision first |
