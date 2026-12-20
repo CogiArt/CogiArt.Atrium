@@ -372,6 +372,7 @@ public class LinuxClusterElevatedTests
             new Atrium.Tool.Registry.RegistryStore(layout.Root, _log.For<Atrium.Tool.Registry.RegistryStore>()),
             port => new SocketPostgresAdmin(port),
             new LinuxClusterProvisioner(layout, _runner, _systemd, TimeProvider.System, _log.For<LinuxClusterProvisioner>()),
+            new Atrium.Tool.Speech.SpeechClientFile(layout, new SpeechUnixAclWriter(_runner)),
             TimeProvider.System,
             _log.For<LinuxUnregisterAppService>(),
             (registry, id, token) => Atrium.Tool.Platform.Linux.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunWithRegistryAsync(registry, [id], Atrium.Tool.Backup.BackupReasons.PreDelete, token));
@@ -416,6 +417,47 @@ public class LinuxClusterElevatedTests
             (await client.GetAsync($"http://127.0.0.1:{port}/version")).StatusCode.ShouldBe(System.Net.HttpStatusCode.Unauthorized);
             Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "nobody", "--", "cat", Path.Combine(layout.Speech, "admin-token")], Wait))
                 .Message.ShouldContain("Permission denied");
+
+            var envFolder = "/etc/atrium-test-apps";
+            Directory.CreateDirectory(envFolder);
+            _runner.Run("useradd", ["--system", "--no-create-home", "--shell", "/usr/sbin/nologin", "distillsvc"], Wait);
+            try
+            {
+                var distill = Atrium.Tool.Apps.AppId.Parse("distill");
+                RegisterService().RunAsync(distill, "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
+                var env = File.ReadAllLines(envFolder + "/distill.env");
+                var key = env.Single(line => line.StartsWith("Speech__ApiKey=", StringComparison.Ordinal))["Speech__ApiKey=".Length..];
+                env.ShouldContain($"Speech__LocalSttUrl=http://127.0.0.1:{port}/");
+                var hash = Atrium.Tool.Speech.SpeechClientFile.Hash(key);
+                File.ReadAllText(Path.Combine(layout.Speech, "clients")).ShouldContain("distill " + hash);
+                File.ReadAllText(Path.Combine(layout.Speech, "clients")).ShouldNotContain(key);
+                File.GetUnixFileMode(Path.Combine(layout.Speech, "clients")).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
+
+                RegisterService().RunAsync(distill, "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
+                File.ReadAllLines(envFolder + "/distill.env").ShouldContain("Speech__ApiKey=" + key);
+
+                var accepted = false;
+                for (var attempt = 0; attempt < 10 && !accepted; attempt++)
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/version");
+                    request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);
+                    accepted = (await client.SendAsync(request)).StatusCode != System.Net.HttpStatusCode.Unauthorized;
+                    if (!accepted)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(1));
+                    }
+                }
+
+                accepted.ShouldBeTrue();
+
+                UnregisterService().RunAsync(distill, false, CancellationToken.None).GetAwaiter().GetResult();
+                File.ReadAllText(Path.Combine(layout.Speech, "clients")).ShouldNotContain("distill ");
+            }
+            finally
+            {
+                Directory.Delete(envFolder, true);
+                TryRun("userdel", "distillsvc");
+            }
         }
         finally
         {
@@ -452,6 +494,7 @@ public class LinuxClusterElevatedTests
         port => new SocketPostgresAdmin(port),
         new LinuxClusterProvisioner(LinuxAtriumLayout.Production(), _runner, _systemd, TimeProvider.System, _log.For<LinuxClusterProvisioner>()),
         _runner,
+        _log.Redactor,
         TimeProvider.System,
         _log.For<LinuxRegisterAppService>());
 

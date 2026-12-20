@@ -7,6 +7,7 @@ using Atrium.Tool.Constants;
 using Atrium.Tool.Locking;
 using Atrium.Tool.Postgres;
 using Atrium.Tool.Registry;
+using Atrium.Tool.Speech;
 using Microsoft.Extensions.Logging;
 
 namespace Atrium.Tool.Platform.Linux;
@@ -20,6 +21,7 @@ namespace Atrium.Tool.Platform.Linux;
 /// <param name="store">The registry.</param>
 /// <param name="adminFactory">Connects to the cluster as postgres through the socket.</param>
 /// <param name="provisioner">Rewrites pg_hba.conf and pg_ident.conf.</param>
+/// <param name="speechClients">The speech client key file; the app's line is removed.</param>
 /// <param name="time">Clock for the retained name.</param>
 /// <param name="logger">Progress log.</param>
 /// <param name="preDeleteBackup">Takes the last backup of an app before its data is deleted.</param>
@@ -29,6 +31,7 @@ public sealed class LinuxUnregisterAppService(
     IRegistryStore store,
     Func<int, IPostgresAdmin> adminFactory,
     LinuxClusterProvisioner provisioner,
+    SpeechClientFile speechClients,
     TimeProvider time,
     ILogger<LinuxUnregisterAppService> logger,
     Func<AtriumRegistry, AppId, CancellationToken, Task>? preDeleteBackup = null)
@@ -66,6 +69,7 @@ public sealed class LinuxUnregisterAppService(
             ? await DeleteAsync(admin, registry, existing, remaining, database, cancellationToken).ConfigureAwait(false)
             : await RetainAsync(admin, registry, existing, remaining, database, cancellationToken).ConfigureAwait(false);
         DeleteEnvironmentFile(existing);
+        speechClients.Remove(existing.Id);
         logger.LogInformation("Unregistered app {App}; data {Data}.", app.Value, deleteData ? "deleted" : "kept");
     }
 

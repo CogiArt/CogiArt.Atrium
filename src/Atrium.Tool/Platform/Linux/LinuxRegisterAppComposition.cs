@@ -26,6 +26,7 @@ public static class LinuxRegisterAppComposition
             port => new SocketPostgresAdmin(port),
             host.Provisioner,
             host.Runner,
+            host.Redactor,
             TimeProvider.System,
             host.Factory.CreateLogger<LinuxRegisterAppService>())
             .RunAsync(options.App, options.ServiceAccount, options.ServiceName, options.SecretsOut, options.KeyringDir, CancellationToken.None).GetAwaiter().GetResult();

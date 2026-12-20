@@ -6,10 +6,12 @@ using Atrium.Tool.Apps;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Locking;
+using Atrium.Tool.Logging;
 using Atrium.Tool.Paths;
 using Atrium.Tool.Postgres;
 using Atrium.Tool.Processes;
 using Atrium.Tool.Registry;
+using Atrium.Tool.Speech;
 using Microsoft.Extensions.Logging;
 
 namespace Atrium.Tool.Platform.Linux;
@@ -25,6 +27,7 @@ namespace Atrium.Tool.Platform.Linux;
 /// <param name="adminFactory">Connects to the cluster as postgres through the socket.</param>
 /// <param name="provisioner">Rewrites pg_hba.conf and pg_ident.conf.</param>
 /// <param name="runner">Runs id and chown.</param>
+/// <param name="redactor">Learns the speech key of the app.</param>
 /// <param name="time">Clock for the registration time.</param>
 /// <param name="logger">Progress log.</param>
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -35,6 +38,7 @@ public sealed partial class LinuxRegisterAppService(
     Func<int, IPostgresAdmin> adminFactory,
     LinuxClusterProvisioner provisioner,
     IProcessRunner runner,
+    SecretRedactor redactor,
     TimeProvider time,
     ILogger<LinuxRegisterAppService> logger)
 {
@@ -94,12 +98,13 @@ public sealed partial class LinuxRegisterAppService(
         provisioner.WriteAccessFiles(apps.Select(entry => (entry.ServiceAccount, entry.Role, entry.Database)).ToList());
         await admin.ExecuteAsync(ReloadSql, cancellationToken).ConfigureAwait(false);
         EnsureBackupFolders(app, group);
+        var speechLines = registry.Stt is { } stt ? SpeechLines(app, stt, environmentFile) : [];
         if (keyringDir is not null)
         {
             EnsureKeyringFolder(keyringDir, osUser, group);
         }
 
-        WriteEnvironmentFile(environmentFile, group, registry.Postgres.Port, database, role);
+        WriteEnvironmentFile(environmentFile, group, registry.Postgres.Port, database, role, speechLines);
         store.Write(registry with { Apps = apps });
         logger.LogInformation("Registered app {App} for OS user {User}.", app.Value, osUser);
     }
@@ -151,6 +156,28 @@ public sealed partial class LinuxRegisterAppService(
         }
     }
 
+    private List<string> SpeechLines(AppId app, SttSection stt, string environmentFile)
+    {
+        if (!SpeechClientFile.IsValidName(app.Value))
+        {
+            throw new AtriumToolException(
+                AtriumExitCode.Usage,
+                $"The app id '{app.Value}' cannot use the speech service: it allows only a lowercase letter followed by letters or digits (no '_'). Nothing was changed.");
+        }
+
+        var clients = new SpeechClientFile(layout, new SpeechUnixAclWriter(runner));
+        var current = File.Exists(environmentFile)
+            ? File.ReadLines(environmentFile).FirstOrDefault(line => line.StartsWith(SecretNames.SpeechApiKey + "=", StringComparison.Ordinal))?[(SecretNames.SpeechApiKey.Length + 1)..]
+            : null;
+        var key = current is not null && clients.Matches(app.Value, current) ? current : PasswordGenerator.New(redactor);
+        if (!ReferenceEquals(key, current))
+        {
+            clients.Set(app.Value, SpeechClientFile.Hash(key));
+        }
+
+        return [$"{SecretNames.SpeechApiKey}={key}", $"{SecretNames.SpeechLocalSttUrl}={stt.Url}"];
+    }
+
     private void EnsureKeyringFolder(string folder, string osUser, string group)
     {
         PathGuard.EnsureNoReparsePoint(folder);
@@ -170,12 +197,12 @@ public sealed partial class LinuxRegisterAppService(
         runner.Run("chown", ["root:" + group, appMade], CommandTimeout);
     }
 
-    private void WriteEnvironmentFile(string path, string group, int port, DatabaseName database, string role)
+    private void WriteEnvironmentFile(string path, string group, int port, DatabaseName database, string role, IReadOnlyList<string> speechLines)
     {
         var folder = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(folder);
         PathGuard.EnsureNoReparsePoint(folder);
-        var line = $"{EnvironmentKey}=Host={LinuxPostgresConf.SocketFolder};Port={port};Database={database.Value};Username={role}\n";
+        var line = $"{EnvironmentKey}=Host={LinuxPostgresConf.SocketFolder};Port={port};Database={database.Value};Username={role}\n" + string.Concat(speechLines.Select(entry => entry + "\n"));
         var partial = path + AtriumNames.PartialSuffix;
         File.Delete(partial);
         using (var stream = new FileStream(partial, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite }))

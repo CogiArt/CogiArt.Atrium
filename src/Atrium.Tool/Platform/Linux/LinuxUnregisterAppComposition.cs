@@ -7,6 +7,7 @@ using Atrium.Tool.Constants;
 using Atrium.Tool.Locking;
 using Atrium.Tool.Logging;
 using Atrium.Tool.Registry;
+using Atrium.Tool.Speech;
 using Microsoft.Extensions.Logging;
 
 namespace Atrium.Tool.Platform.Linux;
@@ -25,6 +26,7 @@ public static class LinuxUnregisterAppComposition
             new RegistryStore(host.Layout.Root, host.Factory.CreateLogger<RegistryStore>()),
             port => new SocketPostgresAdmin(port),
             host.Provisioner,
+            new SpeechClientFile(host.Layout, new SpeechUnixAclWriter(host.Runner)),
             TimeProvider.System,
             host.Factory.CreateLogger<LinuxUnregisterAppService>(),
             (registry, id, token) => LinuxBackupComposition.Create(host.Layout, host.Factory, redactor).RunWithRegistryAsync(registry, [id], BackupReasons.PreDelete, token))
