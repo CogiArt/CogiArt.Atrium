@@ -146,6 +146,11 @@ public sealed class UnregisterAppService(
             }
         }
 
+        if (existing is not null)
+        {
+            await PreRestoreDatabases.DropAsync(admin, DatabaseName.Parse(existing.Database), existing.Role, cancellationToken).ConfigureAwait(false);
+        }
+
         foreach (var role in roles)
         {
             await admin.ExecuteAsync(AppSqlBuilder.DropRole(role), cancellationToken).ConfigureAwait(false);

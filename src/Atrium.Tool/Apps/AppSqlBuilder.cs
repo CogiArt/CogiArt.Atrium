@@ -14,7 +14,12 @@ namespace Atrium.Tool.Apps;
 /// </summary>
 public static partial class AppSqlBuilder
 {
+    private const string PreRestoreInfix = "_prerestore_";
     private const string RoleFlags = "LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS";
+
+    public static string PreRestoreDatabases(string database, string role) =>
+        "SELECT datname FROM pg_catalog.pg_database WHERE pg_catalog.pg_get_userbyid(datdba) = " + Literal(role)
+        + $" AND left(datname, {database.Length + PreRestoreInfix.Length}) = {Literal(database + PreRestoreInfix)}";
 
     public static string RoleExists(string role) =>
         $"SELECT count(*) FROM pg_catalog.pg_roles WHERE rolname = {Literal(role)}";

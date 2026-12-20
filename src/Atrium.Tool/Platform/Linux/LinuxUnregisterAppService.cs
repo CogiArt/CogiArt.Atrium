@@ -114,6 +114,7 @@ public sealed class LinuxUnregisterAppService(
             await admin.ExecuteAsync(AppSqlBuilder.DropDatabase(name), cancellationToken).ConfigureAwait(false);
         }
 
+        await PreRestoreDatabases.DropAsync(admin, database, existing.Role, cancellationToken).ConfigureAwait(false);
         await admin.ExecuteAsync(AppSqlBuilder.DropRole(existing.Role), cancellationToken).ConfigureAwait(false);
         var next = registry with { Apps = remaining, Retained = registry.Retained.Where(entry => !retained.Contains(entry)).ToList() };
         store.Write(next);
