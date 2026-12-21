@@ -104,7 +104,7 @@ public class RegisterAppServiceTests
         var credentials = await Service().RunAsync(Options(), CancellationToken.None);
 
         credentials.NewPassword.ShouldNotBeNull();
-        _admin.Statements.ShouldContain(sql => sql.StartsWith("ALTER ROLE \"pennino\" PASSWORD", StringComparison.Ordinal));
+        _admin.Statements.ShouldContain(sql => sql.StartsWith("ALTER ROLE \"dictor\" PASSWORD", StringComparison.Ordinal));
     }
 
     [Test]
@@ -147,7 +147,7 @@ public class RegisterAppServiceTests
 
         await Service().RunAsync(Options(), CancellationToken.None);
 
-        _admin.Statements.ShouldContain("ALTER DATABASE \"dictor_retained_20261201\" RENAME TO \"pennino\"");
+        _admin.Statements.ShouldContain("ALTER DATABASE \"dictor_retained_20261201\" RENAME TO \"dictor\"");
         File.ReadAllText(Path.Combine(_secrets, SecretNames.BackupKey)).ShouldBe(key);
         _store.Read()!.Retained.ShouldBeEmpty();
         _store.Read()!.Apps.ShouldHaveSingleItem();
@@ -171,8 +171,8 @@ public class RegisterAppServiceTests
     public async Task Refused_secrets_target_changes_nothing()
     {
         var registry = _store.Read()!;
-        var regista = new AppEntry("ratio", null, "1.0.0", "ratio", "ratio", "CogiArtRatio", ServiceSid, "ratio", [], DateTimeOffset.UnixEpoch, "1.0.0", CredentialsDir: _secrets);
-        _store.Write(registry with { Apps = [regista] });
+        var ratio = new AppEntry("ratio", null, "1.0.0", "ratio", "ratio", "CogiArtRatio", ServiceSid, "ratio", [], DateTimeOffset.UnixEpoch, "1.0.0", CredentialsDir: _secrets);
+        _store.Write(registry with { Apps = [ratio] });
 
         await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options(), CancellationToken.None));
 
@@ -259,10 +259,10 @@ public class RegisterAppServiceTests
     [Test]
     public async Task Key_ring_folder_inside_the_secrets_folder_or_another_app_is_refused()
     {
-        var regista = new AppEntry("ratio", null, "1.0.0", "ratio", "ratio", "CogiArtRatio", ServiceSid, "ratio", [], DateTimeOffset.UnixEpoch, "1.0.0",
+        var ratio = new AppEntry("ratio", null, "1.0.0", "ratio", "ratio", "CogiArtRatio", ServiceSid, "ratio", [], DateTimeOffset.UnixEpoch, "1.0.0",
             CredentialsDir: Path.Combine(_root, "ratio", "secrets"));
         var registry = _store.Read()!;
-        _store.Write(registry with { Apps = [regista] });
+        _store.Write(registry with { Apps = [ratio] });
 
         await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options() with { KeyringDir = Path.Combine(_secrets, "keyring") }, CancellationToken.None));
         await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options() with { KeyringDir = Path.Combine(_root, "ratio", "secrets") }, CancellationToken.None));
@@ -311,7 +311,7 @@ public class RegisterAppServiceTests
         key.Length.ShouldBeGreaterThan(30);
         File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechLocalSttUrl)).ShouldBe("http://127.0.0.1:5575/");
         var clients = File.ReadAllText(new SpeechClientFile(_layout, _acl).Path);
-        clients.ShouldContain("pennino " + SpeechClientFile.Hash(key) + "\n");
+        clients.ShouldContain("dictor " + SpeechClientFile.Hash(key) + "\n");
         clients.ShouldNotContain(key);
     }
 
@@ -343,7 +343,7 @@ public class RegisterAppServiceTests
 
         var fresh = File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey));
         fresh.ShouldNotBe(key);
-        File.ReadAllText(new SpeechClientFile(_layout, _acl).Path).ShouldContain("pennino " + SpeechClientFile.Hash(fresh));
+        File.ReadAllText(new SpeechClientFile(_layout, _acl).Path).ShouldContain("dictor " + SpeechClientFile.Hash(fresh));
     }
 
     [Test]

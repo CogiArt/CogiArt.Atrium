@@ -7,7 +7,7 @@ using Atrium.Tool.Ensure;
 namespace Atrium.Tool.Legacy;
 
 /// <summary>
-/// Stops a Auditus setup (app hint "auditus") with exit 6 while the old Auditus structure is present, unless the setup passes
+/// Stops an Auditus setup (app hint "auditus") with exit 6 while the old Auditus structure is present, unless the setup passes
 /// <c>--allow-legacy-auditus</c> (the manual move guide does).
 /// </summary>
 public static class LegacyAuditusGuard

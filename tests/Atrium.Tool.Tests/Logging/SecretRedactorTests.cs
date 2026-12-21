@@ -48,11 +48,11 @@ public class SecretRedactorTests
         Should.Throw<ArgumentException>(() => _redactor.Register(secret));
     }
 
-    [TestCase("Host=127.0.0.1;Password=hunter2;Database=pennino")]
-    [TestCase("Host=127.0.0.1;SSL Password=hunter2;Database=pennino")]
-    [TestCase("PGPASSWORD=hunter2 pg_dump --dbname=pennino")]
-    [TestCase("Host=127.0.0.1;Password = 'hunter2';Database=pennino")]
-    [TestCase("{\"password\":\"hunter2\",\"database\":\"pennino\"}")]
+    [TestCase("Host=127.0.0.1;Password=hunter2;Database=dictor")]
+    [TestCase("Host=127.0.0.1;SSL Password=hunter2;Database=dictor")]
+    [TestCase("PGPASSWORD=hunter2 pg_dump --dbname=dictor")]
+    [TestCase("Host=127.0.0.1;Password = 'hunter2';Database=dictor")]
+    [TestCase("{\"password\":\"hunter2\",\"database\":\"dictor\"}")]
     [TestCase("app_password: hunter2")]
     [TestCase("postgres://dictor:hunter2@127.0.0.1:5580/dictor")]
     [TestCase("{'password': 'hunter2', 'database': 'dictor'}")]
@@ -91,8 +91,8 @@ public class SecretRedactorTests
     [TestCase("abc")]
     public void Password_value_is_masked_completely_and_the_rest_kept(string value)
     {
-        _redactor.Redact("Host=h;Password=" + value + ";Database=pennino")
-            .ShouldBe("Host=h;Password=" + SecretRedactor.Mask + ";Database=pennino");
+        _redactor.Redact("Host=h;Password=" + value + ";Database=dictor")
+            .ShouldBe("Host=h;Password=" + SecretRedactor.Mask + ";Database=dictor");
     }
 
     [Test]

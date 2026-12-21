@@ -30,8 +30,8 @@ public class PgHbaWriterTests
         RuleLines(PgHbaWriter.Render(Entries)).ShouldBe(
         [
             "host postgres atrium_admin 127.0.0.1/32 scram-sha-256",
-            "host pennino pennino 127.0.0.1/32 scram-sha-256",
-            "host pennino atrium_backup 127.0.0.1/32 scram-sha-256",
+            "host dictor dictor 127.0.0.1/32 scram-sha-256",
+            "host dictor atrium_backup 127.0.0.1/32 scram-sha-256",
         ]);
     }
 
@@ -49,7 +49,7 @@ public class PgHbaWriterTests
     [TestCase("dictor", "+group")]
     [TestCase("@file", "dictor")]
     [TestCase("a b", "dictor")]
-    [TestCase("pennino\nhost", "dictor")]
+    [TestCase("dictor\nhost", "dictor")]
     [TestCase("Dictor", "dictor")]
     [TestCase("", "dictor")]
     public void Keywords_and_unsafe_names_are_refused(string database, string role)

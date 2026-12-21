@@ -71,10 +71,10 @@ public class RestoreServiceTests
         _restorer.Dump.ShouldBe(Dump);
         _restorer.Database.ShouldBe("dictor_restore");
         var statements = _admin.Statements;
-        statements.ShouldContain("ALTER DATABASE \"pennino\" RENAME TO \"dictor_prerestore_20261220023000\"");
-        statements.ShouldContain("ALTER DATABASE \"dictor_restore\" RENAME TO \"pennino\"");
-        statements.IndexOf("ALTER DATABASE \"pennino\" RENAME TO \"dictor_prerestore_20261220023000\"")
-            .ShouldBeLessThan(statements.IndexOf("ALTER DATABASE \"dictor_restore\" RENAME TO \"pennino\""));
+        statements.ShouldContain("ALTER DATABASE \"dictor\" RENAME TO \"dictor_prerestore_20261220023000\"");
+        statements.ShouldContain("ALTER DATABASE \"dictor_restore\" RENAME TO \"dictor\"");
+        statements.IndexOf("ALTER DATABASE \"dictor\" RENAME TO \"dictor_prerestore_20261220023000\"")
+            .ShouldBeLessThan(statements.IndexOf("ALTER DATABASE \"dictor_restore\" RENAME TO \"dictor\""));
         statements.ShouldContain($"DROP ROLE IF EXISTS \"{AtriumNames.RestoreRole}\"");
         File.ReadAllText(Path.Combine(_a.DataDir, "pg_hba.conf")).ShouldNotContain("dictor_restore");
         Directory.EnumerateFiles(Path.Combine(_a.Layout.Admin, "restore-work")).ShouldBeEmpty();
@@ -86,7 +86,7 @@ public class RestoreServiceTests
         await Service(_b).RunAsync(Options(), _recovery, CancellationToken.None);
 
         _restorer.Dump.ShouldBe(Dump);
-        _admin.Statements.ShouldContain("ALTER DATABASE \"dictor_restore\" RENAME TO \"pennino\"");
+        _admin.Statements.ShouldContain("ALTER DATABASE \"dictor_restore\" RENAME TO \"dictor\"");
     }
 
     [Test]
@@ -166,7 +166,7 @@ public class RestoreServiceTests
     {
         _admin.OnExecute = sql =>
         {
-            if (sql == "ALTER DATABASE \"dictor_restore\" RENAME TO \"pennino\"")
+            if (sql == "ALTER DATABASE \"dictor_restore\" RENAME TO \"dictor\"")
             {
                 throw new InvalidOperationException("rename failed");
             }
@@ -174,8 +174,8 @@ public class RestoreServiceTests
 
         await Should.ThrowAsync<InvalidOperationException>(() => Service(_a).RunAsync(Options(), null, CancellationToken.None));
 
-        _admin.Statements.ShouldContain("ALTER DATABASE \"dictor_prerestore_20261220023000\" RENAME TO \"pennino\"");
-        _admin.Statements.ShouldContain("ALTER DATABASE \"pennino\" ALLOW_CONNECTIONS true");
+        _admin.Statements.ShouldContain("ALTER DATABASE \"dictor_prerestore_20261220023000\" RENAME TO \"dictor\"");
+        _admin.Statements.ShouldContain("ALTER DATABASE \"dictor\" ALLOW_CONNECTIONS true");
     }
 
     [Test]

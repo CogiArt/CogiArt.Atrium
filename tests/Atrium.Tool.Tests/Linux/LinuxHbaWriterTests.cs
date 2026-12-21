@@ -19,8 +19,8 @@ public class LinuxHbaWriterTests
         [
             "local all postgres peer map=atrium",
             "local all atrium_backup peer map=atrium",
-            "local pennino pennino peer map=atrium",
-            "local distill distill peer map=atrium",
+            "local dictor dictor peer map=atrium",
+            "local auditus auditus peer map=atrium",
             "local all all reject",
             "host all all 127.0.0.1/32 reject",
             "host all all ::1/128 reject",

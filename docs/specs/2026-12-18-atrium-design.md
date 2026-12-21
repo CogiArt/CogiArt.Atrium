@@ -497,10 +497,10 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
 - Klacks: different names, ports, folders; the tool never acts on a cluster without its marker (§8.6).
 - Old Auditus (`CogiArtAuditusPostgres`, `CogiArtAuditusStt`, `ProgramData\CogiArtAuditus`; Linux `/etc/auditus`): only the **new
   Auditus** setup checks for it (services or folder present) and stops with exit 6 and a link to the move guide; `atrium ensure
-  --app-hint distill` runs the same detector and returns 6, so the check is implemented once in the tool. Dictor/Ratio setups install side by side
+  --app-hint auditus` runs the same detector and returns 6, so the check is implemented once in the tool. Dictor/Ratio setups install side by side
   (ports do not overlap). The move guide installs Atrium **beside** the old Auditus with
   `atrium ensure --payload <dir> --allow-legacy-auditus`: the flag suppresses the exit 6 of the detector for this run (Dictor and
-  Ratio setups never pass `--app-hint distill`, so they never need it).
+  Ratio setups never pass `--app-hint auditus`, so they never need it).
 - Sign-in slot: registry key `signIn` reserved (absent today), database name `atrium_signin` and role `atrium_signin` reserved, port
   5574 reserved. No design. Risk noted in §11 R9.
 
@@ -522,11 +522,11 @@ the unix socket `/run/auditus/api.sock`, speech key in `/etc/auditus/stt.env`, a
    `/var/lib/auditus-stt`, free disk (≥ 3× DB size). Confirm the age identity is in the password manager **before** anything else.
 2. Rehearsal: `auditus-backup pre-deploy` (age dump + key ring), copied off the server; test-decrypt it with the age identity.
 3. Install Atrium beside it: `atrium ensure --allow-legacy-auditus` creates cluster `19/atrium` (port 5580, own socket dir) and
-   `atrium-speech`; `19/main` and `auditus-stt` keep running. `register-app --app distill --database auditus_copy` (peer map for a
+   `atrium-speech`; `19/main` and `auditus-stt` keep running. `register-app --app auditus --database auditus_copy` (peer map for a
    temporary OS user, no public route).
 4. Restore the rehearsal dump into `auditus_copy`; verify: row count per table old vs. copy, migration history equal; start a second
    API instance on its own socket against the copy (health, login, one note read). Caddy is not touched.
-5. Switchover window: stop `auditus-api`; final `auditus-backup pre-deploy`; `register-app --app distill` (real DB), restore, verify
+5. Switchover window: stop `auditus-api`; final `auditus-backup pre-deploy`; `register-app --app auditus` (real DB), restore, verify
    as in 4; change only `/etc/auditus/auditus.env` (connection string to the Atrium socket/port, `Speech__LocalSttUrl`,
    `Speech__ApiKey` = new client key; a copy of the old file kept as `auditus.env.pre-atrium`); start `auditus-api`; smoke test.
    Caddy, the socket path, the key ring and its certificate stay as they are.
@@ -582,7 +582,7 @@ each app; the maintenance-mode UI during a restore.
 - Re-attach: uninstall with data kept, reinstall, restore an old backup through the app (app key from the admin folder).
 - Docker restore job via the path unit, without the admin secret mounted.
 - Klacks coexistence leg: a fake `KlacksPostgres`/`KlacksStt` on 5439/5091 untouched afterwards.
-- Old Auditus leg: services named `CogiArtAuditus*` present → Atrium installs beside; a Auditus-like test setup exits 6.
+- Old Auditus leg: services named `CogiArtAuditus*` present → Atrium installs beside; an Auditus-like test setup exits 6.
 - Keyhelper URL scheme (owner conditions 2026-12-18): a launch with `atrium-keyhelper:?key=x&path=C:\x&cmd=rotate` (and with extra
   command-line arguments) behaves exactly like the bare URL; a non-elevated start shows and creates nothing; after creating a key the
   clipboard is unchanged, no new file outside the registry/backups exists and the log holds no key material (only the fingerprint);

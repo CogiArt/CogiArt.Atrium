@@ -132,21 +132,21 @@ public class WindowsKeyPerFileSecretsWriterTests
         _acl.Calls.ShouldBeEmpty();
     }
 
-    [TestCase(@"regista\secrets")]
-    [TestCase(@"regista\secrets\inner")]
+    [TestCase(@"ratio\secrets")]
+    [TestCase(@"ratio\secrets\inner")]
     [TestCase("ratio")]
     [TestCase(@"RATIO\Secrets")]
-    [TestCase(@"regista\keyring")]
+    [TestCase(@"ratio\keyring")]
     public void Folder_belonging_to_other_registered_app_exits_1(string relative)
     {
         var target = Path.Combine(_root, relative);
-        var regista = Entry("ratio") with
+        var ratio = Entry("ratio") with
         {
             CredentialsDir = Path.Combine(_root, "ratio", "secrets"),
             KeyringDir = Path.Combine(_root, "ratio", "keyring"),
         };
 
-        Should.Throw<AtriumToolException>(() => Writer().Validate(target, AppId.Parse("dictor"), [regista])).Code.ShouldBe(AtriumExitCode.Error);
+        Should.Throw<AtriumToolException>(() => Writer().Validate(target, AppId.Parse("dictor"), [ratio])).Code.ShouldBe(AtriumExitCode.Error);
 
         _acl.Calls.ShouldBeEmpty();
     }
@@ -198,17 +198,17 @@ public class WindowsKeyPerFileSecretsWriterTests
     [Test]
     public void Own_key_ring_folder_is_not_a_secrets_target()
     {
-        var pennino = Entry("dictor") with { KeyringDir = Path.Combine(_root, "dictor", "keyring") };
+        var dictor = Entry("dictor") with { KeyringDir = Path.Combine(_root, "dictor", "keyring") };
 
-        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "dictor", "keyring"), AppId.Parse("dictor"), [pennino]));
+        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "dictor", "keyring"), AppId.Parse("dictor"), [dictor]));
     }
 
     [Test]
     public void Folder_of_another_app_known_only_by_its_key_ring_password_file_exits_1()
     {
-        var distill = Entry("auditus") with { KeyringCertPasswordFile = Path.Combine(_root, "auditus", "secrets", "keyring-password") };
+        var auditus = Entry("auditus") with { KeyringCertPasswordFile = Path.Combine(_root, "auditus", "secrets", "keyring-password") };
 
-        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "auditus", "secrets"), AppId.Parse("dictor"), [distill]));
+        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "auditus", "secrets"), AppId.Parse("dictor"), [auditus]));
     }
 
     [TestCase(@"data\dictor")]
@@ -222,12 +222,12 @@ public class WindowsKeyPerFileSecretsWriterTests
     [Test]
     public void Own_registered_folder_and_a_sibling_name_pass()
     {
-        var pennino = Entry("dictor") with { CredentialsDir = _target };
-        var regista = Entry("ratio") with { CredentialsDir = Path.Combine(_root, "ratio", "secrets") };
+        var dictor = Entry("dictor") with { CredentialsDir = _target };
+        var ratio = Entry("ratio") with { CredentialsDir = Path.Combine(_root, "ratio", "secrets") };
         var sibling = Path.Combine(_root, "ratio", "secrets-dictor");
 
-        Should.NotThrow(() => Writer().Validate(_target, AppId.Parse("dictor"), [pennino, regista]));
-        Should.NotThrow(() => Writer().Validate(sibling, AppId.Parse("dictor"), [regista]));
+        Should.NotThrow(() => Writer().Validate(_target, AppId.Parse("dictor"), [dictor, ratio]));
+        Should.NotThrow(() => Writer().Validate(sibling, AppId.Parse("dictor"), [ratio]));
     }
 
     private static void Junction(string link, string target)

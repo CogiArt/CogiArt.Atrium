@@ -431,7 +431,7 @@ public sealed class LegacyAuditusDetector { bool IsPresent(); }  // CogiArtAudit
 public sealed class DisplayNameTable { DisplayNames For(string? languageTagOrLcid); }  // fallback en; Inno passes LCID or tag
 ```
 Flow: lock → verify payload (1.8) → read registry → compare version (newer: update; equal: repair; older: exit 0, stdout
-`kept newer Atrium <v>`, **no change**) → legacy detector only when `--app-hint distill` and not `--allow-legacy-auditus` → exit 6 →
+`kept newer Atrium <v>`, **no change**) → legacy detector only when `--app-hint auditus` and not `--allow-legacy-auditus` → exit 6 →
 copy program files to `versions\<v>` → cluster (1.9) → port (1.5) → `atrium_backup` role (`BYPASSRLS`, `pg_read_all_data`; P4
 uses it) → ARP `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Atrium` (`DisplayName "Atrium"`, `DisplayVersion`, `Publisher`
 as the apps, `NoModify=1`, `NoRepair=1`, `UninstallString "<path>\atrium.exe" remove`) → event source `Atrium` → registry write.
@@ -585,7 +585,7 @@ Decided 2026-12-19 (PC 1 asked for it before P10); implement before the first At
   `Dev_payload_replaces_same_version_build`; `Register_with_min_version_above_installed_exits_11`; CI tag-order check.
 - Commit `feat(release): versioning from tags and the app pin`.
 
-**Done P2 (first useful cut):** On PC 2: `atrium ensure` + `atrium register-app --app pennino …` gives a working DB connection from the
+**Done P2 (first useful cut):** On PC 2: `atrium ensure` + `atrium register-app --app dictor …` gives a working DB connection from the
 secrets folder; A/B isolation proven in CI x64 + arm64; uninstall/refcount sequence green. Hand-off note to PC 1: Dictor can start its
 installer against P2 (DB only, no speech/backup yet).
 
@@ -759,7 +759,7 @@ first and the finished file is header + body (two passes, extra disk only while 
   refused), `LinuxEnsureService` + `LinuxEnsureComposition` (`atrium ensure` on Linux: folders 0755/0700, own cluster, backup role, `atrium-backup.timer`, registry 0644; a second
   run repairs). `install.sh` passes `--payload` which the Linux ensure ignores (PostgreSQL comes from PGDG).
   `LinuxRegisterAppService` (CLI `register-app` on Linux: `--service-account` = OS user, `--secrets-out` = env file path, 0640 `root:<user group>`, no password; speech clients,
-  key rings and models not yet) and CI test `Two_apps_on_one_server_reach_only_their_own_database_and_secrets` (5.5, partly): distill and pennino with own OS users reach only their
+  key rings and models not yet) and CI test `Two_apps_on_one_server_reach_only_their_own_database_and_secrets` (5.5, partly): auditus and dictor with own OS users reach only their
   own DB by peer, cannot read the other's env file, registry lists both. **Open in 5.5:** a backup contains only the app's own key ring section; unregister one leaves the other running.
   Backup on Linux (CI run 50552251164 green): `LinuxBackupComposition`, `PgConnectionStyle.Linux` (pg_dump over the socket as `atrium_backup` by peer, no password),
   `UnixAclWriter` (admin 0700, key files 0600; this is the 5.2a gate, test `App_key_files_are_0600_in_a_0700_folder`), `FinalPath` via `/proc/self/fd`, `BackupService`
@@ -844,9 +844,9 @@ Listed here for ordering; executed in CogiArt.Common (PC 2 builds the library), 
 
 - **9.1** (M, docs, [ARCH] for command correctness) `docs/guides/auditus-move-to-atrium.md`: the eight steps of §8.15 as copy-paste commands for the native Ubuntu server, plus the
   Windows test-machine variant; rollback section; "data written after switchover is lost" warning before step 5.
-- **9.2** (M, L via PC 1, **[SEC]**: live-like credentials and age identity) Rehearsal on a **copy** (never the live server): Hostinger runner via PC 1 with a Auditus install from `server-setup.sh` and
+- **9.2** (M, L via PC 1, **[SEC]**: live-like credentials and age identity) Rehearsal on a **copy** (never the live server): Hostinger runner via PC 1 with an Auditus install from `server-setup.sh` and
   demo data; run all steps incl. rollback; record timings and row counts in the guide. PC 2 cannot run it.
-- **9.3** (S, PC 1) Auditus setup stop on old structure: Auditus installer calls `atrium ensure --app-hint distill` and maps exit 6 to the hint
+- **9.3** (S, PC 1) Auditus setup stop on old structure: Auditus installer calls `atrium ensure --app-hint auditus` and maps exit 6 to the hint
   page → **Auditus change, PC 1**; this plan delivers only the detector (Task 1.10) and the guide link.
 
 - **Done P9:** guide rehearsed end to end incl. rollback on a copy (timings recorded); no live server touched.

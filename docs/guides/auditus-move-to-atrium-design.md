@@ -21,7 +21,7 @@ Owner decision open: copy models vs re-download (P9-c/d parked until then).
 ## What Atrium must offer that is missing today (found by reading the tool)
 
 1. ~~`register-app --database <name>` on Linux~~ **done 2026-12-20** (`LinuxRegisterAppRequest.Database`; CI test `An_app_can_be_registered_with_another_database_name_and_that_name_cannot_change`; the name cannot change afterwards).
-2. ~~Legacy detector on Linux~~ **done 2026-12-20**: the detector existed (`/etc/auditus`) but Linux `ensure` ignored its options. It now refuses `--app-hint distill` with exit 6 while `/etc/auditus` exists, unless `--allow-legacy-auditus` is passed (unit-tested through `LegacyAuditusGuard`). Only the folder `/etc/auditus` counts on Linux, not the units; check in step 0 that the real server has it.
+2. ~~Legacy detector on Linux~~ **done 2026-12-20**: the detector existed (`/etc/auditus`) but Linux `ensure` ignored its options. It now refuses `--app-hint auditus` with exit 6 while `/etc/auditus` exists, unless `--allow-legacy-auditus` is passed (unit-tested through `LegacyAuditusGuard`). Only the folder `/etc/auditus` counts on Linux, not the units; check in step 0 that the real server has it.
 3. **Loading a plain dump into an Atrium database.** Atrium restores only its own `.atrbak`. The old `auditus-backup pre-deploy` produces an age-encrypted
    dump. The guide uses plain commands (`age -d`, `pg_restore`/`psql` as `postgres` into the Atrium socket, ownership to role `auditus`); no new
    Atrium command is needed if the guide's commands are rehearsed, but this is the riskiest manual step (owner of objects, extensions, large objects).
@@ -39,9 +39,9 @@ Owner decision open: copy models vs re-download (P9-c/d parked until then).
    for a while), the speech port of `auditus-stt`, the age identity location. Output: a one-page inventory, signed off by the owner.
 1. **Pre-conditions.** Age identity confirmed in the password manager; an off-server copy of `auditus-backup pre-deploy` decrypted once as a test.
 2. **Install Atrium beside it.** Linux payload, `sudo sh install.sh`. Nothing of Auditus changes. Check: `atrium status`, `pg_lsclusters` shows `main` and `atrium`.
-3. **Rehearsal copy.** `register-app --app distill --database auditus_copy` (after slice 1), restore the dump into `auditus_copy`, compare row counts per table and the
+3. **Rehearsal copy.** `register-app --app auditus --database auditus_copy` (after slice 1), restore the dump into `auditus_copy`, compare row counts per table and the
    migration history, start a second API instance against the copy on its own socket, health + login + one read. Caddy untouched.
-4. **Switchover window** (announce before: data written after this point is lost on rollback). Stop `auditus-api`, final `auditus-backup pre-deploy`, `register-app --app distill`,
+4. **Switchover window** (announce before: data written after this point is lost on rollback). Stop `auditus-api`, final `auditus-backup pre-deploy`, `register-app --app auditus`,
    load the final dump, verify as in 3, change only the connection string and speech settings in `auditus.env` (copy kept as `auditus.env.pre-atrium`), start `auditus-api`, smoke test.
 5. **Stop, do not delete:** `postgresql@19-main`, `auditus-stt`, `auditus-backup.timer`. Atrium's nightly backup starts that night; run one by hand now and test-restore it
    into a throwaway database.

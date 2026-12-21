@@ -63,7 +63,7 @@ public class DevProvisionServiceTests
         secrets["Other:Key"]!.GetValue<string>().ShouldBe("kept");
         var connection = secrets["ConnectionStrings:Default"]!.GetValue<string>();
         connection.ShouldContain("Port=5434");
-        connection.ShouldContain("Username=pennino");
+        connection.ShouldContain("Username=dictor");
         connection.ShouldContain("Password=");
         _adminConnection.ShouldNotBeNull().ShouldContain("Username=postgres");
         _adminConnection.ShouldContain("Password=dev-admin-password");
@@ -154,7 +154,7 @@ public class DevProvisionServiceTests
     [Test]
     public async Task App_named_like_the_administrator_is_refused()
     {
-        var failure = await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options("Host=localhost;Port=5434;Username=pennino"), CancellationToken.None));
+        var failure = await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options("Host=localhost;Port=5434;Username=dictor"), CancellationToken.None));
 
         failure.Code.ShouldBe(AtriumExitCode.Usage);
     }

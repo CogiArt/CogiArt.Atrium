@@ -38,7 +38,7 @@ public class SpeechClientFileTests
         file.Set("ratio", B);
         file.Set("auditus", A);
 
-        File.ReadAllText(file.Path).ShouldBe(SpeechServiceProvisioner.ClientsHeader + "distill " + A + "\nregista " + B + "\n");
+        File.ReadAllText(file.Path).ShouldBe(SpeechServiceProvisioner.ClientsHeader + "auditus " + A + "\nratio " + B + "\n");
         _acl.Calls.ShouldContain(call => call.Path == file.Path && call.Spec == SpeechServiceProvisioner.SpeechFolderAcl);
     }
 
@@ -52,7 +52,7 @@ public class SpeechClientFileTests
         file.Set("auditus", C);
         file.Remove("dictor");
 
-        File.ReadAllText(file.Path).ShouldBe(SpeechServiceProvisioner.ClientsHeader + "distill " + C + "\n");
+        File.ReadAllText(file.Path).ShouldBe(SpeechServiceProvisioner.ClientsHeader + "auditus " + C + "\n");
         file.Contains("dictor").ShouldBeFalse();
     }
 
@@ -85,12 +85,12 @@ public class SpeechClientFileTests
     public void Line_with_a_bad_hash_is_dropped_at_the_next_write()
     {
         var file = new SpeechClientFile(_layout, _acl);
-        File.WriteAllText(file.Path, SpeechServiceProvisioner.ClientsHeader + "pennino xyz\n");
+        File.WriteAllText(file.Path, SpeechServiceProvisioner.ClientsHeader + "dictor xyz\n");
 
         file.Contains("dictor").ShouldBeFalse();
         file.Set("auditus", A);
 
-        File.ReadAllText(file.Path).ShouldBe(SpeechServiceProvisioner.ClientsHeader + "distill " + A + "\n");
+        File.ReadAllText(file.Path).ShouldBe(SpeechServiceProvisioner.ClientsHeader + "auditus " + A + "\n");
         Should.Throw<ArgumentException>(() => file.Set("ratio", "xyz"));
     }
 

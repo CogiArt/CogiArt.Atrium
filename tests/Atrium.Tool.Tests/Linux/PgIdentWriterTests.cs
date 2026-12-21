@@ -13,7 +13,7 @@ public class PgIdentWriterTests
     {
         var text = PgIdentWriter.Render([("root", "atrium_backup"), ("dictor", "dictor"), ("postgres", "postgres")]);
 
-        text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1).ShouldBe(["atrium pennino pennino", "atrium postgres postgres", "atrium root atrium_backup"]);
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1).ShouldBe(["atrium dictor dictor", "atrium postgres postgres", "atrium root atrium_backup"]);
     }
 
     [TestCase("a b", "x")]

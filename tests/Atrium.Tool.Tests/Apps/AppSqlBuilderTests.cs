@@ -14,9 +14,9 @@ public class AppSqlBuilderTests
     [Test]
     public void Sql_quotes_identifiers()
     {
-        AppSqlBuilder.CreateRole("dictor", Verifier).ShouldStartWith("CREATE ROLE \"pennino\" ");
-        AppSqlBuilder.CreateDatabase("dictor", "dictor").ShouldBe("CREATE DATABASE \"pennino\" OWNER \"pennino\" TEMPLATE template0");
-        AppSqlBuilder.Privileges("dictor", "dictor", grantBackupRole: true).ShouldAllBe(sql => sql.Contains("\"pennino\""));
+        AppSqlBuilder.CreateRole("dictor", Verifier).ShouldStartWith("CREATE ROLE \"dictor\" ");
+        AppSqlBuilder.CreateDatabase("dictor", "dictor").ShouldBe("CREATE DATABASE \"dictor\" OWNER \"dictor\" TEMPLATE template0");
+        AppSqlBuilder.Privileges("dictor", "dictor", grantBackupRole: true).ShouldAllBe(sql => sql.Contains("\"dictor\""));
     }
 
     [Test]
@@ -28,7 +28,7 @@ public class AppSqlBuilderTests
     [Test]
     public void Sql_revokes_all_database_privileges_from_public()
     {
-        AppSqlBuilder.Privileges("dictor", "dictor", grantBackupRole: true).ShouldContain("REVOKE ALL ON DATABASE \"pennino\" FROM PUBLIC");
+        AppSqlBuilder.Privileges("dictor", "dictor", grantBackupRole: true).ShouldContain("REVOKE ALL ON DATABASE \"dictor\" FROM PUBLIC");
     }
 
     [Test]
@@ -38,8 +38,8 @@ public class AppSqlBuilderTests
 
         grants.ShouldBe(
         [
-            "GRANT CONNECT, TEMPORARY ON DATABASE \"pennino\" TO \"pennino\"",
-            "GRANT CONNECT ON DATABASE \"pennino\" TO \"atrium_backup\"",
+            "GRANT CONNECT, TEMPORARY ON DATABASE \"dictor\" TO \"dictor\"",
+            "GRANT CONNECT ON DATABASE \"dictor\" TO \"atrium_backup\"",
         ]);
     }
 
@@ -58,7 +58,7 @@ public class AppSqlBuilderTests
     public void Password_reaches_sql_only_as_a_scram_verifier()
     {
         AppSqlBuilder.CreateRole("dictor", Verifier).ShouldEndWith($"PASSWORD '{Verifier}'");
-        AppSqlBuilder.SetPassword("dictor", Verifier).ShouldBe($"ALTER ROLE \"pennino\" PASSWORD '{Verifier}'");
+        AppSqlBuilder.SetPassword("dictor", Verifier).ShouldBe($"ALTER ROLE \"dictor\" PASSWORD '{Verifier}'");
         Should.Throw<ArgumentException>(() => AppSqlBuilder.SetPassword("dictor", "plain-text-password"));
         Should.Throw<ArgumentException>(() => AppSqlBuilder.SetPassword("dictor", Verifier + "' SUPERUSER --"));
     }

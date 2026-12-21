@@ -8,11 +8,11 @@ namespace Atrium.Tool.Tests.Logging;
 [TestFixture]
 public class ConnectionStringRedactorTests
 {
-    [TestCase("Host=127.0.0.1;Port=5580;Username=pennino;Password=s3cret;Database=pennino")]
-    [TestCase("Host=127.0.0.1;Port=5580;Username=pennino;PWD=s3cret;Database=pennino")]
-    [TestCase("Host=127.0.0.1;Port=5580;Username=pennino;password=\"s3;cret\";Database=pennino")]
-    [TestCase("Host=127.0.0.1;Port=5580;Username=pennino;SSL Password=s3cret;Database=pennino")]
-    [TestCase("Host=127.0.0.1;Port=5580;Username=pennino;SslPassword=s3cret;Database=pennino")]
+    [TestCase("Host=127.0.0.1;Port=5580;Username=dictor;Password=s3cret;Database=dictor")]
+    [TestCase("Host=127.0.0.1;Port=5580;Username=dictor;PWD=s3cret;Database=dictor")]
+    [TestCase("Host=127.0.0.1;Port=5580;Username=dictor;password=\"s3;cret\";Database=dictor")]
+    [TestCase("Host=127.0.0.1;Port=5580;Username=dictor;SSL Password=s3cret;Database=dictor")]
+    [TestCase("Host=127.0.0.1;Port=5580;Username=dictor;SslPassword=s3cret;Database=dictor")]
     public void Connection_string_password_removed(string connectionString)
     {
         var redacted = ConnectionStringRedactor.Redact(connectionString);

@@ -39,10 +39,10 @@ public class AppKeyStoreTests
     [Test]
     public void Each_app_gets_its_own_key_file_in_the_admin_folder()
     {
-        var pennino = Store().GetOrCreate(AppId.Parse("dictor"));
-        var regista = Store().GetOrCreate(AppId.Parse("ratio"));
+        var dictor = Store().GetOrCreate(AppId.Parse("dictor"));
+        var ratio = Store().GetOrCreate(AppId.Parse("ratio"));
 
-        ratio.ShouldNotBe(pennino);
+        ratio.ShouldNotBe(dictor);
         Directory.GetFiles(Path.Combine(_layout.Admin, "app-keys")).Select(Path.GetFileName).Order()
             .ShouldBe(["dictor.key", "ratio.key"]);
         _acl.Calls.ShouldContain(call => call.Path == Path.Combine(_layout.Admin, "app-keys") && call.Spec == WindowsAtriumLayout.AdminAcl);

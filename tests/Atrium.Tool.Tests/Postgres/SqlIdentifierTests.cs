@@ -8,7 +8,7 @@ namespace Atrium.Tool.Tests.Postgres;
 [TestFixture]
 public class SqlIdentifierTests
 {
-    [TestCase("dictor", "\"pennino\"")]
+    [TestCase("dictor", "\"dictor\"")]
     [TestCase("a\"b", "\"a\"\"b\"")]
     public void Identifier_is_quoted_with_doubled_quotes(string raw, string quoted)
     {

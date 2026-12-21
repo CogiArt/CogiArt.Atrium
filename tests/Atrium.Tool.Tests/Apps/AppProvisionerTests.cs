@@ -49,10 +49,10 @@ public class AppProvisionerTests
         credentials.Database.Value.ShouldBe("dictor");
         credentials.NewPassword.ShouldNotBeNull();
         var changes = Changes();
-        changes[0].ShouldStartWith("CREATE ROLE \"pennino\" LOGIN NOSUPERUSER");
+        changes[0].ShouldStartWith("CREATE ROLE \"dictor\" LOGIN NOSUPERUSER");
         changes[0].ShouldContain("PASSWORD 'SCRAM-SHA-256$4096:");
-        changes[1].ShouldBe("CREATE DATABASE \"pennino\" OWNER \"pennino\" TEMPLATE template0");
-        changes.ShouldContain("REVOKE ALL ON DATABASE \"pennino\" FROM PUBLIC");
+        changes[1].ShouldBe("CREATE DATABASE \"dictor\" OWNER \"dictor\" TEMPLATE template0");
+        changes.ShouldContain("REVOKE ALL ON DATABASE \"dictor\" FROM PUBLIC");
         _admin.Statements.ShouldAllBe(sql => !sql.Contains(credentials.NewPassword!));
         _redactor.Redact(credentials.NewPassword!).ShouldBe(SecretRedactor.Mask);
     }
@@ -80,7 +80,7 @@ public class AppProvisionerTests
         var credentials = await Provisioner().EnsureAsync(AppId.Parse("dictor"), DatabaseName.Parse("dictor"), newPassword: true, CancellationToken.None);
 
         credentials.NewPassword.ShouldNotBeNull();
-        Changes().ShouldContain(sql => sql.StartsWith("ALTER ROLE \"pennino\" PASSWORD 'SCRAM-SHA-256$", StringComparison.Ordinal));
+        Changes().ShouldContain(sql => sql.StartsWith("ALTER ROLE \"dictor\" PASSWORD 'SCRAM-SHA-256$", StringComparison.Ordinal));
     }
 
     [Test]
@@ -104,10 +104,10 @@ public class AppProvisionerTests
         lines.ShouldBe(
         [
             "host postgres atrium_admin 127.0.0.1/32 scram-sha-256",
-            "host pennino pennino 127.0.0.1/32 scram-sha-256",
-            "host pennino atrium_backup 127.0.0.1/32 scram-sha-256",
-            "host regista regista 127.0.0.1/32 scram-sha-256",
-            "host regista atrium_backup 127.0.0.1/32 scram-sha-256",
+            "host dictor dictor 127.0.0.1/32 scram-sha-256",
+            "host dictor atrium_backup 127.0.0.1/32 scram-sha-256",
+            "host ratio ratio 127.0.0.1/32 scram-sha-256",
+            "host ratio atrium_backup 127.0.0.1/32 scram-sha-256",
         ]);
         _admin.Statements[^1].ShouldBe("SELECT pg_catalog.pg_reload_conf()");
         Directory.GetFiles(_dataDir).Select(Path.GetFileName).ShouldBe(["pg_hba.conf"]);
@@ -146,7 +146,7 @@ public class AppProvisionerTests
 
         await Provisioner().EnsureAsync(AppId.Parse("dictor"), DatabaseName.Parse("dictor"), newPassword: false, CancellationToken.None);
 
-        Changes().ShouldContain("ALTER ROLE \"pennino\" RESET ALL");
+        Changes().ShouldContain("ALTER ROLE \"dictor\" RESET ALL");
     }
 
     [Test]

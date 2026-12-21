@@ -92,7 +92,7 @@ public class UnregisterAppServiceTests
 
         await Unregister().RunAsync(AppId.Parse("dictor"), deleteData, CancellationToken.None);
 
-        _preDelete.ShouldBe([$"pennino:{statementsBefore}"]);
+        _preDelete.ShouldBe([$"dictor:{statementsBefore}"]);
     }
 
     [Test]
@@ -101,7 +101,7 @@ public class UnregisterAppServiceTests
         await RegisterAsync("dictor");
         var before = File.ReadAllText(_layout.RegistryFile);
         var statementsBefore = _admin.Statements.Count;
-        _preDeleteFailure = new AtriumToolException(AtriumExitCode.Error, "Backup failed for: pennino.");
+        _preDeleteFailure = new AtriumToolException(AtriumExitCode.Error, "Backup failed for: dictor.");
 
         var failure = await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("dictor"), false, CancellationToken.None));
 
@@ -173,7 +173,7 @@ public class UnregisterAppServiceTests
         var failure = Should.Throw<AtriumToolException>(() => Remove().Run(deleteData: false));
 
         failure.Code.ShouldBe(AtriumExitCode.AppsRegistered);
-        failure.Message.ShouldContain("pennino, regista");
+        failure.Message.ShouldContain("dictor, ratio");
         _arp.Deleted.ShouldBeFalse();
         _services.Exists(AtriumNames.PostgresService).ShouldBeTrue();
     }
@@ -452,7 +452,7 @@ public class UnregisterAppServiceTests
 
         var after = File.ReadAllText(Path.Combine(Secrets("dictor"), SecretNames.SpeechApiKey));
         after.ShouldNotBe(before);
-        File.ReadAllText(new SpeechClientFile(_layout, _acl).Path).ShouldContain("pennino " + SpeechClientFile.Hash(after));
+        File.ReadAllText(new SpeechClientFile(_layout, _acl).Path).ShouldContain("dictor " + SpeechClientFile.Hash(after));
     }
 
     private void InstallSpeech()
