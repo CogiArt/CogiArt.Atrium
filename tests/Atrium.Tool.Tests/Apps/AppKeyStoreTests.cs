@@ -29,8 +29,8 @@ public class AppKeyStoreTests
     [Test]
     public void Same_key_returned_on_second_call()
     {
-        var first = Store().GetOrCreate(AppId.Parse("pennino"));
-        var second = Store().GetOrCreate(AppId.Parse("pennino"));
+        var first = Store().GetOrCreate(AppId.Parse("dictor"));
+        var second = Store().GetOrCreate(AppId.Parse("dictor"));
 
         first.Length.ShouldBe(32);
         second.ShouldBe(first);
@@ -39,21 +39,21 @@ public class AppKeyStoreTests
     [Test]
     public void Each_app_gets_its_own_key_file_in_the_admin_folder()
     {
-        var pennino = Store().GetOrCreate(AppId.Parse("pennino"));
-        var regista = Store().GetOrCreate(AppId.Parse("regista"));
+        var pennino = Store().GetOrCreate(AppId.Parse("dictor"));
+        var regista = Store().GetOrCreate(AppId.Parse("ratio"));
 
-        regista.ShouldNotBe(pennino);
+        ratio.ShouldNotBe(pennino);
         Directory.GetFiles(Path.Combine(_layout.Admin, "app-keys")).Select(Path.GetFileName).Order()
-            .ShouldBe(["pennino.key", "regista.key"]);
+            .ShouldBe(["dictor.key", "ratio.key"]);
         _acl.Calls.ShouldContain(call => call.Path == Path.Combine(_layout.Admin, "app-keys") && call.Spec == WindowsAtriumLayout.AdminAcl);
     }
 
     [Test]
     public void Key_file_holds_only_the_protected_form()
     {
-        var key = Store().GetOrCreate(AppId.Parse("pennino"));
+        var key = Store().GetOrCreate(AppId.Parse("dictor"));
 
-        var raw = File.ReadAllBytes(Path.Combine(_layout.Admin, "app-keys", "pennino.key"));
+        var raw = File.ReadAllBytes(Path.Combine(_layout.Admin, "app-keys", "dictor.key"));
         raw.ShouldNotBe(key);
         raw.ShouldBe(XorProtector.Apply(key));
     }
@@ -61,11 +61,11 @@ public class AppKeyStoreTests
     [Test]
     public void Damaged_key_file_is_refused_and_never_replaced()
     {
-        Store().GetOrCreate(AppId.Parse("pennino"));
-        var path = Path.Combine(_layout.Admin, "app-keys", "pennino.key");
+        Store().GetOrCreate(AppId.Parse("dictor"));
+        var path = Path.Combine(_layout.Admin, "app-keys", "dictor.key");
         File.WriteAllBytes(path, [1, 2, 3]);
 
-        Should.Throw<AtriumToolException>(() => Store().GetOrCreate(AppId.Parse("pennino")));
+        Should.Throw<AtriumToolException>(() => Store().GetOrCreate(AppId.Parse("dictor")));
 
         File.ReadAllBytes(path).ShouldBe(new byte[] { 1, 2, 3 });
     }
@@ -87,7 +87,7 @@ public class AppKeyStoreTests
     [Test]
     public void Key_written_by_a_concurrent_process_wins_and_is_returned()
     {
-        var path = Path.Combine(_layout.Admin, "app-keys", "pennino.key");
+        var path = Path.Combine(_layout.Admin, "app-keys", "dictor.key");
         var other = Enumerable.Repeat((byte)7, 32).ToArray();
         var protector = new XorProtector();
         protector.OnProtect = () =>
@@ -96,10 +96,10 @@ public class AppKeyStoreTests
             File.WriteAllBytes(path, XorProtector.Apply(other));
         };
 
-        var key = new AppKeyStore(_layout, protector, _acl).GetOrCreate(AppId.Parse("pennino"));
+        var key = new AppKeyStore(_layout, protector, _acl).GetOrCreate(AppId.Parse("dictor"));
 
         key.ShouldBe(other);
-        Directory.GetFiles(Path.Combine(_layout.Admin, "app-keys")).Select(Path.GetFileName).ShouldBe(["pennino.key"]);
+        Directory.GetFiles(Path.Combine(_layout.Admin, "app-keys")).Select(Path.GetFileName).ShouldBe(["dictor.key"]);
     }
 
     private AppKeyStore Store() => new(_layout, new XorProtector(), _acl);

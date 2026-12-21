@@ -12,3 +12,4 @@ publish/
 *.snupkg
 *.binlog
 *.log
+rename/out/

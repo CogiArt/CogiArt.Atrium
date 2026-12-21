@@ -1,5 +1,5 @@
 {
-  "origin": "Copied from Klacks.Distill deploy/windows/postgres.json at 3cec6cd1 (2026-12-18): win-x64 = EDB binaries zip, win-arm64 = engine zip of the Klacks.Api release postgres-engine-19.0-pgvector0.8.7-r2 (never delete that release). Keep both copies in step.",
+  "origin": "Copied from CogiArt.Auditus deploy/windows/postgres.json at 3cec6cd1 (2026-12-18): win-x64 = EDB binaries zip, win-arm64 = engine zip of the Klacks.Api release postgres-engine-19.0-pgvector0.8.7-r2 (never delete that release). Keep both copies in step.",
   "major": 19,
   "version": "19.0",
   "win-x64": {

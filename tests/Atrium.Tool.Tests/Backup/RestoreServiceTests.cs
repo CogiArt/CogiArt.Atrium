@@ -23,7 +23,7 @@ namespace Atrium.Tool.Tests.Backup;
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public class RestoreServiceTests
 {
-    private const string App = "pennino";
+    private const string App = "dictor";
     private const string Counts = "{\"rows\":{\"public.t\":3},\"largeObjects\":0}";
     private static readonly byte[] Dump = Encoding.UTF8.GetBytes("PGDMP pretend custom format dump");
     private static readonly DateTimeOffset Now = new(2026, 12, 20, 2, 30, 0, TimeSpan.Zero);
@@ -69,14 +69,14 @@ public class RestoreServiceTests
         await Service(_a).RunAsync(Options(), null, CancellationToken.None);
 
         _restorer.Dump.ShouldBe(Dump);
-        _restorer.Database.ShouldBe("pennino_restore");
+        _restorer.Database.ShouldBe("dictor_restore");
         var statements = _admin.Statements;
-        statements.ShouldContain("ALTER DATABASE \"pennino\" RENAME TO \"pennino_prerestore_20261220023000\"");
-        statements.ShouldContain("ALTER DATABASE \"pennino_restore\" RENAME TO \"pennino\"");
-        statements.IndexOf("ALTER DATABASE \"pennino\" RENAME TO \"pennino_prerestore_20261220023000\"")
-            .ShouldBeLessThan(statements.IndexOf("ALTER DATABASE \"pennino_restore\" RENAME TO \"pennino\""));
+        statements.ShouldContain("ALTER DATABASE \"pennino\" RENAME TO \"dictor_prerestore_20261220023000\"");
+        statements.ShouldContain("ALTER DATABASE \"dictor_restore\" RENAME TO \"pennino\"");
+        statements.IndexOf("ALTER DATABASE \"pennino\" RENAME TO \"dictor_prerestore_20261220023000\"")
+            .ShouldBeLessThan(statements.IndexOf("ALTER DATABASE \"dictor_restore\" RENAME TO \"pennino\""));
         statements.ShouldContain($"DROP ROLE IF EXISTS \"{AtriumNames.RestoreRole}\"");
-        File.ReadAllText(Path.Combine(_a.DataDir, "pg_hba.conf")).ShouldNotContain("pennino_restore");
+        File.ReadAllText(Path.Combine(_a.DataDir, "pg_hba.conf")).ShouldNotContain("dictor_restore");
         Directory.EnumerateFiles(Path.Combine(_a.Layout.Admin, "restore-work")).ShouldBeEmpty();
     }
 
@@ -86,7 +86,7 @@ public class RestoreServiceTests
         await Service(_b).RunAsync(Options(), _recovery, CancellationToken.None);
 
         _restorer.Dump.ShouldBe(Dump);
-        _admin.Statements.ShouldContain("ALTER DATABASE \"pennino_restore\" RENAME TO \"pennino\"");
+        _admin.Statements.ShouldContain("ALTER DATABASE \"dictor_restore\" RENAME TO \"pennino\"");
     }
 
     [Test]
@@ -144,7 +144,7 @@ public class RestoreServiceTests
 
         failure.Code.ShouldBe(AtriumExitCode.RestoreVerificationFailed);
         _admin.Statements.ShouldNotContain(sql => sql.Contains("RENAME TO", StringComparison.Ordinal));
-        _admin.Statements.ShouldContain("DROP DATABASE IF EXISTS \"pennino_restore\" WITH (FORCE)");
+        _admin.Statements.ShouldContain("DROP DATABASE IF EXISTS \"dictor_restore\" WITH (FORCE)");
         _admin.Statements.ShouldContain($"DROP ROLE IF EXISTS \"{AtriumNames.RestoreRole}\"");
     }
 
@@ -158,7 +158,7 @@ public class RestoreServiceTests
         failure.Code.ShouldBe(AtriumExitCode.RestoreVerificationFailed);
         failure.Message.ShouldContain("public.t");
         _admin.Statements.ShouldNotContain(sql => sql.Contains("RENAME TO", StringComparison.Ordinal));
-        File.ReadAllText(Path.Combine(_a.DataDir, "pg_hba.conf")).ShouldNotContain("pennino_restore");
+        File.ReadAllText(Path.Combine(_a.DataDir, "pg_hba.conf")).ShouldNotContain("dictor_restore");
     }
 
     [Test]
@@ -166,7 +166,7 @@ public class RestoreServiceTests
     {
         _admin.OnExecute = sql =>
         {
-            if (sql == "ALTER DATABASE \"pennino_restore\" RENAME TO \"pennino\"")
+            if (sql == "ALTER DATABASE \"dictor_restore\" RENAME TO \"pennino\"")
             {
                 throw new InvalidOperationException("rename failed");
             }
@@ -174,14 +174,14 @@ public class RestoreServiceTests
 
         await Should.ThrowAsync<InvalidOperationException>(() => Service(_a).RunAsync(Options(), null, CancellationToken.None));
 
-        _admin.Statements.ShouldContain("ALTER DATABASE \"pennino_prerestore_20261220023000\" RENAME TO \"pennino\"");
+        _admin.Statements.ShouldContain("ALTER DATABASE \"dictor_prerestore_20261220023000\" RENAME TO \"pennino\"");
         _admin.Statements.ShouldContain("ALTER DATABASE \"pennino\" ALLOW_CONNECTIONS true");
     }
 
     [Test]
     public async Task Backup_of_another_app_and_an_unregistered_app_are_refused()
     {
-        var other = Options() with { App = AppId.Parse("regista") };
+        var other = Options() with { App = AppId.Parse("ratio") };
 
         var failure = await Should.ThrowAsync<AtriumToolException>(() => Service(_a).RunAsync(other, null, CancellationToken.None));
 
@@ -259,11 +259,11 @@ public class RestoreServiceTests
             File.WriteAllText(Path.Combine(Layout.Admin, AtriumPaths.PgSuperuserFile), "superuser-password-for-tests-0123456789");
             DataDir = Directory.CreateDirectory(Path.Combine(root, "pgdata")).FullName;
             File.WriteAllText(Path.Combine(DataDir, "pg_hba.conf"), "previous\n");
-            BackupFolder = Directory.CreateDirectory(Layout.Backups(AppId.Parse("pennino"))).FullName;
+            BackupFolder = Directory.CreateDirectory(Layout.Backups(AppId.Parse("dictor"))).FullName;
             Directory.CreateDirectory(Path.Combine(BackupFolder, AtriumPaths.AppMadeFolder));
             Store = new RegistryStore(Layout.Root, log.For<RegistryStore>());
             var empty = RegistryJson.Parse(File.ReadAllText(SchemaFiles.SamplePath(SchemaFiles.RegistryEmpty)));
-            var entry = new AppEntry("pennino", null, "1.0.0", "pennino", "pennino", "svc", "acct", "pennino", [], DateTimeOffset.UnixEpoch, "0.1.0");
+            var entry = new AppEntry("dictor", null, "1.0.0", "dictor", "dictor", "svc", "acct", "dictor", [], DateTimeOffset.UnixEpoch, "0.1.0");
             Store.Write(empty with
             {
                 Apps = [entry],

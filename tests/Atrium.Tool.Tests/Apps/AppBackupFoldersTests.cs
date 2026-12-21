@@ -31,13 +31,13 @@ public class AppBackupFoldersTests
     [Test]
     public void App_folder_is_read_only_and_app_made_folder_is_writable_for_the_service_account()
     {
-        AppBackupFolders.Ensure(_layout, AppId.Parse("pennino"), ServiceSid, _acl);
+        AppBackupFolders.Ensure(_layout, AppId.Parse("dictor"), ServiceSid, _acl);
 
-        var appFolder = _acl.Calls.Single(call => call.Path == Path.Combine(_layout.BackupsRoot, "pennino")).Spec;
+        var appFolder = _acl.Calls.Single(call => call.Path == Path.Combine(_layout.BackupsRoot, "dictor")).Spec;
         appFolder.FullControlSids.ShouldBe([WellKnownSids.LocalSystem, WellKnownSids.Administrators]);
         appFolder.ModifySids.ShouldBeEmpty();
         appFolder.ReadSids.ShouldBe([ServiceSid]);
-        var appMade = _acl.Calls.Single(call => call.Path == Path.Combine(_layout.BackupsRoot, "pennino", "app-made")).Spec;
+        var appMade = _acl.Calls.Single(call => call.Path == Path.Combine(_layout.BackupsRoot, "dictor", "app-made")).Spec;
         appMade.ModifySids.ShouldBe([ServiceSid]);
         appMade.FullControlSids.ShouldBe([WellKnownSids.LocalSystem, WellKnownSids.Administrators]);
     }
@@ -45,6 +45,6 @@ public class AppBackupFoldersTests
     [Test]
     public void Service_account_must_be_a_sid()
     {
-        Should.Throw<ArgumentException>(() => AppBackupFolders.Ensure(_layout, AppId.Parse("pennino"), "Users;Everyone", _acl));
+        Should.Throw<ArgumentException>(() => AppBackupFolders.Ensure(_layout, AppId.Parse("dictor"), "Users;Everyone", _acl));
     }
 }

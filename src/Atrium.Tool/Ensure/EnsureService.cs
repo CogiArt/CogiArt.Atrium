@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 namespace Atrium.Tool.Ensure;
 
 /// <summary>
-/// atrium ensure on Windows: verifies the payload before anything changes, stops early for an old Distill structure (exit 6) or an
+/// atrium ensure on Windows: verifies the payload before anything changes, stops early for an old Auditus structure (exit 6) or an
 /// older payload (exit 0, "kept newer"), then, under the provisioning lock, installs the program files of the payload version, creates
 /// the cluster once on its recorded port (exit 7 when a foreign process holds it), configures and starts AtriumPostgres, waits for
 /// health, creates the backup role, sets up AtriumSpeech when the payload brings it, writes the "Installed apps" entry and the event source, and writes the registry last.
@@ -63,11 +63,11 @@ public sealed class EnsureService(
         }
 
         var payloadVersion = PayloadVersion.Parse(manifest.AtriumVersion);
-        if (string.Equals(options.AppHint, AtriumNames.DistillAppId, StringComparison.Ordinal) && !options.AllowLegacyDistill && platform.LegacyDistill.IsPresent())
+        if (string.Equals(options.AppHint, AtriumNames.AuditusAppId, StringComparison.Ordinal) && !options.AllowLegacyAuditus && platform.LegacyAuditus.IsPresent())
         {
             throw new AtriumToolException(
-                AtriumExitCode.LegacyDistill,
-                LegacyDistillDetector.RefusalMessage);
+                AtriumExitCode.LegacyAuditus,
+                LegacyAuditusDetector.RefusalMessage);
         }
 
         platform.Acl.SetExclusive(layout.Root, WindowsAtriumLayout.RootAcl);

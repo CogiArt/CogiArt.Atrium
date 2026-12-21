@@ -24,7 +24,7 @@ public class UnixAclWriterTests
         var writer = new UnixAclWriter();
         var folder = Path.Combine(_root, "admin", "app-keys");
         writer.SetExclusive(folder, WindowsAtriumLayout.AdminAcl);
-        var file = Path.Combine(folder, "pennino.key");
+        var file = Path.Combine(folder, "dictor.key");
         File.WriteAllText(file, "key");
 
         writer.SetExclusiveFile(file, WindowsAtriumLayout.AdminAcl);

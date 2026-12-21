@@ -19,7 +19,7 @@ public class LinuxAtriumLayoutTests
         Slash(layout.RegistryFile).ShouldBe("/etc/atrium/atrium.json");
         Slash(layout.Admin).ShouldBe("/etc/atrium/admin");
         Slash(layout.PgData(19)).ShouldBe("/var/lib/postgresql/19/atrium");
-        Slash(layout.Backups(AppId.Parse("pennino"))).ShouldBe("/var/lib/atrium/backups/pennino");
+        Slash(layout.Backups(AppId.Parse("dictor"))).ShouldBe("/var/lib/atrium/backups/dictor");
         Slash(layout.SttModels).ShouldBe("/var/lib/atrium/stt-models");
         Slash(layout.ProgramRoot("1.2.3")).ShouldBe("/usr/lib/atrium/versions/1.2.3");
         Slash(layout.LockFile).ShouldBe("/run/lock/atrium.lock");

@@ -148,17 +148,17 @@ public class LinuxClusterElevatedTests
         {
             EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
             var service = RegisterService();
-            service.RunAsync(Atrium.Tool.Apps.AppId.Parse("distill"), "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
-            service.RunAsync(Atrium.Tool.Apps.AppId.Parse("pennino"), "penninosvc", "pennino", envFolder + "/pennino.env", CancellationToken.None).GetAwaiter().GetResult();
+            service.RunAsync(Atrium.Tool.Apps.AppId.Parse("auditus"), "distillsvc", "auditus", envFolder + "/auditus.env", CancellationToken.None).GetAwaiter().GetResult();
+            service.RunAsync(Atrium.Tool.Apps.AppId.Parse("dictor"), "penninosvc", "dictor", envFolder + "/dictor.env", CancellationToken.None).GetAwaiter().GetResult();
 
-            Psql("distillsvc", "distill", "distill").ShouldBe("1");
-            Psql("penninosvc", "pennino", "pennino").ShouldBe("1");
-            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("distillsvc", "distill", "pennino")).Message.ShouldContain("FATAL");
-            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("distillsvc", "pennino", "pennino")).Message.ShouldContain("FATAL");
-            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("penninosvc", "pennino", "distill")).Message.ShouldContain("FATAL");
-            _runner.Run("runuser", ["-u", "distillsvc", "--", "cat", envFolder + "/distill.env"], Wait).Output.ShouldContain("Username=distill");
-            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "penninosvc", "--", "cat", envFolder + "/distill.env"], Wait)).Message.ShouldContain("Permission denied");
-            _runner.Run("stat", ["-c", "%a %U:%G", envFolder + "/distill.env"], Wait).Output.Trim().ShouldBe("640 root:distillsvc");
+            Psql("distillsvc", "auditus", "auditus").ShouldBe("1");
+            Psql("penninosvc", "dictor", "dictor").ShouldBe("1");
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("distillsvc", "auditus", "dictor")).Message.ShouldContain("FATAL");
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("distillsvc", "dictor", "dictor")).Message.ShouldContain("FATAL");
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("penninosvc", "dictor", "auditus")).Message.ShouldContain("FATAL");
+            _runner.Run("runuser", ["-u", "distillsvc", "--", "cat", envFolder + "/auditus.env"], Wait).Output.ShouldContain("Username=distill");
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "penninosvc", "--", "cat", envFolder + "/auditus.env"], Wait)).Message.ShouldContain("Permission denied");
+            _runner.Run("stat", ["-c", "%a %U:%G", envFolder + "/auditus.env"], Wait).Output.Trim().ShouldBe("640 root:distillsvc");
             var registry = File.ReadAllText(LinuxAtriumLayout.Production().RegistryFile);
             registry.ShouldContain("\"distill\"");
             registry.ShouldContain("\"pennino\"");
@@ -182,8 +182,8 @@ public class LinuxClusterElevatedTests
         try
         {
             EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
-            RegisterService().RunAsync(Atrium.Tool.Apps.AppId.Parse("distill"), "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
-            _runner.Run("runuser", ["-u", "distillsvc", "--", "psql", "-h", Socket, "-p", "5580", "-U", "distill", "-d", "distill", "-c", "create table notes(id int, body text); insert into notes values (1, 'a'), (2, 'b')"], Wait);
+            RegisterService().RunAsync(Atrium.Tool.Apps.AppId.Parse("auditus"), "distillsvc", "auditus", envFolder + "/auditus.env", CancellationToken.None).GetAwaiter().GetResult();
+            _runner.Run("runuser", ["-u", "distillsvc", "--", "psql", "-h", Socket, "-p", "5580", "-U", "auditus", "-d", "auditus", "-c", "create table notes(id int, body text); insert into notes values (1, 'a'), (2, 'b')"], Wait);
             var layout = LinuxAtriumLayout.Production();
 
             try
@@ -195,7 +195,7 @@ public class LinuxClusterElevatedTests
                 throw new InvalidOperationException(failure.Message + "\n" + _log.Sink.AllText, failure);
             }
 
-            var folder = layout.Backups(Atrium.Tool.Apps.AppId.Parse("distill"));
+            var folder = layout.Backups(Atrium.Tool.Apps.AppId.Parse("auditus"));
             var file = Directory.EnumerateFiles(folder, "*.atrbak").Single();
             new FileInfo(file).Length.ShouldBeGreaterThan(0);
             var index = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(folder, AtriumNames.BackupIndexFile)))!;
@@ -225,8 +225,8 @@ public class LinuxClusterElevatedTests
         try
         {
             EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
-            var app = Atrium.Tool.Apps.AppId.Parse("distill");
-            RegisterService().RunAsync(app, "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
+            var app = Atrium.Tool.Apps.AppId.Parse("auditus");
+            RegisterService().RunAsync(app, "distillsvc", "auditus", envFolder + "/auditus.env", CancellationToken.None).GetAwaiter().GetResult();
             Sql("distillsvc", "create table notes(id int, body text); insert into notes values (1, 'a'), (2, 'b')");
             var layout = LinuxAtriumLayout.Production();
             await Atrium.Tool.Platform.Linux.LinuxBackupComposition.Create(layout, _log.Factory, _log.Redactor).RunAsync(null, Atrium.Tool.Backup.BackupReasons.PreAppUpdate, CancellationToken.None);
@@ -243,8 +243,8 @@ public class LinuxClusterElevatedTests
             await Atrium.Tool.Platform.Linux.LinuxRestoreComposition.Create(layout, _log.Factory, _log.Redactor)
                 .RunAsync(new Atrium.Tool.Restore.RestoreOptions(app, file, false), null, CancellationToken.None);
 
-            Psql("distillsvc", "distill", "distill", "select count(*) from notes where id in (1,2)").ShouldBe("2");
-            Psql("distillsvc", "distill", "distill", "select count(*) from notes where id = 9").ShouldBe("0");
+            Psql("distillsvc", "auditus", "auditus", "select count(*) from notes where id in (1,2)").ShouldBe("2");
+            Psql("distillsvc", "auditus", "auditus", "select count(*) from notes where id = 9").ShouldBe("0");
             _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select count(*) from pg_database where datname like 'distill\\_prerestore\\_%'"], Wait).Output.Trim().ShouldBe("1");
         }
         finally
@@ -283,25 +283,25 @@ public class LinuxClusterElevatedTests
         {
             EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
             var service = RegisterService();
-            var distill = Atrium.Tool.Apps.AppId.Parse("distill");
-            var pennino = Atrium.Tool.Apps.AppId.Parse("pennino");
-            service.RunAsync(distill, "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
-            service.RunAsync(pennino, "penninosvc", "pennino", envFolder + "/pennino.env", CancellationToken.None).GetAwaiter().GetResult();
-            Psql("penninosvc", "pennino", "pennino", "create table t(id int); insert into t values (1)");
+            var distill = Atrium.Tool.Apps.AppId.Parse("auditus");
+            var pennino = Atrium.Tool.Apps.AppId.Parse("dictor");
+            service.RunAsync(distill, "distillsvc", "auditus", envFolder + "/auditus.env", CancellationToken.None).GetAwaiter().GetResult();
+            service.RunAsync(pennino, "penninosvc", "dictor", envFolder + "/dictor.env", CancellationToken.None).GetAwaiter().GetResult();
+            Psql("penninosvc", "dictor", "dictor", "create table t(id int); insert into t values (1)");
 
             UnregisterService().RunAsync(distill, false, CancellationToken.None).GetAwaiter().GetResult();
 
-            Psql("penninosvc", "pennino", "pennino", "select count(*) from t").ShouldBe("1");
-            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("distillsvc", "distill", "distill", "select 1")).Message.ShouldContain("FATAL");
-            File.Exists(envFolder + "/distill.env").ShouldBeFalse();
-            File.Exists(envFolder + "/pennino.env").ShouldBeTrue();
+            Psql("penninosvc", "dictor", "dictor", "select count(*) from t").ShouldBe("1");
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Psql("distillsvc", "auditus", "auditus", "select 1")).Message.ShouldContain("FATAL");
+            File.Exists(envFolder + "/auditus.env").ShouldBeFalse();
+            File.Exists(envFolder + "/dictor.env").ShouldBeTrue();
             var retained = _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select datname from pg_database where datname like 'distill\\_retained\\_%'"], Wait).Output.Trim();
             retained.ShouldNotBeEmpty();
 
             UnregisterService().RunAsync(pennino, true, CancellationToken.None).GetAwaiter().GetResult();
 
-            _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select count(*) from pg_database where datname = 'pennino'"], Wait).Output.Trim().ShouldBe("0");
-            _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select count(*) from pg_roles where rolname = 'pennino'"], Wait).Output.Trim().ShouldBe("0");
+            _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select count(*) from pg_database where datname = 'dictor'"], Wait).Output.Trim().ShouldBe("0");
+            _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select count(*) from pg_roles where rolname = 'dictor'"], Wait).Output.Trim().ShouldBe("0");
             Directory.Exists(LinuxAtriumLayout.Production().Backups(pennino)).ShouldBeTrue();
         }
         finally
@@ -330,19 +330,19 @@ public class LinuxClusterElevatedTests
         {
             EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
             var service = RegisterService();
-            var distill = Atrium.Tool.Apps.AppId.Parse("distill");
-            var pennino = Atrium.Tool.Apps.AppId.Parse("pennino");
-            service.RunAsync(distill, "distillsvc", "distill", envFolder + "/distill.env", keyFolder + "/distill-keys", CancellationToken.None).GetAwaiter().GetResult();
-            service.RunAsync(pennino, "penninosvc", "pennino", envFolder + "/pennino.env", keyFolder + "/pennino-keys", CancellationToken.None).GetAwaiter().GetResult();
+            var distill = Atrium.Tool.Apps.AppId.Parse("auditus");
+            var pennino = Atrium.Tool.Apps.AppId.Parse("dictor");
+            service.RunAsync(distill, "distillsvc", "auditus", envFolder + "/auditus.env", keyFolder + "/auditus-keys", CancellationToken.None).GetAwaiter().GetResult();
+            service.RunAsync(pennino, "penninosvc", "dictor", envFolder + "/dictor.env", keyFolder + "/dictor-keys", CancellationToken.None).GetAwaiter().GetResult();
             Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() =>
-                service.RunAsync(pennino, "penninosvc", "pennino", envFolder + "/pennino.env", keyFolder + "/distill-keys/inner", CancellationToken.None).GetAwaiter().GetResult())
+                service.RunAsync(pennino, "penninosvc", "dictor", envFolder + "/dictor.env", keyFolder + "/auditus-keys/inner", CancellationToken.None).GetAwaiter().GetResult())
                 .Message.ShouldContain("overlaps");
 
-            _runner.Run("runuser", ["-u", "distillsvc", "--", "sh", "-c", "echo distill-secret > " + keyFolder + "/distill-keys/ring.key"], Wait);
-            _runner.Run("runuser", ["-u", "penninosvc", "--", "sh", "-c", "echo pennino-secret > " + keyFolder + "/pennino-keys/ring.key"], Wait);
-            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "penninosvc", "--", "cat", keyFolder + "/distill-keys/ring.key"], Wait))
+            _runner.Run("runuser", ["-u", "distillsvc", "--", "sh", "-c", "echo auditus-secret > " + keyFolder + "/auditus-keys/ring.key"], Wait);
+            _runner.Run("runuser", ["-u", "penninosvc", "--", "sh", "-c", "echo dictor-secret > " + keyFolder + "/dictor-keys/ring.key"], Wait);
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "penninosvc", "--", "cat", keyFolder + "/auditus-keys/ring.key"], Wait))
                 .Message.ShouldContain("Permission denied");
-            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "distillsvc", "--", "ls", keyFolder + "/pennino-keys"], Wait))
+            Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => _runner.Run("runuser", ["-u", "distillsvc", "--", "ls", keyFolder + "/dictor-keys"], Wait))
                 .Message.ShouldContain("Permission denied");
 
             var layout = LinuxAtriumLayout.Production();
@@ -352,13 +352,13 @@ public class LinuxClusterElevatedTests
             {
                 var file = Directory.EnumerateFiles(layout.Backups(app), "*.atrbak").Single();
                 var bytes = File.ReadAllBytes(file);
-                bytes.AsSpan().IndexOf("distill-secret"u8).ShouldBe(-1);
-                bytes.AsSpan().IndexOf("pennino-secret"u8).ShouldBe(-1);
+                bytes.AsSpan().IndexOf("auditus-secret"u8).ShouldBe(-1);
+                bytes.AsSpan().IndexOf("dictor-secret"u8).ShouldBe(-1);
             }
 
             UnregisterService().RunAsync(distill, false, CancellationToken.None).GetAwaiter().GetResult();
-            Directory.Exists(keyFolder + "/pennino-keys").ShouldBeTrue();
-            _runner.Run("runuser", ["-u", "penninosvc", "--", "cat", keyFolder + "/pennino-keys/ring.key"], Wait).Output.ShouldContain("pennino-secret");
+            Directory.Exists(keyFolder + "/dictor-keys").ShouldBeTrue();
+            _runner.Run("runuser", ["-u", "penninosvc", "--", "cat", keyFolder + "/dictor-keys/ring.key"], Wait).Output.ShouldContain("dictor-secret");
         }
         finally
         {
@@ -432,9 +432,9 @@ public class LinuxClusterElevatedTests
             _runner.Run("useradd", ["--system", "--no-create-home", "--shell", "/usr/sbin/nologin", "distillsvc"], Wait);
             try
             {
-                var distill = Atrium.Tool.Apps.AppId.Parse("distill");
-                RegisterService().RunAsync(distill, "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
-                var env = File.ReadAllLines(envFolder + "/distill.env");
+                var distill = Atrium.Tool.Apps.AppId.Parse("auditus");
+                RegisterService().RunAsync(distill, "distillsvc", "auditus", envFolder + "/auditus.env", CancellationToken.None).GetAwaiter().GetResult();
+                var env = File.ReadAllLines(envFolder + "/auditus.env");
                 var key = env.Single(line => line.StartsWith("Speech__ApiKey=", StringComparison.Ordinal))["Speech__ApiKey=".Length..];
                 env.ShouldContain($"Speech__LocalSttUrl=http://127.0.0.1:{port}/");
                 var hash = Atrium.Tool.Speech.SpeechClientFile.Hash(key);
@@ -442,8 +442,8 @@ public class LinuxClusterElevatedTests
                 File.ReadAllText(Path.Combine(layout.Speech, "clients")).ShouldNotContain(key);
                 File.GetUnixFileMode(Path.Combine(layout.Speech, "clients")).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
 
-                RegisterService().RunAsync(distill, "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
-                File.ReadAllLines(envFolder + "/distill.env").ShouldContain("Speech__ApiKey=" + key);
+                RegisterService().RunAsync(distill, "distillsvc", "auditus", envFolder + "/auditus.env", CancellationToken.None).GetAwaiter().GetResult();
+                File.ReadAllLines(envFolder + "/auditus.env").ShouldContain("Speech__ApiKey=" + key);
 
                 var accepted = false;
                 for (var attempt = 0; attempt < 10 && !accepted; attempt++)
@@ -521,8 +521,8 @@ public class LinuxClusterElevatedTests
         try
         {
             EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
-            var distill = Atrium.Tool.Apps.AppId.Parse("distill");
-            RegisterService().RunAsync(distill, "distillsvc", "distill", envFolder + "/distill.env", CancellationToken.None).GetAwaiter().GetResult();
+            var distill = Atrium.Tool.Apps.AppId.Parse("auditus");
+            RegisterService().RunAsync(distill, "distillsvc", "auditus", envFolder + "/auditus.env", CancellationToken.None).GetAwaiter().GetResult();
             using var host = LinuxHost.Open("test", _log.Redactor, TextWriter.Null);
             var remove = LinuxRemoveComposition.Create(host, TextWriter.Null);
 
@@ -557,19 +557,19 @@ public class LinuxClusterElevatedTests
         try
         {
             EnsureService().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
-            var app = Atrium.Tool.Apps.AppId.Parse("distill");
-            var copy = Atrium.Tool.Apps.DatabaseName.Parse("distill_copy");
+            var app = Atrium.Tool.Apps.AppId.Parse("auditus");
+            var copy = Atrium.Tool.Apps.DatabaseName.Parse("auditus_copy");
 
             await RegisterService().RunAsync(
-                new LinuxRegisterAppRequest(app, "distillsvc", "distill", envFolder + "/distill.env", Database: copy), CancellationToken.None);
+                new LinuxRegisterAppRequest(app, "distillsvc", "auditus", envFolder + "/auditus.env", Database: copy), CancellationToken.None);
 
-            File.ReadAllText(envFolder + "/distill.env").ShouldContain("Database=distill_copy;");
-            Psql("distillsvc", "distill", "distill_copy", "select 1").ShouldBe("1");
+            File.ReadAllText(envFolder + "/auditus.env").ShouldContain("Database=auditus_copy;");
+            Psql("distillsvc", "auditus", "auditus_copy", "select 1").ShouldBe("1");
             var refused = await Should.ThrowAsync<Atrium.Tool.Cli.AtriumToolException>(() => RegisterService().RunAsync(
-                new LinuxRegisterAppRequest(app, "distillsvc", "distill", envFolder + "/distill.env"), CancellationToken.None));
+                new LinuxRegisterAppRequest(app, "distillsvc", "auditus", envFolder + "/auditus.env"), CancellationToken.None));
             refused.Message.ShouldContain("cannot change");
             await UnregisterService().RunAsync(app, true, CancellationToken.None);
-            _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select count(*) from pg_database where datname = 'distill_copy'"], Wait).Output.Trim().ShouldBe("0");
+            _runner.Run("runuser", ["-u", "postgres", "--", "psql", "-p", "5580", "-At", "-c", "select count(*) from pg_database where datname = 'auditus_copy'"], Wait).Output.Trim().ShouldBe("0");
         }
         finally
         {
@@ -587,7 +587,7 @@ public class LinuxClusterElevatedTests
         }
     }
 
-    private void Sql(string osUser, string sql) => Psql(osUser, "distill", "distill", sql);
+    private void Sql(string osUser, string sql) => Psql(osUser, "auditus", "auditus", sql);
 
     private string Psql(string osUser, string role, string database, string sql) =>
         _runner.Run("runuser", ["-u", osUser, "--", "psql", "-h", Socket, "-p", "5580", "-U", role, "-d", database, "-At", "-c", sql], Wait).Output.Trim();

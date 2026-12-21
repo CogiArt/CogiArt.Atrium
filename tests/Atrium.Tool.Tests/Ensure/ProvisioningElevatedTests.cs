@@ -29,7 +29,7 @@ public class ProvisioningElevatedTests
     private const string PayloadVariable = "ATRIUM_IT_PAYLOAD";
     private const string ServicesKey = @"SYSTEM\CurrentControlSet\Services\";
     private const string ArpKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Atrium";
-    private static readonly string[] FakeForeignServices = ["KlacksPostgres", "KlacksStt", "KlacksDistillPostgres"];
+    private static readonly string[] FakeForeignServices = ["KlacksPostgres", "KlacksStt", "CogiArtAuditusPostgres"];
 
     private string _payload = null!;
     private string _root = null!;
@@ -73,11 +73,11 @@ public class ProvisioningElevatedTests
 
     [Test]
     [Order(1)]
-    public void Distill_setup_beside_the_old_structure_exits_6_and_changes_nothing()
+    public void Auditus_setup_beside_the_old_structure_exits_6_and_changes_nothing()
     {
-        var (code, _) = Atrium("ensure", "--payload", _payload, "--app-hint", "distill", "--language", "de");
+        var (code, _) = Atrium("ensure", "--payload", _payload, "--app-hint", "auditus", "--language", "de");
 
-        code.ShouldBe((int)AtriumExitCode.LegacyDistill);
+        code.ShouldBe((int)AtriumExitCode.LegacyAuditus);
         File.Exists(Path.Combine(_root, AtriumNames.RegistryFile)).ShouldBeFalse();
         ServiceSnapshot(AtriumNames.PostgresService).ShouldBeEmpty();
     }
@@ -86,7 +86,7 @@ public class ProvisioningElevatedTests
     [Order(2)]
     public async Task Ensure_installs_postgres_that_answers_select_1()
     {
-        var (code, output) = Atrium("ensure", "--payload", _payload, "--app-hint", "distill", "--allow-legacy-distill", "--language", "de");
+        var (code, output) = Atrium("ensure", "--payload", _payload, "--app-hint", "auditus", "--allow-legacy-auditus", "--language", "de");
 
         code.ShouldBe(0, output);
         output.ShouldContain("installed Atrium");

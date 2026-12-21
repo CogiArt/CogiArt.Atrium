@@ -192,7 +192,7 @@ public class WindowsAclWriterTests
     [Test]
     public void Parent_where_users_may_only_create_passes_the_parent_check()
     {
-        var parent = Directory.CreateDirectory(Path.Combine(_directory, "Pennino")).FullName;
+        var parent = Directory.CreateDirectory(Path.Combine(_directory, "Dictor")).FullName;
         Grant(parent, WellKnownSids.Users, FileSystemRights.CreateFiles | FileSystemRights.CreateDirectories | FileSystemRights.WriteAttributes, InheritanceFlags.ContainerInherit);
 
         Should.NotThrow(() => Writer().EnsureParentsCannotBeReplaced(Path.Combine(parent, "secrets")));
@@ -203,7 +203,7 @@ public class WindowsAclWriterTests
     [TestCase(FileSystemRights.ChangePermissions)]
     public void Parent_users_may_replace_fails_the_parent_check(FileSystemRights rights)
     {
-        var parent = Directory.CreateDirectory(Path.Combine(_directory, "Pennino")).FullName;
+        var parent = Directory.CreateDirectory(Path.Combine(_directory, "Dictor")).FullName;
         Grant(parent, WellKnownSids.Users, rights, InheritanceFlags.None);
 
         Should.Throw<Atrium.Tool.Cli.AtriumToolException>(() => Writer().EnsureParentsCannotBeReplaced(Path.Combine(parent, "secrets", "inner")));

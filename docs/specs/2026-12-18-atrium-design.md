@@ -1,20 +1,20 @@
-# Atrium: shared base for Distill, Pennino and Regista (design)
+# Atrium: shared base for Auditus, Dictor and Ratio (design)
 
 Date: 2026-12-18. Written on PC 2. **Status: FINAL (owner-approved 2026-12-18).** Design only: nothing was built, run or changed. Owner decisions of 2026-12-18 are
 binding (O1-O9 and F1-F4 answered, §7, §13); corrected after a builder check; everything marked "PC 2 call" is a builder-level choice made here and may be changed by the builder with written reasons.
 
-- Bases read: Klacks.Distill `origin/main` = `3cec6cd1` (read-only checkout), Klacks.Common `origin/main` = `b116e92`, this repo
-  `40feb31`. DevKnowledge searched ("shared PostgreSQL Stt for Distill Pennino Regista", "Distill backup recovery key live server"):
-  no Atrium entry exists; the Distill and Pennino overviews were the only hits.
+- Bases read: CogiArt.Auditus `origin/main` = `3cec6cd1` (read-only checkout), CogiArt.Common `origin/main` = `b116e92`, this repo
+  `40feb31`. DevKnowledge searched ("shared PostgreSQL Stt for Auditus Dictor Ratio", "Auditus backup recovery key live server"):
+  no Atrium entry exists; the Auditus and Dictor overviews were the only hits.
 - Tags: **[read]** = seen in code at the bases above; **[given]** = fact from the owner/coordinator brief, not re-checked here;
-  **[not verified]** = inference. Paths: `D:` = Distill `deploy/windows/`, `DL:` = Distill `deploy/`, `CS:` = Distill
-  `company-server/`, `L:` = Klacks.Common `Klacks.Common.Api/`, `GAPS` = Klacks.Common
-  `docs/proposals/2026-12-18-pennino-windows-installer-gaps.md`.
+  **[not verified]** = inference. Paths: `D:` = Auditus `deploy/windows/`, `DL:` = Auditus `deploy/`, `CS:` = Auditus
+  `company-server/`, `L:` = CogiArt.Common `CogiArt.Common.Api/`, `GAPS` = CogiArt.Common
+  `docs/proposals/2026-12-18-dictor-windows-installer-gaps.md`.
 - Sizes: S ≤ 1 day, M 2-4 days, L ≥ 1 week (one agent, incl. tests and CI runs).
 
 ## 0. Owner summary (plain, for 1:1 translation)
 
-1. Atrium is not an app, more like a DLL: it does nothing on its own, it lives only through Distill, Pennino and Regista.
+1. Atrium is not an app, more like a DLL: it does nothing on its own, it lives only through Auditus, Dictor and Ratio.
    It brings one database server and one speech service per computer, plus a nightly backup task. No start icon; its only window is the recovery-key helper.
    Outwardly Atrium is one product with one name and one uninstall entry. Inside it runs two separate services, "Atrium Datenbank"
    and "Atrium Sprache" (names shown in the setup language). There is no supervising program.
@@ -31,18 +31,18 @@ binding (O1-O9 and F1-F4 answered, §7, §13); corrected after a builder check; 
    The recovery key is as sensitive as a master password: it also opens the app's key ring certificate.
 10. With the recovery key you can restore a backup on a new computer. Without it, a backup from a lost computer cannot be opened.
 11. A new database version is switched only when every app is ready for it; otherwise Atrium waits.
-12. Your existing Distill installations are not moved automatically. There will be a written guide with a test copy and a way back.
+12. Your existing Auditus installations are not moved automatically. There will be a written guide with a test copy and a way back.
 13. A shared sign-in for all apps comes later. Atrium only keeps a place free for it now.
 
 ## 1. Intent: why Atrium
 
-Today every app brings its own PostgreSQL and its own Klacks.Stt. Distill on Windows installs `KlacksDistillPostgres` (port search
-from 5470, 100 ports, `D:DistillInstallCommon.ps1:23-24` [read]) and `KlacksDistillStt` (5095) [given]; Pennino planned its own
-`KlacksPenninoPostgres` and `KlacksPenninoStt` (GAPS §3); Regista will need the same. Three clusters and three speech services on one
+Today every app brings its own PostgreSQL and its own Klacks.Stt. Auditus on Windows installs `CogiArtAuditusPostgres` (port search
+from 5470, 100 ports, `D:AuditusInstallCommon.ps1:23-24` [read]) and `CogiArtAuditusStt` (5095) [given]; Dictor planned its own
+`CogiArtDictorPostgres` and `CogiArtDictorStt` (GAPS §3); Ratio will need the same. Three clusters and three speech services on one
 PC cost RAM (one loaded speech model ~1.45 GiB, GAPS §3), triple the upgrade and backup work, and make every installer re-solve
 ports, ACLs and superuser handling. Atrium solves these once, in one place, on Windows, Linux and Docker alike (D1).
 
-**Atrium is not an app, more like a DLL: it does nothing on its own, it lives only through Distill, Pennino and Regista** (owner,
+**Atrium is not an app, more like a DLL: it does nothing on its own, it lives only through Auditus, Dictor and Ratio** (owner,
 binding). Atrium therefore consists of exactly: the PostgreSQL service, the Stt service (model idle-unload), a nightly backup run as
 an OS scheduled task (Windows Task Scheduler as SYSTEM, systemd timer or cron, compose job), the provisioning tool run by installers,
 and the registry file. **No additional always-running Atrium service, no broker, no UI, no start-menu entry** (only the uninstall
@@ -50,7 +50,7 @@ entry in "Installed apps").
 
 ## 2. Goals
 
-- G1 One PostgreSQL and one Klacks.Stt per machine or server, shared by Distill, Pennino and Regista.
+- G1 One PostgreSQL and one Klacks.Stt per machine or server, shared by Auditus, Dictor and Ratio.
 - G2 Strict isolation per app: own database, own restricted role, own Stt client key (D2, D4).
 - G3 The administrator credential is used only by elevated provisioning, never by an app at runtime (D3).
 - G4 Same concept on Windows (x64, arm64), Linux native and Docker; installers stay thin (D1).
@@ -62,7 +62,7 @@ entry in "Installed apps").
 
 - Klacks (the planning product) using Atrium. Klacks keeps `KlacksPostgres` (port from 5439) and `KlacksStt` (5091, Stt 1.1.1)
   [given; Klacks scan width not verified].
-- Automatic migration of existing Distill installations (Q4).
+- Automatic migration of existing Auditus installations (Q4).
 - A user interface or start icon for Atrium (Q3).
 - The design of the shared sign-in service (only its slot is reserved, §8.13).
 - Off-site backup copies (NAS, disk, cloud): the customer's job; Atrium only writes to a configurable folder (Q5).
@@ -83,27 +83,27 @@ entry in "Installed apps").
 
 ## 5. Constraints
 
-- C1 PostgreSQL 19 today, payload pins as Distill (`D:postgres.json` [read]: EDB `postgresql-19.0-1-windows-x64-binaries.zip`, arm64
+- C1 PostgreSQL 19 today, payload pins as Auditus (`D:postgres.json` [read]: EDB `postgresql-19.0-1-windows-x64-binaries.zip`, arm64
   engine from Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2`). Linux: PGDG `postgresql-19` (DL:`server-setup.sh`) [read].
 - C2 None of the three apps needs a superuser extension [given]. If an app ever needs `vector` (the arm64 engine carries pgvector),
   the provisioning tool would create it at `register-app`, never the app (owner O5: no app needs one today).
 - C3 Klacks.Stt: `Stt__ApiKey` = admin (model install), `Stt__ClientKeyFile` = clients (models list, transcribe, speech), since 1.1.1;
   per-request model choice (form field `model`) only from 1.2.0; no version endpoint [given]. Client key file format: lines
-  `name sha256`, mode 0400, rendered atomically, as Distill's company server does (`CS:templates/compose.base.yaml:62` sets
+  `name sha256`, mode 0400, rendered atomically, as Auditus' company server does (`CS:templates/compose.base.yaml:62` sets
   `Stt__ClientKeyFile` [read]; line format [given]).
-- C4 Klacks.Common Speech has `LocalSttUrl` (default `http://127.0.0.1:5095/`), `ApiKey` (client) and `InstallKey` (admin)
+- C4 CogiArt.Common Speech has `LocalSttUrl` (default `http://127.0.0.1:5095/`), `ApiKey` (client) and `InstallKey` (admin)
   (`L:Speech/KcSpeechOptions.cs:24,75,143` [read]); the library installs models itself when `InstallKey` is set
   (`L:Speech/Install/SpeechModelInstaller.cs:75` [read]). Under Atrium apps get no `InstallKey` (§8.9).
-- C5 Distill's installer is not finished (unsigned, CI gate only; signing, updater, stores open) (GAPS §5). Atrium's Windows pieces
+- C5 Auditus' installer is not finished (unsigned, CI gate only; signing, updater, stores open) (GAPS §5). Atrium's Windows pieces
   inherit that state; signing is a shared later package.
-- C6 Distill's Linux backup already encrypts to a **public** key with the private key only at the owner (`DL:backup.sh:6-8`, age)
+- C6 Auditus' Linux backup already encrypts to a **public** key with the private key only at the owner (`DL:backup.sh:6-8`, age)
   [read]. Atrium keeps that principle for the recovery wrap.
 
 ## 6. Approaches
 
 - **A (chosen, owner): installer-driven provisioning.** The app's elevated installer runs the Atrium tool once; the tool creates the
   database, role, Stt client key and registry entry and writes only the app's own credentials into the app's config. Reasons: the
-  admin credential is used only in an elevated, short-lived process; no permanent privileged network endpoint; matches what Distill's
+  admin credential is used only in an elevated, short-lived process; no permanent privileged network endpoint; matches what Auditus'
   installers already do; works identically under Inno, a Linux script and a compose one-shot job.
 - **B (rejected): a broker service** that apps call at runtime to get databases or keys. Reasons: a long-running privileged endpoint
   reachable by every local process is a new attack surface; the broker needs its own authentication of apps (the hard problem moves,
@@ -124,20 +124,20 @@ Owner decisions (binding, 2026-12-18):
 | D4 | Registration with reference counting; uninstall removes only the app's DB/role/client key (data kept by default, asked); Atrium removed with the last app; same for Stt | owner |
 | Q2 | Atrium owns the single PG major (19); a new major ships after all three apps are tested; no per-app ranges; central upgrade with backup, fallback cluster kept; apps run on current and next major for one release (tests only) | owner |
 | Q3 | Atrium bundled in each app setup; newer bundled updates, older never downgrades; visible "Atrium" entry, no UI; removal refused while apps registered; Linux bundled package/script; Docker own compose service | owner |
-| Q4 | No automatic migration of existing Distill; one written manual move; new Distill setup detects old structure and stops with a hint | owner |
+| Q4 | No automatic migration of existing Auditus; one written manual move; new Auditus setup detects old structure and stops with a hint | owner |
 | Q5 | Nightly per-app backup, compressed + encrypted, 14 days, also before PG upgrade and DB-changing app updates; restore per app; target folder configurable; data key wrapped by machine key ring AND owner recovery key shown once | owner |
 | DLL | Atrium is not an app, more like a DLL: PG service + Stt service + nightly backup as OS scheduled task + provisioning tool + registry file; no other always-running service, no broker, no UI, no start-menu entry | owner |
 | F1 | PG major switch never automatic; fixed list of minimum app versions per new major; switch only when every registered app meets it, else postponed (old major keeps running, notice via registry), never an error | owner 2026-12-18 |
 | F2 | No recovery key yet (silent/Store installs): app notice + button that starts a tiny elevated Atrium helper showing the key once; the only visible Atrium window, no start-menu entry | owner 2026-12-18 |
 | F3 | The app's key ring certificate + password go into a separate backup section sealed only by machine key + recovery key (not the app key); setup and helper say the recovery key is as sensitive as a master password | owner 2026-12-18 |
 | F4 | Several instances of one app per host (company server) = non-goal for the first cut; optional `instance` field reserved | owner 2026-12-18 |
-| SSO | Reserve a slot "Atrium sign-in" (own small service, multi-user, own DB); order Atrium → Pennino on lib Auth → Distill on lib Auth → sign-in | owner |
+| SSO | Reserve a slot "Atrium sign-in" (own small service, multi-user, own DB); order Atrium → Dictor on lib Auth → Auditus on lib Auth → sign-in | owner |
 
 Builder calls made here (each repeated where it is designed):
 
 | # | PC 2 call | Section |
 |---|---|---|
-| PC2-1 | Code split: tool, scheduled backup, packaging, pins, CI and backup format in Klacks.Atrium; app-side runtime client in Klacks.Common | 8.1 |
+| PC2-1 | Code split: tool, scheduled backup, packaging, pins, CI and backup format in CogiArt.Atrium; app-side runtime client in CogiArt.Common | 8.1 |
 | PC2-2 | Concrete ports and search windows | 8.3 |
 | PC2-3 | Registration store = registry file `atrium.json`, not an admin database | 8.5 |
 | PC2-4 | Nightly backup = OS scheduled task running `atrium backup --all` (no agent service) | 8.8 |
@@ -154,7 +154,7 @@ Builder calls made here (each repeated where it is designed):
 | PC2-13 | Technical names `AtriumPostgres`/`AtriumSpeech`; localised display names set once in the setup language | 8.2a |
 | PC2-16 | (2026-12-18) No BouncyCastle and no other dependency in `Atrium.Backup.Format`: the recovery key pair is **ECDH P-256**, wrap 2 = ephemeral ECDH P-256 (`System.Security.Cryptography.ECDiffieHellman`) + HKDF-SHA256 + AES-256-GCM, all from the .NET BCL. Replaces the earlier X25519 plan (the BCL has no X25519 type); the package keeps "no other dependencies" | 8.10 |
 | PC2-18 | (2026-12-18, decided) `atrium-keyhelper.exe` started while a recovery key exists (`recoveryKey.state = "confirmed"`) creates nothing, shows that a key exists (fingerprint) and names the admin command `atrium rotate-recovery-key`; a URL never rotates a key | 8.10 |
-| PC2-21 | (2026-12-18) Speech model ids are `parakeet-tdt-0.6b-v3-int8` and `ribbon-1-int8` (as Klacks.Common `Speech/Settings/SpeechModelIds.cs`); the §8.5 sample uses them | 8.5, 8.9 |
+| PC2-21 | (2026-12-18) Speech model ids are `parakeet-tdt-0.6b-v3-int8` and `ribbon-1-int8` (as CogiArt.Common `Speech/Settings/SpeechModelIds.cs`); the §8.5 sample uses them | 8.5, 8.9 |
 
 ## 8. Design
 
@@ -162,15 +162,15 @@ Builder calls made here (each repeated where it is designed):
 
 | Lives in | What | Why |
 |---|---|---|
-| **Klacks.Atrium** (this repo) | `atrium` CLI tool (provisioning, `backup` run by the scheduled task), backup file format and crypto (writer), Windows pieces (payload build, ARP entry, Inno include file `Atrium.iss.inc` that app setups `#include`), Linux package/script, Docker image + compose fragment, pins (`pins/postgres.json`, `pins/stt-version`, `pins/stt-commit`), JSON schemas (`schema/atrium.registry.v1.json`, `schema/atrium.backup-index.v1.json`, backup header format) with golden sample files, CI matrix | Elevated code with its own release cadence and a small dependency surface; one place for the rule (D1); public repo so customers can audit what runs as SYSTEM/root |
-| **Klacks.Common** `Klacks.Common.Api/Atrium/` | Runtime client for apps: registry reader (discovery, ports, Stt address, health), own-backups list (the app's backup index), **own-DB restore** (via `Atrium.Backup.Format`, app wrap, maintenance mode, `pg_restore` into its own DB with its own role, §8.8), app-made safety backup, status DTOs; a pinned copy of the two schemas + golden files and a guard test that fails when the copy differs from the pinned Atrium commit | Apps consume one library already; apps must never link provisioning code (it would tempt runtime use of admin paths) |
+| **CogiArt.Atrium** (this repo) | `atrium` CLI tool (provisioning, `backup` run by the scheduled task), backup file format and crypto (writer), Windows pieces (payload build, ARP entry, Inno include file `Atrium.iss.inc` that app setups `#include`), Linux package/script, Docker image + compose fragment, pins (`pins/postgres.json`, `pins/stt-version`, `pins/stt-commit`), JSON schemas (`schema/atrium.registry.v1.json`, `schema/atrium.backup-index.v1.json`, backup header format) with golden sample files, CI matrix | Elevated code with its own release cadence and a small dependency surface; one place for the rule (D1); public repo so customers can audit what runs as SYSTEM/root |
+| **CogiArt.Common** `CogiArt.Common.Api/Atrium/` | Runtime client for apps: registry reader (discovery, ports, Stt address, health), own-backups list (the app's backup index), **own-DB restore** (via `Atrium.Backup.Format`, app wrap, maintenance mode, `pg_restore` into its own DB with its own role, §8.8), app-made safety backup, status DTOs; a pinned copy of the two schemas + golden files and a guard test that fails when the copy differs from the pinned Atrium commit | Apps consume one library already; apps must never link provisioning code (it would tempt runtime use of admin paths) |
 
-- The tool does **not** reference Klacks.Common (no app library in elevated code). The backup format and crypto are implemented once,
-  in a small package `Atrium.Backup.Format` (reader + writer, no other dependencies) published from Klacks.Atrium; the tool uses it
-  and Klacks.Common consumes it as a pinned package. Golden backup vectors (fixed keys, files) live in Klacks.Atrium and run in the
+- The tool does **not** reference CogiArt.Common (no app library in elevated code). The backup format and crypto are implemented once,
+  in a small package `Atrium.Backup.Format` (reader + writer, no other dependencies) published from CogiArt.Atrium; the tool uses it
+  and CogiArt.Common consumes it as a pinned package. Golden backup vectors (fixed keys, files) live in CogiArt.Atrium and run in the
   CI of both repos. Besides that package the contract is the schema files.
-- Reading of D1 ("implemented once in Klacks.Common"): with the separate repo the rule is implemented once in Klacks.Atrium and
-  consumed through Klacks.Common. Flagged for the owner (O1).
+- Reading of D1 ("implemented once in CogiArt.Common"): with the separate repo the rule is implemented once in CogiArt.Atrium and
+  consumed through CogiArt.Common. Flagged for the owner (O1).
 - Tool: .NET self-contained single file per RID (win-x64, win-arm64, linux-x64, linux-arm64), so it runs before any .NET runtime is
   installed and on Linux servers without one [not verified: size, expected 60-80 MB].
 
@@ -189,7 +189,7 @@ Builder calls made here (each repeated where it is designed):
 | Event log / journal | source `Atrium` | identifiers `atrium-*` | container logs |
 | Installed apps | entry "Atrium" (publisher as the apps) | package `atrium` | – |
 
-No name contains "Klacks"; no name collides with `KlacksPostgres`, `KlacksStt`, `KlacksDistill*` or `KlacksPennino*`.
+No name contains "Klacks"; no name collides with `KlacksPostgres`, `KlacksStt`, `CogiArtAuditus*` or `CogiArtDictor*`.
 
 ### 8.2a One product, two services, localised display names (owner; PC2-13)
 
@@ -197,7 +197,7 @@ No name contains "Klacks"; no name collides with `KlacksPostgres`, `KlacksStt`, 
   supervisor process. Technical names stay neutral and never change: `AtriumPostgres`, `AtriumSpeech` (Windows), `atrium-postgres`,
   `atrium-speech` (Linux units, compose services). "Stt" stays only in Klacks.Stt's own settings (`Stt__*`).
 - Display names: de "Atrium Datenbank" / "Atrium Sprache", en "Atrium Database" / "Atrium Speech", fr "Atrium Base de données" /
-  "Atrium Parole", it "Atrium Banca dati" / "Atrium Voce"; a table `display-names.json` in Klacks.Atrium, extendable per language.
+  "Atrium Parole", it "Atrium Banca dati" / "Atrium Voce"; a table `display-names.json` in CogiArt.Atrium, extendable per language.
 - Windows: `ensure --language <lcid|tag>` sets `DisplayName` and `Description` in the language of the app setup that **first**
   installed Atrium (Inno passes its active language); fallback en. A later app setup in another language does not rename the
   services (one product, stable names); `ensure --language` on a repair can change it. MUI indirect strings (`@atrium-res.dll,-101`,
@@ -207,15 +207,15 @@ No name contains "Klacks"; no name collides with `KlacksPostgres`, `KlacksStt`, 
 
 ### 8.3 Ports (PC2-2)
 
-Taken or planned elsewhere: 5080 (Distill), 5090 (Pennino API), 5091 (KlacksStt), 5095 (KlacksDistillStt, also Klacks.Common's
-default `LocalSttUrl`), 5096 (proposed `KlacksPenninoStt`, GAPS), 5180 [given], 5432 (default PG), 5434 (Klacks dev PG), 5439+
-(Klacks PG, width not verified), 5470-5569 (Distill PG, verified). Chosen:
+Taken or planned elsewhere: 5080 (Auditus), 5090 (Dictor API), 5091 (KlacksStt), 5095 (CogiArtAuditusStt, also CogiArt.Common's
+default `LocalSttUrl`), 5096 (proposed `CogiArtDictorStt`, GAPS), 5180 [given], 5432 (default PG), 5434 (Klacks dev PG), 5439+
+(Klacks PG, width not verified), 5470-5569 (Auditus PG, verified). Chosen:
 
 - `AtriumPostgres`: first port **5580**, search 50 (5580-5629), bound to 127.0.0.1 on Windows; Linux socket plus 127.0.0.1.
 - `AtriumSpeech`: first port **5575**, search 5 (5575-5579), 127.0.0.1 only.
-- Search like Distill: a port is usable when nobody listens and it can be bound (Hyper-V/WSL excluded ranges, `D:DistillInstallCommon.ps1`
-  `Test-DistillPortFree` [read]). The chosen port is written to the registry once and kept on re-install and upgrade; it is never
-  re-searched while Atrium exists. If the recorded port is taken by a foreign listener at `ensure`, exit 7 (same code as Distill) with
+- Search like Auditus: a port is usable when nobody listens and it can be bound (Hyper-V/WSL excluded ranges, `D:AuditusInstallCommon.ps1`
+  `Test-AuditusPortFree` [read]). The chosen port is written to the registry once and kept on re-install and upgrade; it is never
+  re-searched while Atrium exists. If the recorded port is taken by a foreign listener at `ensure`, exit 7 (same code as Auditus) with
   the listener's name, no change made.
 - Docker: ports are internal to the compose network; nothing is published to the host.
 - Apps never assume a port: they read the registry (§8.5). This also removes the hard-coded 5095 default for Atrium apps.
@@ -228,11 +228,11 @@ default `LocalSttUrl`), 5096 (proposed `KlacksPenninoStt`, GAPS), 5180 [given], 
 | Linux | none: OS user `postgres` via peer on the socket; root reaches it with `runuser -u postgres` | `/etc/atrium/admin/stt-admin-key` 0600 | `/etc/atrium/admin/backup-keyring/` 0600 | root |
 | Docker | secret `atrium-admin` (superuser password, Stt admin key) mounted only into `atrium-provision`; `atrium-postgres` gets only the password file it needs to initialise (`POSTGRES_PASSWORD_FILE`, as `CS:templates/compose.base.yaml:37,41` [read]) and `atrium-speech` the plaintext Stt admin key (§8.9) | as left | secret `atrium-backup` (backup key ring + `atrium_backup` password) mounted into `atrium-backup` and `atrium-provision` | the provision job; the backup job holds the backup key ring but no PG superuser |
 
-- Initial password generation as Distill: 32 random bytes, `initdb --pwfile` from an ACL'd temporary folder deleted afterwards
-  [given: Distill pattern]. Windows `pg_hba.conf`: `host <db> <role> 127.0.0.1/32 scram-sha-256` per app plus one line for
+- Initial password generation as Auditus: 32 random bytes, `initdb --pwfile` from an ACL'd temporary folder deleted afterwards
+  [given: Auditus pattern]. Windows `pg_hba.conf`: `host <db> <role> 127.0.0.1/32 scram-sha-256` per app plus one line for
   `atrium_admin` and `atrium_backup`; no `all` lines.
 - Folders are created with explicit ACLs before any secret is written; a reparse point (junction, symlink) anywhere in an Atrium path
-  is refused (exit 1), as Distill refuses links (`D:DistillInstallCommon.ps1` [given]).
+  is refused (exit 1), as Auditus refuses links (`D:AuditusInstallCommon.ps1` [given]).
 
 ### 8.5 Discovery and registration store (PC2-3)
 
@@ -244,10 +244,10 @@ file contains no secrets, so app service accounts may read it.
 { "schemaVersion": 1, "atriumVersion": "1.0.0", "installId": "<uuid>",
   "postgres": { "major": 19, "version": "19.0", "port": 5580, "dataDir": "...", "fallbackClusters": [] },
   "stt": { "version": "1.3.0", "port": 5575, "url": "http://127.0.0.1:5575/" },
-  "apps": [ { "id": "pennino", "instance": null, "appVersion": "1.4.0", "database": "pennino", "role": "pennino", "serviceName": "KlacksPennino",
-              "serviceAccount": "NT SERVICE\\KlacksPennino", "sttClient": "pennino", "models": ["parakeet-tdt-0.6b-v3-int8", "ribbon-1-int8"],
+  "apps": [ { "id": "dictor", "instance": null, "appVersion": "1.4.0", "database": "dictor", "role": "dictor", "serviceName": "CogiArtDictor",
+              "serviceAccount": "NT SERVICE\\CogiArtDictor", "sttClient": "dictor", "models": ["parakeet-tdt-0.6b-v3-int8", "ribbon-1-int8"],
               "registeredAt": "...", "atriumMinVersion": "1.0.0" } ],
-  "retained": [ { "app": "distill", "database": "distill_retained_20261218", "role": "distill", "since": "..." } ],
+  "retained": [ { "app": "auditus", "database": "auditus_retained_20261218", "role": "auditus", "since": "..." } ],
   "backup": { "targetDir": "...", "retentionDays": 14, "recoveryKey": { "state": "confirmed", "id": "<fingerprint>",
               "publicKey": "<base64 ECDH P-256 public half>" } } }
 ```
@@ -279,11 +279,11 @@ Commands (all idempotent, all non-interactive unless stated, all elevated except
 | `remove` | Refused (exit 4, lists apps) while apps are registered; else removes Atrium, keeps data unless `--delete-data` |
 | `dev-provision --app <id>` | Developer machines only (§8.14) |
 
-Further options: `register-app --database <name>` (default = app id; used for the Distill copy, §8.15), `--keyring-dir <dir>`
+Further options: `register-app --database <name>` (default = app id; used for the Auditus copy, §8.15), `--keyring-dir <dir>`
 (the app's key ring folder, included in its backups), `--keyring-cert <file>` and `--keyring-cert-password-file <file>` (F3; the
-password is always read from a file, never passed as a value, agreed with PC 1 2026-12-19), `--app-version <v>`; `ensure --allow-legacy-distill` (below).
+password is always read from a file, never passed as a value, agreed with PC 1 2026-12-19), `--app-version <v>`; `ensure --allow-legacy-auditus` (below).
 
-- Exit codes: 0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer registry/Atrium present, 6 old Distill
+- Exit codes: 0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer registry/Atrium present, 6 old Auditus
   structure detected, 7 port problem, 8 PostgreSQL or Stt unhealthy, 9 recovery key mismatch, 10 restore verification failed, 11 registered but models not installed (the app stays registered; repeat `register-app` or run `models add`), 12 `status` only: everything healthy but no recovery key yet (the registry says `missing`; run `rotate-recovery-key`).
 - Secrets out: Windows key-per-file folder (e.g. `ConnectionStrings__Default`, `Speech__ApiKey`, `Speech__LocalSttUrl`), ACL: SYSTEM,
   Administrators, the app's service SID read; values UTF-8 without BOM or trailing newline; `ConnectionStrings__Default` is written
@@ -291,12 +291,12 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
   refused unless only SYSTEM and Administrators can write it (inherited entries included: a folder created under `C:\ProgramData`
   inherits `Users` create rights, so the app installer lets `register-app` create the folder or creates it with a protected ACL); the
   target is recorded as `credentialsDir` in the registry and may not overlap another app's; Linux: env file 0640 `root:<app group>`, with a password-less connection string over
-  the socket (PC2-8: peer authentication mapped by `pg_ident.conf` from the app's OS user to its role, as Distill's
+  the socket (PC2-8: peer authentication mapped by `pg_ident.conf` from the app's OS user to its role, as Auditus'
   `DL:server-setup.sh:12` [read]); Docker: files written into the app's secrets volume by the provision job.
 - Logs: `ProgramData\Atrium\logs\atrium-<date>.log` / journal; values matching a secret are never written; connection strings are
   logged with the password removed.
 - Cluster ownership marker: `<dataDir>\atrium-cluster.json` with `installId`. The tool refuses to touch any cluster without its
-  marker, which protects Klacks' and old Distill's clusters.
+  marker, which protects Klacks' and old Auditus' clusters.
 
 ### 8.7 Uninstall and the reference count (PC2-12)
 
@@ -327,11 +327,11 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
 - Restore from the app button, options weighed:
   1. **The app restores its own DB with its own role** (chosen). The app owns its DB and every object in it, so it needs no superuser.
   2. Elevated tool launched from the app (UAC / sudo). Not the common path: the API runs as a service, which cannot raise a UAC
-     prompt itself. Pennino's Tauri shell runs in the user session and could start an elevated helper, but Distill (browser UI), any
+     prompt itself. Dictor's Tauri shell runs in the user session and could start an elevated helper, but Auditus (browser UI), any
      server and any container cannot, and one path for all apps is worth more. Option 2 stays for tool-only cases (below).
   3. Request file processed by the next scheduled run as SYSTEM. Rejected: up to 24 hours delay, or a frequent SYSTEM task that reads
      app-written input, which is the broker of approach B in disguise.
-- Option 1 in detail (library code in Klacks.Common `Atrium/`, Atrium only prepares the keys and ACLs):
+- Option 1 in detail (library code in CogiArt.Common `Atrium/`, Atrium only prepares the keys and ACLs):
   - At `register-app` the tool creates a random 256-bit **per-app backup key** and writes it only to the app's secrets
     (`Atrium__BackupKey`, standard Base64 of the 32 bytes, readable only by the app's service account). Every backup of that app carries a third wrap of its data key
     under this app key (§8.10). The tool also keeps the app key in `admin\app-keys\<app>.key` (DPAPI LocalMachine on Windows, 0600
@@ -371,13 +371,13 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
 - Floor **1.3.0** (per-request model choice from 1.2.0; `Stt__ApiKeyFile` and `GET /version` from 1.3.0, tag `v1.3.0` = `ac5a352`, 2026-12-19); Klacks keeps 1.1.1 in its own `KlacksStt`. Never downgrade.
 - Models directory shared (`stt-models`); only the elevated tool installs models (admin key), at `register-app --models` or
   `atrium models add`. Model needs per app in the registry;
-  a model is removed only when no app needs it. Apps get **no** `InstallKey`; in Atrium mode the Klacks.Common Speech area offers
+  a model is removed only when no app needs it. Apps get **no** `InstallKey`; in Atrium mode the CogiArt.Common Speech area offers
   only installed models (library change, W11). Owner (O9): every setup installs **both** models, Parakeet and Ribbon. Model size: the brief says ~488 MB for the Parakeet archive,
   GAPS says 466 MB; not measured here. Stt 1.2.0 re-downloads the older Parakeet archive [given]: the tool must check the archive
   version before deleting anything.
 - Version: the registry records the installed Stt version (the tool writes it after install). A `GET /version` in Klacks.Stt is a
   separate Stt change (S) for verification; Docker uses the pinned image tag.
-- `Stt__IdleUnloadSeconds=300` as Distill (`D:Install-Distill.ps1:61` [read]).
+- `Stt__IdleUnloadSeconds=300` as Auditus (`D:Install-Auditus.ps1:61` [read]).
 
 ### 8.10 Backups and encryption (PC2-6, PC2-10)
 
@@ -397,7 +397,7 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
   counts rows in that transaction, runs `pg_dump --snapshot=<id>` while it stays open; counts and dump therefore match even under
   concurrent writes. The app's
   key ring folder (if the app registers one, `--keyring-dir`) is added as a second encrypted section, because a DB without its key
-  ring is useless (Distill rule, `DL:backup.sh:9-11` [read]).
+  ring is useless (Auditus rule, `DL:backup.sh:9-11` [read]).
 - F3 (owner 2026-12-18): the app's key ring **certificate and its password** (files named at `register-app --keyring-cert <file>
   --keyring-cert-password-file <file>`, read by the elevated nightly task) go into a further **separate** section with its own data key,
   sealed **only** by wrap 1 (machine key) and wrap 2 (recovery key), never by the app key: an app (or a thief of its secrets) can
@@ -416,8 +416,8 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
   backups are then wrapped by the machine key ring only, the registry says `recoveryKey.state = "missing"`, apps show a warning, and
   `atrium rotate-recovery-key` (interactive) creates it and re-wraps.
 - F2 (owner 2026-12-18): while the state is `missing`, each app shows "No recovery key yet" with a button. Windows: the button starts
-  `atrium-keyhelper.exe` (manifest `requireAdministrator`, so UAC asks). Pennino's Tauri shell starts it directly; browser UIs
-  (Distill) use the URL scheme `atrium-keyhelper:` that `ensure` registers (no arguments accepted; the browser asks before opening
+  `atrium-keyhelper.exe` (manifest `requireAdministrator`, so UAC asks). Dictor's Tauri shell starts it directly; browser UIs
+  (Auditus) use the URL scheme `atrium-keyhelper:` that `ensure` registers (no arguments accepted; the browser asks before opening
   it, then UAC asks). The helper creates the key pair, re-wraps existing backups, shows the private half once (print / write down,
   typing back the last group) and does nothing else; no start-menu entry; the only visible Atrium window. Linux/server: the app shows
   the documented root command `sudo atrium rotate-recovery-key`. Docker: the app shows `docker compose run --rm atrium-provision
@@ -470,7 +470,7 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
 
 ### 8.11a Release versions and the app pin (2026-12-19, plan Task 2.7)
 
-- The Atrium version comes from a tag `vX.Y.Z` on Klacks.Atrium, set by CI; tags only go up. Untagged builds are `channel: dev`.
+- The Atrium version comes from a tag `vX.Y.Z` on CogiArt.Atrium, set by CI; tags only go up. Untagged builds are `channel: dev`.
 - `ensure`: newer payload updates; older payload keeps the newer Atrium (exit 0, never a downgrade); same version repairs. A
   `release` payload replaces an installed copy of the same version only when that copy fails its own `payload.json` (damaged); an
   intact copy with different files is refused (exit 1), so two builds never share a version on a customer machine. `dev` payloads
@@ -486,21 +486,21 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
   owns versioning. No start menu entry, no icon; the recovery-key helper (F2) is the only window Atrium ever shows.
 - **Linux:** the app's package or script calls the bundled `atrium-<version>-<arch>.tar.gz` installer script (`install.sh` →
   `atrium ensure`). A `.deb` is a later option (O6).
-- **Docker:** Klacks.Atrium publishes a compose fragment (`atrium-postgres`, `atrium-speech`, one-shot `atrium-backup`, one-shot
+- **Docker:** CogiArt.Atrium publishes a compose fragment (`atrium-postgres`, `atrium-speech`, one-shot `atrium-backup`, one-shot
   `atrium-provision`);
   app composes `include:` it. The app's compose has an init job that runs `atrium-provision register-app` once before the app starts
-  (`depends_on: condition: service_completed_successfully`). Distill's company-server compose (one PG + one Stt for several instances,
+  (`depends_on: condition: service_completed_successfully`). Auditus' company-server compose (one PG + one Stt for several instances,
   role per instance) is the proven blueprint (`CS:templates/` [read]).
 
-### 8.13 Coexistence, old Distill and the sign-in slot
+### 8.13 Coexistence, old Auditus and the sign-in slot
 
 - Klacks: different names, ports, folders; the tool never acts on a cluster without its marker (§8.6).
-- Old Distill (`KlacksDistillPostgres`, `KlacksDistillStt`, `ProgramData\KlacksDistill`; Linux `/etc/distill`): only the **new
-  Distill** setup checks for it (services or folder present) and stops with exit 6 and a link to the move guide; `atrium ensure
-  --app-hint distill` runs the same detector and returns 6, so the check is implemented once in the tool. Pennino/Regista setups install side by side
-  (ports do not overlap). The move guide installs Atrium **beside** the old Distill with
-  `atrium ensure --payload <dir> --allow-legacy-distill`: the flag suppresses the exit 6 of the detector for this run (Pennino and
-  Regista setups never pass `--app-hint distill`, so they never need it).
+- Old Auditus (`CogiArtAuditusPostgres`, `CogiArtAuditusStt`, `ProgramData\CogiArtAuditus`; Linux `/etc/auditus`): only the **new
+  Auditus** setup checks for it (services or folder present) and stops with exit 6 and a link to the move guide; `atrium ensure
+  --app-hint distill` runs the same detector and returns 6, so the check is implemented once in the tool. Dictor/Ratio setups install side by side
+  (ports do not overlap). The move guide installs Atrium **beside** the old Auditus with
+  `atrium ensure --payload <dir> --allow-legacy-auditus`: the flag suppresses the exit 6 of the detector for this run (Dictor and
+  Ratio setups never pass `--app-hint distill`, so they never need it).
 - Sign-in slot: registry key `signIn` reserved (absent today), database name `atrium_signin` and role `atrium_signin` reserved, port
   5574 reserved. No design. Risk noted in §11 R9.
 
@@ -510,34 +510,34 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
 an argument). Creates DB + role like `register-app`, writes the app's development user secrets, never touches `atrium.json`, the
 admin folder or a cluster with an Atrium marker (refuses, exit 1). Never shipped in production payloads' default path.
 
-### 8.15 Manual move of existing Distill (outline of the guide)
+### 8.15 Manual move of existing Auditus (outline of the guide)
 
 The owner's live server is **native** (owner 2026-12-18): Ubuntu, `server-setup.sh`, PGDG cluster `19/main` with DB and role
-`distill` by peer authentication and no TCP port, units `distill-api`, `distill-stt`, `distill-backup.timer`, Caddy in front over
-the unix socket `/run/distill/api.sock`, speech key in `/etc/distill/stt.env`, age backups to the public key in
-`/etc/distill/backup-recipient.txt`, private identity once written to `/root/distill-backup-identity.txt` (`DL:server-setup.sh`,
+`auditus` by peer authentication and no TCP port, units `auditus-api`, `auditus-stt`, `auditus-backup.timer`, Caddy in front over
+the unix socket `/run/auditus/api.sock`, speech key in `/etc/auditus/stt.env`, age backups to the public key in
+`/etc/auditus/backup-recipient.txt`, private identity once written to `/root/auditus-backup-identity.txt` (`DL:server-setup.sh`,
 `DL:Caddyfile`, `DL:systemd/` [read]). Steps:
 
-1. Inventory: Distill version, DB size, key ring `/var/lib/distill/keyring` and its certificate (password manager), models in
-   `/var/lib/distill-stt`, free disk (≥ 3× DB size). Confirm the age identity is in the password manager **before** anything else.
-2. Rehearsal: `distill-backup pre-deploy` (age dump + key ring), copied off the server; test-decrypt it with the age identity.
-3. Install Atrium beside it: `atrium ensure --allow-legacy-distill` creates cluster `19/atrium` (port 5580, own socket dir) and
-   `atrium-speech`; `19/main` and `distill-stt` keep running. `register-app --app distill --database distill_copy` (peer map for a
+1. Inventory: Auditus version, DB size, key ring `/var/lib/auditus/keyring` and its certificate (password manager), models in
+   `/var/lib/auditus-stt`, free disk (≥ 3× DB size). Confirm the age identity is in the password manager **before** anything else.
+2. Rehearsal: `auditus-backup pre-deploy` (age dump + key ring), copied off the server; test-decrypt it with the age identity.
+3. Install Atrium beside it: `atrium ensure --allow-legacy-auditus` creates cluster `19/atrium` (port 5580, own socket dir) and
+   `atrium-speech`; `19/main` and `auditus-stt` keep running. `register-app --app distill --database auditus_copy` (peer map for a
    temporary OS user, no public route).
-4. Restore the rehearsal dump into `distill_copy`; verify: row count per table old vs. copy, migration history equal; start a second
+4. Restore the rehearsal dump into `auditus_copy`; verify: row count per table old vs. copy, migration history equal; start a second
    API instance on its own socket against the copy (health, login, one note read). Caddy is not touched.
-5. Switchover window: stop `distill-api`; final `distill-backup pre-deploy`; `register-app --app distill` (real DB), restore, verify
-   as in 4; change only `/etc/distill/distill.env` (connection string to the Atrium socket/port, `Speech__LocalSttUrl`,
-   `Speech__ApiKey` = new client key; a copy of the old file kept as `distill.env.pre-atrium`); start `distill-api`; smoke test.
+5. Switchover window: stop `auditus-api`; final `auditus-backup pre-deploy`; `register-app --app distill` (real DB), restore, verify
+   as in 4; change only `/etc/auditus/auditus.env` (connection string to the Atrium socket/port, `Speech__LocalSttUrl`,
+   `Speech__ApiKey` = new client key; a copy of the old file kept as `auditus.env.pre-atrium`); start `auditus-api`; smoke test.
    Caddy, the socket path, the key ring and its certificate stay as they are.
-6. `postgresql@19-main`, `distill-stt`, `distill-backup.timer` **stopped and disabled, not deleted**. The old age backups and the
+6. `postgresql@19-main`, `auditus-stt`, `auditus-backup.timer` **stopped and disabled, not deleted**. The old age backups and the
    age identity stay valid for restoring the pre-Atrium state; Atrium's own backups start that night.
-7. Rollback: stop `distill-api`, put back `distill.env.pre-atrium`, enable and start `postgresql@19-main`, `distill-stt`,
-   `distill-backup.timer`, start `distill-api`. Data written after the switchover is lost unless exported (said before step 5).
-8. Only after owner approval (earliest after 14 days of green Atrium backups): drop `distill_copy`, remove cluster `19/main`,
-   `distill-stt` and the old timer. The age identity is kept as long as old age backups exist anywhere.
+7. Rollback: stop `auditus-api`, put back `auditus.env.pre-atrium`, enable and start `postgresql@19-main`, `auditus-stt`,
+   `auditus-backup.timer`, start `auditus-api`. Data written after the switchover is lost unless exported (said before step 5).
+8. Only after owner approval (earliest after 14 days of green Atrium backups): drop `auditus_copy`, remove cluster `19/main`,
+   `auditus-stt` and the old timer. The age identity is kept as long as old age backups exist anywhere.
 
-Windows test machines follow the same steps with `KlacksDistillPostgres`/`KlacksDistillStt` and `ProgramData\KlacksDistill`. The
+Windows test machines follow the same steps with `CogiArtAuditusPostgres`/`CogiArtAuditusStt` and `ProgramData\CogiArtAuditus`. The
 company-server compose variant is not covered (no live installation of it).
 
 ### 8.16 Security model
@@ -550,7 +550,7 @@ company-server compose variant is not covered (no live installation of it).
 | Backup theft (disk, NAS) | AES-256-GCM per backup; data key only under the machine key ring, the recovery public key or the app key (wrap 3). Thief with the backup folder **and** that app's secrets opens that app's history: same reach as stealing the app's DB credential, protected by the same ACL |
 | Recovery key loss | machine wrap still works on the same machine; rotate to a new key at once; losing both = loss (stated in setup) |
 | Stolen client key (Stt) | loopback only; client key cannot install models; remove the line via `unregister-app` / re-register |
-| Squatter on Atrium ports | recorded port + owner check by service PID (Distill pattern); exit 7 on mismatch |
+| Squatter on Atrium ports | recorded port + owner check by service PID (Auditus pattern); exit 7 on mismatch |
 | A web page triggers `atrium-keyhelper:` (repeatedly, with crafted parameters) | URL parameters ignored, browser prompt + UAC before anything, no key in clipboard/file/log, single instance (§8.10, owner 2026-12-18) |
 | Stolen session with the later sign-in | out of scope now; R9 |
 
@@ -566,7 +566,7 @@ Chunk size and AEAD library; the exact base32 alphabet of the recovery key; the 
 retry of the nightly task; log retention; the exact verification queries; how `status --public` and the backup list are shown in
 each app; the maintenance-mode UI during a restore.
 
-## 10. Tests (CI in Klacks.Atrium)
+## 10. Tests (CI in CogiArt.Atrium)
 
 - Matrix: Windows x64, Windows arm64 (`windows-11-arm`), Linux x64 (Ubuntu), Docker (compose).
 - Cases: install app A, then app B → one cluster, two roles, A cannot connect to B's DB nor read B's backups (ACL and key);
@@ -582,7 +582,7 @@ each app; the maintenance-mode UI during a restore.
 - Re-attach: uninstall with data kept, reinstall, restore an old backup through the app (app key from the admin folder).
 - Docker restore job via the path unit, without the admin secret mounted.
 - Klacks coexistence leg: a fake `KlacksPostgres`/`KlacksStt` on 5439/5091 untouched afterwards.
-- Old Distill leg: services named `KlacksDistill*` present → Atrium installs beside; a Distill-like test setup exits 6.
+- Old Auditus leg: services named `CogiArtAuditus*` present → Atrium installs beside; a Auditus-like test setup exits 6.
 - Keyhelper URL scheme (owner conditions 2026-12-18): a launch with `atrium-keyhelper:?key=x&path=C:\x&cmd=rotate` (and with extra
   command-line arguments) behaves exactly like the bare URL; a non-elevated start shows and creates nothing; after creating a key the
   clipboard is unchanged, no new file outside the registry/backups exists and the log holds no key material (only the fingerprint);
@@ -611,18 +611,18 @@ each app; the maintenance-mode UI during a restore.
 | W4 | AtriumSpeech: keys, model registry, version record | Atrium | W2 | M |
 | W5 | Backup format + crypto (3 wraps, length-prefixed header, counts section) + `atrium_backup` (BYPASSRLS) + snapshot-consistent counts + nightly task per OS | Atrium | W3 | L |
 | W6 | Restore (same machine, new machine), rotation | Atrium | W5 | M |
-| W7 | App-side restore in Klacks.Common (app key, maintenance, `DROP OWNED` + restore, safety backup) + security review | Common | W5, W11 | M |
+| W7 | App-side restore in CogiArt.Common (app key, maintenance, `DROP OWNED` + restore, safety backup) + security review | Common | W5, W11 | M |
 | W8 | Linux native (cluster `19/atrium`, peer auth, units) | Atrium | W3-W7 | M |
 | W9 | Docker image + compose fragment + provision job + `atrium-restore` job and host path unit | Atrium | W3-W7 | M |
 | W10 | CI matrix (§10) | Atrium | W2-W9 | M |
-| W11 | Klacks.Common `Atrium/` runtime client + Speech in Atrium mode (no `InstallKey`, model-need) + schema guard | Common | W1 | M |
+| W11 | CogiArt.Common `Atrium/` runtime client + Speech in Atrium mode (no `InstallKey`, model-need) + schema guard | Common | W1 | M |
 | W12 | `upgrade-postgres` + rehearsal | Atrium | W5 | L |
-| W13 | Distill move guide + old-structure check in Distill's setup | Atrium docs, Distill | W3, W6 | M |
-| W14 | App adoption: Pennino, then Distill, then Regista (installer calls, secrets, backups button) | apps | W10, W11 | M each |
-| W15 | Signing of Atrium binaries (with the apps' signing package) | Atrium | Distill P6 | M |
-| – | Sign-in service: not before W14 for Pennino and Distill on lib Auth | – | – | – |
+| W13 | Auditus move guide + old-structure check in Auditus' setup | Atrium docs, Auditus | W3, W6 | M |
+| W14 | App adoption: Dictor, then Auditus, then Ratio (installer calls, secrets, backups button) | apps | W10, W11 | M each |
+| W15 | Signing of Atrium binaries (with the apps' signing package) | Atrium | Auditus P6 | M |
+| – | Sign-in service: not before W14 for Dictor and Auditus on lib Auth | – | – | – |
 
-GAPS supersession: GAPS §3 (own `KlacksPenninoPostgres`, own `KlacksPenninoStt`, later `KlacksSpeech`), §4 (Distill changes for a
+GAPS supersession: GAPS §3 (own `CogiArtDictorPostgres`, own `CogiArtDictorStt`, later `KlacksSpeech`), §4 (Auditus changes for a
 shared Stt), §6 Q2 and the Stt part of W6, and W12 are replaced by Atrium. GAPS §1 ("no shared module now") stays valid for app
 scripts, but Postgres/Stt/backup no longer belong to the app scripts. The brief's reference "(7)/(8)" matches no numbering in GAPS.
 
@@ -630,9 +630,9 @@ scripts, but Postgres/Stt/backup no longer belong to the app scripts. The brief'
 
 None. Answered by the owner on 2026-12-18 (binding):
 
-- O1 confirmed: the rule lives in Klacks.Atrium, apps consume it through Klacks.Common.
+- O1 confirmed: the rule lives in CogiArt.Atrium, apps consume it through CogiArt.Common.
 - O2 accepted: an app may read its own backup history. O3 accepted, plus the app notice and helper of F2.
-- O4 the live Distill server is native (§8.15). O5 no app needs an extension; `register-app` creates none.
+- O4 the live Auditus server is native (§8.15). O5 no app needs an extension; `register-app` creates none.
 - O6 Linux: script first, `.deb` later. O7 keep using the arm64 PG engine from the Klacks.Api release.
 - O8 ports as proposed (§8.3); the Klacks scan width is still unverified, the port search covers a collision.
 - O9 every setup installs both speech models, Parakeet and Ribbon.

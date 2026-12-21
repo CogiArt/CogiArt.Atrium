@@ -4,7 +4,7 @@ namespace Atrium.Tool.Payload;
 
 /// <summary>
 /// Reads the machine type and the managed (CLR header) flag of a PE file, and decides whether it runs on a Windows runtime
-/// identifier: native files of exactly that machine, or pure IL (AnyCPU) managed files. Origin: Distill's Assert-PeMachine.ps1.
+/// identifier: native files of exactly that machine, or pure IL (AnyCPU) managed files. Origin: Auditus' Assert-PeMachine.ps1.
 /// </summary>
 public static class PeMachine
 {

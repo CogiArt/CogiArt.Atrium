@@ -13,7 +13,7 @@ public class AppIdTests
     private const string ThirtyOne = "abcdefghijklmnopqrstuvwxyz01234";
     private const string Thirty = "abcdefghijklmnopqrstuvwxyz0123";
 
-    [TestCase("Pennino")]
+    [TestCase("Dictor")]
     [TestCase("a;drop")]
     [TestCase("..\\x")]
     [TestCase("../x")]
@@ -51,7 +51,7 @@ public class AppIdTests
     [TestCase("prn")]
     [TestCase("com1")]
     [TestCase("lpt9")]
-    [TestCase("pennino_retained_20261218")]
+    [TestCase("dictor_retained_20261218")]
     [TestCase("x_prerestore_1")]
     [TestCase("x_restore")]
     public void Invalid_id_exits_2(string raw)
@@ -66,10 +66,10 @@ public class AppIdTests
         Should.Throw<AtriumToolException>(() => AppId.Parse(null!)).Code.ShouldBe(AtriumExitCode.Usage);
     }
 
-    [TestCase("pennino")]
-    [TestCase("distill")]
-    [TestCase("distill_copy")]
-    [TestCase("regista")]
+    [TestCase("dictor")]
+    [TestCase("auditus")]
+    [TestCase("auditus_copy")]
+    [TestCase("ratio")]
     [TestCase(Thirty)]
     public void Valid_id_is_accepted(string raw)
     {
@@ -90,10 +90,10 @@ public class AppIdTests
     [Test]
     public void Suffixed_names_follow_the_spec()
     {
-        var database = DatabaseName.Parse("distill");
+        var database = DatabaseName.Parse("auditus");
 
-        database.Retained(new DateOnly(2026, 12, 18)).ShouldBe("distill_retained_20261218");
-        database.PreRestore(new DateTime(2026, 12, 18, 14, 2, 10, DateTimeKind.Utc)).ShouldBe("distill_prerestore_20261218140210");
+        database.Retained(new DateOnly(2026, 12, 18)).ShouldBe("auditus_retained_20261218");
+        database.PreRestore(new DateTime(2026, 12, 18, 14, 2, 10, DateTimeKind.Utc)).ShouldBe("auditus_prerestore_20261218140210");
     }
 
     [Test]

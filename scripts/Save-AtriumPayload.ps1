@@ -7,7 +7,7 @@
 #   <Out>\stt\Klacks.Stt.exe   Klacks.Stt from pins\stt.json: cloned at tag v<version>, refused unless the tag is the pinned commit,
 #                               published self-contained for the RID; only appsettings.json is kept. -SttPublish uses an already
 #                               published folder (CI cache keyed by commit and RID); it must carry the pinned commit in stt-commit.txt.
-# Every .exe/.dll below <Out> must match the machine of the runtime identifier (PE gate as Distill's Assert-PeMachine.ps1).
+# Every .exe/.dll below <Out> must match the machine of the runtime identifier (PE gate as Auditus' Assert-PeMachine.ps1).
 # Downloads go to -WorkDirectory (default <Out>.work), never into the repository; -PostgresZip uses an already downloaded zip
 # (CI cache), which is checked against the pin as well. An existing <Out> is replaced.
 #

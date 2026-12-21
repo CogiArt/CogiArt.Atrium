@@ -1,6 +1,6 @@
 # Atrium on Linux (Debian/Ubuntu), state 2026-12-20
 
-Implemented in Klacks.Atrium main, proven in CI on ubuntu-latest with PGDG postgresql-19 and the real pinned Klacks.Stt (jobs `linux-elevated`, `linux-install`). Spec 8.x, plan phase P5.
+Implemented in CogiArt.Atrium main, proven in CI on ubuntu-latest with PGDG postgresql-19 and the real pinned Klacks.Stt (jobs `linux-elevated`, `linux-install`). Spec 8.x, plan phase P5.
 
 ## Layout
 - `/etc/atrium` (registry 0644, `admin` 0700), `/var/lib/atrium` (backups root 0711, `speech`, `stt-models`), program root `/usr/lib/atrium` (`atrium`, `stt/`).

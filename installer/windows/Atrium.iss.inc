@@ -26,7 +26,7 @@ const
   AtriumExitLockTimeout = 3;
   AtriumExitAppsRegistered = 4;
   AtriumExitNewerAtrium = 5;
-  AtriumExitLegacyDistill = 6;
+  AtriumExitLegacyAuditus = 6;
   AtriumExitPortProblem = 7;
   AtriumExitUnhealthy = 8;
   AtriumExitModelsNotInstalled = 11;
@@ -76,7 +76,7 @@ begin
     AtriumExitLockTimeout: Result := 'Another installation of Atrium is running. Wait until it has finished and try again.';
     AtriumExitAppsRegistered: Result := 'Atrium is still used by other apps and cannot be removed.';
     AtriumExitNewerAtrium: Result := 'A newer Atrium is installed and was kept.';
-    AtriumExitLegacyDistill: Result := 'An old Distill installation was found. Move it to Atrium first (see the move guide).';
+    AtriumExitLegacyAuditus: Result := 'An old Auditus installation was found. Move it to Atrium first (see the move guide).';
     AtriumExitPortProblem: Result := 'A network port that Atrium needs is in use by another program.';
     AtriumExitUnhealthy: Result := 'PostgreSQL or the speech service of Atrium does not answer.';
     AtriumExitModelsNotInstalled: Result := 'The app is registered, but a speech model could not be downloaded. Run "atrium models add" later.';

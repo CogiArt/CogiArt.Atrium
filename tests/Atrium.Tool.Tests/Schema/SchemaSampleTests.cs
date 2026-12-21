@@ -60,7 +60,7 @@ public class SchemaSampleTests
     public void App_id_with_upper_case_is_rejected()
     {
         var registry = SchemaFiles.Sample(SchemaFiles.RegistryFull);
-        registry["apps"]![0]!["id"] = "Pennino";
+        registry["apps"]![0]!["id"] = "Dictor";
 
         SchemaFiles.Evaluate(SchemaFiles.Registry, registry).IsValid.ShouldBeFalse();
     }
@@ -70,7 +70,7 @@ public class SchemaSampleTests
     {
         var header = SchemaFiles.Sample(SchemaFiles.BackupHeaderSample);
         header["certificateKey"]!["wraps"]!.AsArray()
-            .Add(new JsonObject { ["kind"] = "app", ["keyId"] = "distill", ["wrappedKey"] = "c2FtcGxl" });
+            .Add(new JsonObject { ["kind"] = "app", ["keyId"] = "auditus", ["wrappedKey"] = "c2FtcGxl" });
 
         SchemaFiles.Evaluate(SchemaFiles.BackupHeader, header).IsValid.ShouldBeFalse();
     }

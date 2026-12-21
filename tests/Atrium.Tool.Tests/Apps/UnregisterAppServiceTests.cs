@@ -87,10 +87,10 @@ public class UnregisterAppServiceTests
     [TestCase(true)]
     public async Task Pre_delete_backup_runs_before_anything_changes(bool deleteData)
     {
-        await RegisterAsync("pennino");
+        await RegisterAsync("dictor");
         var statementsBefore = _admin.Statements.Count;
 
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData, CancellationToken.None);
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData, CancellationToken.None);
 
         _preDelete.ShouldBe([$"pennino:{statementsBefore}"]);
     }
@@ -98,12 +98,12 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Failed_pre_delete_backup_stops_unregister_and_changes_nothing()
     {
-        await RegisterAsync("pennino");
+        await RegisterAsync("dictor");
         var before = File.ReadAllText(_layout.RegistryFile);
         var statementsBefore = _admin.Statements.Count;
         _preDeleteFailure = new AtriumToolException(AtriumExitCode.Error, "Backup failed for: pennino.");
 
-        var failure = await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("pennino"), false, CancellationToken.None));
+        var failure = await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("dictor"), false, CancellationToken.None));
 
         failure.Message.ShouldContain("Backup failed");
         File.ReadAllText(_layout.RegistryFile).ShouldBe(before);
@@ -113,21 +113,21 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Uninstall_A_keep_data_moves_to_retained_refcount_1()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
 
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None);
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None);
 
         var registry = _store.Read()!;
-        registry.Apps.ShouldHaveSingleItem().Id.ShouldBe("regista");
+        registry.Apps.ShouldHaveSingleItem().Id.ShouldBe("ratio");
         var retained = registry.Retained.ShouldHaveSingleItem();
-        retained.Database.ShouldBe("pennino_retained_20261219");
-        _cluster.Databases.ShouldContainKeyAndValue("pennino_retained_20261219", "pennino");
-        _cluster.Databases.ShouldNotContainKey("pennino");
-        _cluster.Roles["pennino"].ShouldBeFalse();
-        File.ReadAllText(Path.Combine(_dataDir, "pg_hba.conf")).ShouldNotContain("pennino");
-        File.Exists(Path.Combine(Secrets("pennino"), SecretNames.ConnectionString)).ShouldBeFalse();
-        File.Exists(Path.Combine(_layout.Admin, AtriumPaths.AppKeysFolder, "pennino" + AtriumPaths.AppKeyExtension)).ShouldBeTrue();
+        retained.Database.ShouldBe("dictor_retained_20261219");
+        _cluster.Databases.ShouldContainKeyAndValue("dictor_retained_20261219", "dictor");
+        _cluster.Databases.ShouldNotContainKey("dictor");
+        _cluster.Roles["dictor"].ShouldBeFalse();
+        File.ReadAllText(Path.Combine(_dataDir, "pg_hba.conf")).ShouldNotContain("dictor");
+        File.Exists(Path.Combine(Secrets("dictor"), SecretNames.ConnectionString)).ShouldBeFalse();
+        File.Exists(Path.Combine(_layout.Admin, AtriumPaths.AppKeysFolder, "dictor" + AtriumPaths.AppKeyExtension)).ShouldBeTrue();
         _arp.Deleted.ShouldBeFalse();
         _services.Exists(AtriumNames.PostgresService).ShouldBeTrue();
     }
@@ -135,11 +135,11 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Retained_entries_do_not_count()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None);
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None);
 
-        await Unregister().RunAsync(AppId.Parse("regista"), deleteData: false, CancellationToken.None);
+        await Unregister().RunAsync(AppId.Parse("ratio"), deleteData: false, CancellationToken.None);
 
         var registry = _store.Read()!;
         registry.Removed.ShouldBeTrue();
@@ -152,9 +152,9 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Uninstall_last_app_removes_services_and_arp_keeps_data()
     {
-        await RegisterAsync("pennino");
+        await RegisterAsync("dictor");
 
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None);
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None);
 
         _services.Exists(AtriumNames.PostgresService).ShouldBeFalse();
         _arp.Deleted.ShouldBeTrue();
@@ -167,8 +167,8 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Remove_with_apps_exits_4_and_lists_them()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
 
         var failure = Should.Throw<AtriumToolException>(() => Remove().Run(deleteData: false));
 
@@ -181,78 +181,78 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Delete_data_drops_db_and_role()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
 
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: true, CancellationToken.None);
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: true, CancellationToken.None);
 
-        _cluster.Databases.ShouldNotContainKey("pennino");
-        _cluster.Roles.ShouldNotContainKey("pennino");
+        _cluster.Databases.ShouldNotContainKey("dictor");
+        _cluster.Roles.ShouldNotContainKey("dictor");
         var registry = _store.Read()!;
-        registry.Apps.ShouldHaveSingleItem().Id.ShouldBe("regista");
+        registry.Apps.ShouldHaveSingleItem().Id.ShouldBe("ratio");
         registry.Retained.ShouldBeEmpty();
-        File.ReadAllText(Path.Combine(_dataDir, "pg_hba.conf")).ShouldNotContain("pennino");
+        File.ReadAllText(Path.Combine(_dataDir, "pg_hba.conf")).ShouldNotContain("dictor");
     }
 
     [Test]
     public async Task Delete_data_on_retained_only_app_drops_them_and_clears_the_entries()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None);
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None);
 
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: true, CancellationToken.None);
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: true, CancellationToken.None);
 
-        _cluster.Databases.Keys.ShouldNotContain(name => name.StartsWith("pennino", StringComparison.Ordinal));
-        _cluster.Roles.ShouldNotContainKey("pennino");
+        _cluster.Databases.Keys.ShouldNotContain(name => name.StartsWith("dictor", StringComparison.Ordinal));
+        _cluster.Roles.ShouldNotContainKey("dictor");
         _store.Read()!.Retained.ShouldBeEmpty();
     }
 
     [Test]
     public async Task Unregister_then_register_reattaches_the_same_database_and_key()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
-        var key = File.ReadAllText(Path.Combine(Secrets("pennino"), SecretNames.BackupKey));
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None);
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
+        var key = File.ReadAllText(Path.Combine(Secrets("dictor"), SecretNames.BackupKey));
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None);
 
-        await RegisterAsync("pennino");
+        await RegisterAsync("dictor");
 
-        _cluster.Databases.ShouldContainKeyAndValue("pennino", "pennino");
-        _cluster.Databases.ShouldNotContainKey("pennino_retained_20261219");
-        _cluster.Roles["pennino"].ShouldBeTrue();
-        File.ReadAllText(Path.Combine(Secrets("pennino"), SecretNames.BackupKey)).ShouldBe(key);
-        File.Exists(Path.Combine(Secrets("pennino"), SecretNames.ConnectionString)).ShouldBeTrue();
+        _cluster.Databases.ShouldContainKeyAndValue("dictor", "dictor");
+        _cluster.Databases.ShouldNotContainKey("dictor_retained_20261219");
+        _cluster.Roles["dictor"].ShouldBeTrue();
+        File.ReadAllText(Path.Combine(Secrets("dictor"), SecretNames.BackupKey)).ShouldBe(key);
+        File.Exists(Path.Combine(Secrets("dictor"), SecretNames.ConnectionString)).ShouldBeTrue();
         _store.Read()!.Retained.ShouldBeEmpty();
     }
 
     [Test]
     public async Task Crash_before_the_rename_still_reattaches()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
         _cluster.Fail = sql => sql.Contains("RENAME TO", StringComparison.Ordinal);
 
-        await Should.ThrowAsync<InvalidOperationException>(() => Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None));
+        await Should.ThrowAsync<InvalidOperationException>(() => Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None));
         _store.Read()!.Retained.ShouldHaveSingleItem();
         _cluster.Fail = _ => false;
 
-        await RegisterAsync("pennino");
+        await RegisterAsync("dictor");
 
-        _cluster.Databases.ShouldContainKeyAndValue("pennino", "pennino");
-        _cluster.Roles["pennino"].ShouldBeTrue();
+        _cluster.Databases.ShouldContainKeyAndValue("dictor", "dictor");
+        _cluster.Roles["dictor"].ShouldBeTrue();
         _store.Read()!.Retained.ShouldBeEmpty();
     }
 
     [Test]
     public async Task Existing_retained_name_of_today_is_refused_before_any_change()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
-        _cluster.Databases["pennino_retained_20261219"] = "pennino";
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
+        _cluster.Databases["dictor_retained_20261219"] = "dictor";
         _admin.Statements.Clear();
 
-        await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None));
+        await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None));
 
         _admin.Statements.ShouldAllBe(sql => sql.StartsWith("SELECT", StringComparison.Ordinal));
         _store.Read()!.Apps.Count.ShouldBe(2);
@@ -261,9 +261,9 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Unknown_app_is_refused()
     {
-        await RegisterAsync("regista");
+        await RegisterAsync("ratio");
 
-        var failure = await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None));
+        var failure = await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None));
 
         failure.Code.ShouldBe(AtriumExitCode.Error);
     }
@@ -271,11 +271,11 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Registry_read_from_backup_is_refused()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
         File.WriteAllText(_layout.RegistryFile, "{ broken");
 
-        await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None));
+        await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None));
 
         _arp.Deleted.ShouldBeFalse();
     }
@@ -283,8 +283,8 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Remove_delete_data_is_refused_while_retained_databases_remain()
     {
-        await RegisterAsync("pennino");
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None);
+        await RegisterAsync("dictor");
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None);
 
         Should.Throw<AtriumToolException>(() => Remove().Run(deleteData: true));
 
@@ -318,23 +318,23 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Keep_data_ends_the_sessions_of_the_app_database()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
 
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None);
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None);
 
-        _admin.Statements.ShouldContain(sql => sql.Contains("pg_terminate_backend", StringComparison.Ordinal) && sql.Contains("'pennino'", StringComparison.Ordinal));
+        _admin.Statements.ShouldContain(sql => sql.Contains("pg_terminate_backend", StringComparison.Ordinal) && sql.Contains("'dictor'", StringComparison.Ordinal));
     }
 
     [Test]
     public async Task Delete_data_of_the_last_app_deletes_its_connection_string_and_removes_atrium_keeping_the_cluster()
     {
-        await RegisterAsync("pennino");
+        await RegisterAsync("dictor");
 
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: true, CancellationToken.None);
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: true, CancellationToken.None);
 
-        File.Exists(Path.Combine(Secrets("pennino"), SecretNames.ConnectionString)).ShouldBeFalse();
-        _cluster.Databases.ShouldNotContainKey("pennino");
+        File.Exists(Path.Combine(Secrets("dictor"), SecretNames.ConnectionString)).ShouldBeFalse();
+        _cluster.Databases.ShouldNotContainKey("dictor");
         _arp.Deleted.ShouldBeTrue();
         Directory.Exists(_dataDir).ShouldBeTrue();
         _store.Read()!.Removed.ShouldBeTrue();
@@ -343,10 +343,10 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Unregister_after_removal_asks_for_ensure()
     {
-        await RegisterAsync("pennino");
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None);
+        await RegisterAsync("dictor");
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None);
 
-        var failure = await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("pennino"), deleteData: true, CancellationToken.None));
+        var failure = await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("dictor"), deleteData: true, CancellationToken.None));
 
         failure.Message.ShouldContain("atrium ensure");
     }
@@ -354,22 +354,22 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Bad_retained_name_is_refused_before_any_change()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
         var registry = _store.Read()!;
-        _store.Write(registry with { Retained = [new RetainedEntry("pennino", "regista", "pennino", Now)] });
+        _store.Write(registry with { Retained = [new RetainedEntry("dictor", "ratio", "dictor", Now)] });
         _admin.Statements.Clear();
 
-        await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("pennino"), deleteData: true, CancellationToken.None));
+        await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("dictor"), deleteData: true, CancellationToken.None));
 
         _admin.Statements.ShouldBeEmpty();
-        _cluster.Databases.ShouldContainKey("regista");
+        _cluster.Databases.ShouldContainKey("ratio");
     }
 
-    [TestCase("pennino_retained_20261219", true, "pennino")]
-    [TestCase("pennino", false, null)]
+    [TestCase("dictor_retained_20261219", true, "dictor")]
+    [TestCase("dictor", false, null)]
     [TestCase("_retained_20261219", false, null)]
-    [TestCase("pennino_retained_2026121x", false, null)]
+    [TestCase("dictor_retained_2026121x", false, null)]
     [TestCase("Bad-Name_retained_20261219", false, null)]
     public void Retained_name_gives_the_live_name(string retained, bool ok, string? live)
     {
@@ -383,32 +383,32 @@ public class UnregisterAppServiceTests
     [Test]
     public async Task Delete_data_after_a_crash_before_the_rename_drops_the_live_named_database()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
         _cluster.Fail = sql => sql.Contains("RENAME TO", StringComparison.Ordinal);
-        await Should.ThrowAsync<InvalidOperationException>(() => Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None));
+        await Should.ThrowAsync<InvalidOperationException>(() => Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None));
         _cluster.Fail = _ => false;
 
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: true, CancellationToken.None);
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: true, CancellationToken.None);
 
-        _cluster.Databases.ShouldNotContainKey("pennino");
-        _cluster.Roles.ShouldNotContainKey("pennino");
+        _cluster.Databases.ShouldNotContainKey("dictor");
+        _cluster.Roles.ShouldNotContainKey("dictor");
         _store.Read()!.Retained.ShouldBeEmpty();
     }
 
     [Test]
     public async Task Retained_entry_naming_another_apps_role_is_refused()
     {
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
         var registry = _store.Read()!;
-        _store.Write(registry with { Retained = [new RetainedEntry("pennino", "pennino_retained_20261201", "regista", Now)] });
+        _store.Write(registry with { Retained = [new RetainedEntry("dictor", "dictor_retained_20261201", "ratio", Now)] });
         _admin.Statements.Clear();
 
-        await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("pennino"), deleteData: true, CancellationToken.None));
+        await Should.ThrowAsync<AtriumToolException>(() => Unregister().RunAsync(AppId.Parse("dictor"), deleteData: true, CancellationToken.None));
 
         _admin.Statements.ShouldBeEmpty();
-        _cluster.Roles["regista"].ShouldBeTrue();
+        _cluster.Roles["ratio"].ShouldBeTrue();
     }
 
     [Test]
@@ -429,28 +429,28 @@ public class UnregisterAppServiceTests
     public async Task Unregister_drops_client_line_in_both_modes(bool deleteData)
     {
         InstallSpeech();
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
 
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData, CancellationToken.None);
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData, CancellationToken.None);
 
         var clients = new SpeechClientFile(_layout, _acl);
-        clients.Contains("pennino").ShouldBeFalse();
-        clients.Contains("regista").ShouldBeTrue();
+        clients.Contains("dictor").ShouldBeFalse();
+        clients.Contains("ratio").ShouldBeTrue();
     }
 
     [Test]
     public async Task Reattach_issues_new_client_key()
     {
         InstallSpeech();
-        await RegisterAsync("pennino");
-        await RegisterAsync("regista");
-        var before = File.ReadAllText(Path.Combine(Secrets("pennino"), SecretNames.SpeechApiKey));
-        await Unregister().RunAsync(AppId.Parse("pennino"), deleteData: false, CancellationToken.None);
+        await RegisterAsync("dictor");
+        await RegisterAsync("ratio");
+        var before = File.ReadAllText(Path.Combine(Secrets("dictor"), SecretNames.SpeechApiKey));
+        await Unregister().RunAsync(AppId.Parse("dictor"), deleteData: false, CancellationToken.None);
 
-        await RegisterAsync("pennino");
+        await RegisterAsync("dictor");
 
-        var after = File.ReadAllText(Path.Combine(Secrets("pennino"), SecretNames.SpeechApiKey));
+        var after = File.ReadAllText(Path.Combine(Secrets("dictor"), SecretNames.SpeechApiKey));
         after.ShouldNotBe(before);
         File.ReadAllText(new SpeechClientFile(_layout, _acl).Path).ShouldContain("pennino " + SpeechClientFile.Hash(after));
     }

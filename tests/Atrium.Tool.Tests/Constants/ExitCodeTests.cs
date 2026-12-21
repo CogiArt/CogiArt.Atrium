@@ -17,7 +17,7 @@ public class ExitCodeTests
     [TestCase(AtriumExitCode.LockTimeout, 3)]
     [TestCase(AtriumExitCode.AppsRegistered, 4)]
     [TestCase(AtriumExitCode.NewerAtrium, 5)]
-    [TestCase(AtriumExitCode.LegacyDistill, 6)]
+    [TestCase(AtriumExitCode.LegacyAuditus, 6)]
     [TestCase(AtriumExitCode.PortProblem, 7)]
     [TestCase(AtriumExitCode.Unhealthy, 8)]
     [TestCase(AtriumExitCode.RecoveryKeyMismatch, 9)]

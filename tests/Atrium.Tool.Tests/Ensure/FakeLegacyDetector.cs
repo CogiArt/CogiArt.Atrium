@@ -6,7 +6,7 @@ using Atrium.Tool.Postgres;
 
 namespace Atrium.Tool.Tests.Ensure;
 
-public sealed class FakeLegacyDetector(bool present) : ILegacyDistillDetector
+public sealed class FakeLegacyDetector(bool present) : ILegacyAuditusDetector
 {
     public int Calls { get; private set; }
 

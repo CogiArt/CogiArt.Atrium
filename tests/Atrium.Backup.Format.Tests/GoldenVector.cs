@@ -6,7 +6,7 @@ namespace Atrium.Backup.Format.Tests;
 
 /// <summary>
 /// The fixed keys and contents of the committed golden file tests/golden/golden-v1.atrbak. The keys are public test values with no
-/// meaning anywhere else; Klacks.Common reads the same file to prove its reader agrees with this one.
+/// meaning anywhere else; CogiArt.Common reads the same file to prove its reader agrees with this one.
 /// </summary>
 internal static class GoldenVector
 {

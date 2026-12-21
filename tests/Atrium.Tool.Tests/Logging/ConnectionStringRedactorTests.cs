@@ -19,7 +19,7 @@ public class ConnectionStringRedactorTests
 
         redacted.ShouldNotContain("s3");
         redacted.ShouldNotContain("cret");
-        redacted.ShouldContain("pennino");
+        redacted.ShouldContain("dictor");
         redacted.ShouldContain("5580");
     }
 

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "slots": {
+    "audio": [
+      "Distill"
+    ],
+    "writing": [
+      "Pennino"
+    ],
+    "orchestrator": [
+      "Regista"
+    ],
+    "shell": [
+      "Giano"
+    ]
+  },
+  "family": [
+    "Klacks"
+  ],
+  "identifiers": {
+    "audio": [
+      "ch.klacks-software.distill"
+    ],
+    "writing": [
+      "ch.klacks-software.pennino"
+    ],
+    "orchestrator": [
+      "ch.klacks-software.regista"
+    ],
+    "shell": [
+      "ch.klacks-software.giano"
+    ],
+    "common": [
+      "ch.klacks-software.common"
+    ],
+    "atrium": [
+      "ch.klacks-software.atrium"
+    ]
+  }
+}

@@ -26,7 +26,7 @@ public class WrapTests
         {
             DataKeyWrap.Wrap(WrapKinds.Machine, "machine-1", machine, dataKey),
             RecoveryWrap.Wrap(recovery.PublicKey, dataKey),
-            DataKeyWrap.Wrap(WrapKinds.App, "pennino", app, dataKey),
+            DataKeyWrap.Wrap(WrapKinds.App, "dictor", app, dataKey),
         };
         var body = Seal(SectionKey.Derive(dataKey, "dump"), "hello dump");
 
@@ -69,7 +69,7 @@ public class WrapTests
         using var recovery = RecoveryKeyPair.Generate();
         var sections = new[] { new SectionInfo("certificate", "certificate", 4, new string('0', 64)) };
         var machineAndRecovery = new KeyWraps([DataKeyWrap.Wrap(WrapKinds.Machine, "machine-1", NewKey(), certificateKey), RecoveryWrap.Wrap(recovery.PublicKey, certificateKey)]);
-        var withAppWrap = new KeyWraps([.. machineAndRecovery.Wraps, DataKeyWrap.Wrap(WrapKinds.App, "pennino", app, certificateKey)]);
+        var withAppWrap = new KeyWraps([.. machineAndRecovery.Wraps, DataKeyWrap.Wrap(WrapKinds.App, "dictor", app, certificateKey)]);
 
         HeaderJson.Parse(HeaderJson.Serialize(Header(machineAndRecovery, sections))).CertificateKey!.Wraps.ShouldNotContain(wrap => wrap.Kind == WrapKinds.App);
         Should.Throw<InvalidDataException>(() => HeaderJson.Parse(HeaderJson.Serialize(Header(machineAndRecovery, sections) with { CertificateKey = withAppWrap })));
@@ -171,7 +171,7 @@ public class WrapTests
     public void Header_json_round_trips_and_a_broken_header_is_an_invalid_file()
     {
         var header = new BackupHeader(
-            1, "pennino", null, DateTimeOffset.Parse("2026-12-19T02:30:00+01:00", System.Globalization.CultureInfo.InvariantCulture), "nightly", "19.0", "19.0", BackupFormatConstants.ChunkSizeBytes,
+            1, "dictor", null, DateTimeOffset.Parse("2026-12-19T02:30:00+01:00", System.Globalization.CultureInfo.InvariantCulture), "nightly", "19.0", "19.0", BackupFormatConstants.ChunkSizeBytes,
             new KeyWraps([new KeyWrap(WrapKinds.Machine, "machine-1", null, "AAAA")]), null, [new SectionInfo("dump", "data", 5, new string('0', 64))]);
 
         var json = HeaderJson.Serialize(header);
@@ -183,7 +183,7 @@ public class WrapTests
     }
 
     private static BackupHeader Header(KeyWraps dataKey, IReadOnlyList<SectionInfo> sections) => new(
-        1, "pennino", null, DateTimeOffset.UnixEpoch, "nightly", "19.0", "19.0", BackupFormatConstants.ChunkSizeBytes, dataKey,
+        1, "dictor", null, DateTimeOffset.UnixEpoch, "nightly", "19.0", "19.0", BackupFormatConstants.ChunkSizeBytes, dataKey,
         sections.Any(section => section.Key == "certificate") ? dataKey : null, sections);
 
     private static byte[] Seal(byte[] key, string text)

@@ -210,13 +210,13 @@ public class EnsureServiceTests
     }
 
     [Test]
-    public async Task Distill_hint_with_legacy_present_exits_6()
+    public async Task Auditus_hint_with_legacy_present_exits_6()
     {
         _legacy = new FakeLegacyDetector(present: true);
 
-        var failure = await Should.ThrowAsync<AtriumToolException>(() => Run(Payload("1.0.0"), appHint: "distill"));
+        var failure = await Should.ThrowAsync<AtriumToolException>(() => Run(Payload("1.0.0"), appHint: "auditus"));
 
-        failure.Code.ShouldBe(AtriumExitCode.LegacyDistill);
+        failure.Code.ShouldBe(AtriumExitCode.LegacyAuditus);
         File.Exists(_layout.RegistryFile).ShouldBeFalse();
         _services.Services.ShouldBeEmpty();
         Directory.Exists(_layout.ProgramRoot("1.0.0")).ShouldBeFalse();
@@ -227,16 +227,16 @@ public class EnsureServiceTests
     {
         _legacy = new FakeLegacyDetector(present: true);
 
-        (await Run(Payload("1.0.0"), appHint: "distill", allowLegacy: true)).ShouldBe(EnsureOutcome.Installed);
+        (await Run(Payload("1.0.0"), appHint: "auditus", allowLegacy: true)).ShouldBe(EnsureOutcome.Installed);
     }
 
     [Test]
-    public async Task Pennino_without_hint_never_runs_detector()
+    public async Task Dictor_without_hint_never_runs_detector()
     {
         _legacy = new FakeLegacyDetector(present: true);
 
         await Run(Payload("1.0.0"));
-        await Run(Payload("1.0.0"), appHint: "pennino");
+        await Run(Payload("1.0.0"), appHint: "dictor");
 
         _legacy.Calls.ShouldBe(0);
     }

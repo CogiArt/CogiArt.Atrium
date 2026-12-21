@@ -23,7 +23,7 @@ namespace Atrium.Tool.Tests.Backup;
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public class RecoveryKeyServiceTests
 {
-    private const string App = "pennino";
+    private const string App = "dictor";
     private static readonly byte[] Dump = Encoding.UTF8.GetBytes("PGDMP pretend custom format dump");
     private static readonly DateTimeOffset Now = new(2026, 12, 20, 2, 30, 0, TimeSpan.Zero);
 

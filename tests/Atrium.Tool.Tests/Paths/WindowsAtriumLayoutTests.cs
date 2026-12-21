@@ -20,7 +20,7 @@ public class WindowsAtriumLayoutTests
         layout.Root.ShouldBe(Data);
         layout.Admin.ShouldBe(Path.Combine(Data, "admin"));
         layout.PgData(19).ShouldBe(Path.Combine(Data, "pgdata", "19"));
-        layout.Backups(AppId.Parse("pennino")).ShouldBe(Path.Combine(Data, "backups", "pennino"));
+        layout.Backups(AppId.Parse("dictor")).ShouldBe(Path.Combine(Data, "backups", "dictor"));
         layout.Logs.ShouldBe(Path.Combine(Data, "logs"));
         layout.SttModels.ShouldBe(Path.Combine(Data, "stt-models"));
         layout.RegistryFile.ShouldBe(Path.Combine(Data, "atrium.json"));

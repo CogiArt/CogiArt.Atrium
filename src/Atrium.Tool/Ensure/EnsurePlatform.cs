@@ -22,7 +22,7 @@ public sealed record EnsurePlatform(
     IArpEntryWriter Arp,
     ITaskScheduler Tasks,
     IEventLogSource EventSource,
-    ILegacyDistillDetector LegacyDistill,
+    ILegacyAuditusDetector LegacyAuditus,
     IPortProbe PortProbe,
     Func<int, string?> PortOwner,
     ISpeechProbe SpeechProbe,

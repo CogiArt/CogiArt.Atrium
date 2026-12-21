@@ -48,7 +48,7 @@ public static class WindowsEnsureComposition
             new ArpEntryWriter(),
             new WindowsTaskScheduler(new ProcessRunner(Logger<ProcessRunner>(log)), Path.Combine(layout.Admin, "task-work")),
             new EventLogSource(),
-            new LegacyDistillDetector(services.Exists, Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)),
+            new LegacyAuditusDetector(services.Exists, Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)),
             new TcpPortProbe(),
             owner.Of,
             new HttpSpeechProbe(),

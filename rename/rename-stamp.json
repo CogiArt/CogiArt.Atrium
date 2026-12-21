@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "family": "CogiArt",
+  "slots": {
+    "audio": "Auditus",
+    "writing": "Dictor",
+    "orchestrator": "Ratio",
+    "shell": "Ianus",
+    "common": "Common",
+    "atrium": "Atrium"
+  },
+  "identifiers": {
+    "audio": "com.cogiart.auditus",
+    "writing": "com.cogiart.dictor",
+    "orchestrator": "com.cogiart.ratio",
+    "shell": "com.cogiart.ianus",
+    "common": "com.cogiart.common",
+    "atrium": "com.cogiart.atrium"
+  },
+  "identifierPrefix": "ch.klacks-software",
+  "legacyWords": [
+    "Distill",
+    "Pennino",
+    "Regista",
+    "Giano"
+  ],
+  "retired": [
+    "Auris",
+    "Oris",
+    "Aures",
+    "Oralis"
+  ]
+}

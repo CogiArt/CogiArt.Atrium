@@ -55,9 +55,9 @@ public class BackupRetentionTests
     [TestCase("pre-delete")]
     public void Pre_upgrade_and_pre_delete_of_the_last_24_hours_are_kept_even_with_a_newer_backup(string reason)
     {
-        var recent = new BackupFileName("pennino", Now.AddHours(-3), reason);
-        var newer = new BackupFileName("pennino", Now.AddHours(-1), "pre-restore");
-        var oldNightlyAfter = new BackupFileName("pennino", Now.AddHours(-2), "nightly");
+        var recent = new BackupFileName("dictor", Now.AddHours(-3), reason);
+        var newer = new BackupFileName("dictor", Now.AddHours(-1), "pre-restore");
+        var oldNightlyAfter = new BackupFileName("dictor", Now.AddHours(-2), "nightly");
 
         BackupRetention.Expired([recent, newer, oldNightlyAfter], Now, 0).ShouldNotContain(recent);
     }
@@ -75,14 +75,14 @@ public class BackupRetentionTests
     [Test]
     public void File_name_round_trips_and_a_foreign_name_does_not_parse()
     {
-        var name = new BackupFileName("pennino", new DateTimeOffset(2026, 12, 18, 2, 41, 7, TimeSpan.Zero), "pre-app-update");
+        var name = new BackupFileName("dictor", new DateTimeOffset(2026, 12, 18, 2, 41, 7, TimeSpan.Zero), "pre-app-update");
 
-        name.FileName.ShouldBe("pennino-20261218-024107-pre-app-update.atrbak");
+        name.FileName.ShouldBe("dictor-20261218-024107-pre-app-update.atrbak");
         BackupFileName.TryParse(name.FileName).ShouldBe(name);
-        BackupFileName.TryParse("pennino-20261218-024107-whatever.atrbak").ShouldBeNull();
-        BackupFileName.TryParse("../pennino-20261218-024107-nightly.atrbak").ShouldBeNull();
-        BackupFileName.TryParse("pennino-20261218-024107-nightly.atrbak.partial").ShouldBeNull();
+        BackupFileName.TryParse("dictor-20261218-024107-whatever.atrbak").ShouldBeNull();
+        BackupFileName.TryParse("../dictor-20261218-024107-nightly.atrbak").ShouldBeNull();
+        BackupFileName.TryParse("dictor-20261218-024107-nightly.atrbak.partial").ShouldBeNull();
     }
 
-    private static BackupFileName File(string reason, int daysAgo) => new("pennino", Now.AddDays(-daysAgo), reason);
+    private static BackupFileName File(string reason, int daysAgo) => new("dictor", Now.AddDays(-daysAgo), reason);
 }

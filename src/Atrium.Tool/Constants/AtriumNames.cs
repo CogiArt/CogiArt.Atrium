@@ -10,7 +10,7 @@ public static class AtriumNames
 {
     public const string ProductName = "Atrium";
     public const string Publisher = "Heribert Gasparoli";
-    public const string DistillAppId = "distill";
+    public const string AuditusAppId = "auditus";
     public const string WindowsX64Rid = "win-x64";
     public const string WindowsArm64Rid = "win-arm64";
     public const string NetworkServiceAccount = "NT AUTHORITY\\NetworkService";

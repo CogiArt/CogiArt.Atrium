@@ -24,7 +24,7 @@ namespace Atrium.Tool.Tests.Backup;
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public class BackupServiceTests
 {
-    private const string App = "pennino";
+    private const string App = "dictor";
     private static readonly byte[] Dump = Encoding.UTF8.GetBytes("PGDMP pretend custom format dump");
 
     private string _root = null!;
@@ -70,7 +70,7 @@ public class BackupServiceTests
         await Service().RunAsync(null, BackupReasons.Nightly, CancellationToken.None);
 
         var file = Directory.EnumerateFiles(_folder, "*.atrbak").Single();
-        Path.GetFileName(file).ShouldBe("pennino-20261220-023000-nightly.atrbak");
+        Path.GetFileName(file).ShouldBe("dictor-20261220-023000-nightly.atrbak");
         using var reader = AtrbakFileReader.Open(File.OpenRead(file));
         var machine = reader.Header.DataKey.Wraps.Single(wrap => wrap.Kind == WrapKinds.Machine);
         var keys = new[]
@@ -187,7 +187,7 @@ public class BackupServiceTests
         await Service().RunAsync(null, BackupReasons.Nightly, CancellationToken.None);
 
         File.Exists(Path.Combine(_folder, old.FileName)).ShouldBeFalse();
-        BackupIndexStore.Read(_folder, App).Backups.ShouldHaveSingleItem().File.ShouldBe("pennino-20261220-023000-nightly.atrbak");
+        BackupIndexStore.Read(_folder, App).Backups.ShouldHaveSingleItem().File.ShouldBe("dictor-20261220-023000-nightly.atrbak");
     }
 
     [Test]
@@ -198,7 +198,7 @@ public class BackupServiceTests
 
         await Service().RunAsync(null, BackupReasons.Nightly, CancellationToken.None);
 
-        BackupIndexStore.Read(_folder, App).Backups.Select(entry => entry.File).ShouldBe(["pennino-20261220-023000-nightly.atrbak"]);
+        BackupIndexStore.Read(_folder, App).Backups.Select(entry => entry.File).ShouldBe(["dictor-20261220-023000-nightly.atrbak"]);
     }
 
     [Test]

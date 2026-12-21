@@ -11,8 +11,8 @@ public class PgHbaWriterTests
     private static readonly HbaEntry[] Entries =
     [
         new("postgres", "atrium_admin"),
-        new("pennino", "pennino"),
-        new("pennino", "atrium_backup"),
+        new("dictor", "dictor"),
+        new("dictor", "atrium_backup"),
     ];
 
     [Test]
@@ -41,17 +41,17 @@ public class PgHbaWriterTests
         RuleLines(PgHbaWriter.Render([new("postgres", "atrium_admin"), new("postgres", "atrium_admin")])).Count.ShouldBe(1);
     }
 
-    [TestCase("all", "pennino")]
-    [TestCase("pennino", "all")]
-    [TestCase("sameuser", "pennino")]
-    [TestCase("samerole", "pennino")]
-    [TestCase("replication", "pennino")]
-    [TestCase("pennino", "+group")]
-    [TestCase("@file", "pennino")]
-    [TestCase("a b", "pennino")]
-    [TestCase("pennino\nhost", "pennino")]
-    [TestCase("Pennino", "pennino")]
-    [TestCase("", "pennino")]
+    [TestCase("all", "dictor")]
+    [TestCase("dictor", "all")]
+    [TestCase("sameuser", "dictor")]
+    [TestCase("samerole", "dictor")]
+    [TestCase("replication", "dictor")]
+    [TestCase("dictor", "+group")]
+    [TestCase("@file", "dictor")]
+    [TestCase("a b", "dictor")]
+    [TestCase("pennino\nhost", "dictor")]
+    [TestCase("Dictor", "dictor")]
+    [TestCase("", "dictor")]
     public void Keywords_and_unsafe_names_are_refused(string database, string role)
     {
         Should.Throw<ArgumentException>(() => new HbaEntry(database, role));

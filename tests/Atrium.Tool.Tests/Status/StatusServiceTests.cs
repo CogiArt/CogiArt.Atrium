@@ -137,7 +137,7 @@ public class StatusServiceTests
         table.ShouldContain("0.1.0");
         table.ShouldContain("5580");
         table.ShouldContain("healthy");
-        table.ShouldContain("pennino");
+        table.ShouldContain("dictor");
     }
 
     [Test]
@@ -186,7 +186,7 @@ public class StatusServiceTests
         Guid.Parse("6f9619ff-8b86-d011-b42d-00cf4fc964ff"),
         new PostgresSection(19, "19.0", 5580, @"C:\ProgramData\Atrium\pgdata\19", []),
         null,
-        [new AppEntry("pennino", null, "1.0.0", "pennino", "pennino", "Pennino", @"NT SERVICE\Pennino", "pennino", [], Now.AddDays(-3), "0.1.0")],
+        [new AppEntry("dictor", null, "1.0.0", "dictor", "dictor", "Dictor", @"NT SERVICE\Dictor", "dictor", [], Now.AddDays(-3), "0.1.0")],
         [],
         new BackupSection(@"C:\ProgramData\Atrium\backups", 14, new RecoveryKeyInfo(RecoveryKeyState.Missing)));
 }

@@ -2,7 +2,7 @@
 
 namespace Atrium.Tool.Legacy;
 
-public interface ILegacyDistillDetector
+public interface ILegacyAuditusDetector
 {
     bool IsPresent();
 }

@@ -20,7 +20,7 @@ public class ProductNameGuardTests
     }
 
     [TestCase("src/Atrium.Tool/Ports/KlacksPortProbe.cs", "public sealed class KlacksPortProbe;")]
-    [TestCase("src/Atrium.Tool/Ports/PortProbe.cs", "namespace Klacks.Atrium;")]
+    [TestCase("src/Atrium.Tool/Ports/PortProbe.cs", "namespace CogiArt.Atrium;")]
     [TestCase("src/Atrium.Tool/Ports/PortProbe.cs", "private const string Name = \"klacks-db\";")]
     public void Klacks_in_a_path_or_in_source_is_reported(string path, string content)
     {

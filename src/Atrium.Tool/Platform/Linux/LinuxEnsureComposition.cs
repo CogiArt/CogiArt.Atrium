@@ -26,7 +26,7 @@ public static class LinuxEnsureComposition
 
     public static int Run(EnsureOptions options, SecretRedactor redactor, TextWriter error)
     {
-        LegacyDistillGuard.Refuse(options, new LegacyDistillDetector(_ => false, string.Empty));
+        LegacyAuditusGuard.Refuse(options, new LegacyAuditusDetector(_ => false, string.Empty));
         using var host = LinuxHost.Open("atrium ensure", redactor, error);
         new LinuxEnsureService(
             host.Layout,

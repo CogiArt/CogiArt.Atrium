@@ -9,9 +9,9 @@ namespace Atrium.Tool.Tests.Backup;
 [TestFixture]
 public class SecondTargetCopierTests
 {
-    private const string App = "pennino";
-    private const string FileA = "pennino-20261220-023000-nightly.atrbak";
-    private const string FileB = "pennino-20261221-023000-nightly.atrbak";
+    private const string App = "dictor";
+    private const string FileA = "dictor-20261220-023000-nightly.atrbak";
+    private const string FileB = "dictor-20261221-023000-nightly.atrbak";
 
     private string _root = null!;
     private string _source = null!;
@@ -27,7 +27,7 @@ public class SecondTargetCopierTests
         _log = new TestLog();
         File.WriteAllText(Path.Combine(_source, FileA), "first");
         Directory.CreateDirectory(Path.Combine(_source, "app-made"));
-        File.WriteAllText(Path.Combine(_source, "app-made", "pennino-20261220-023000-app-made.atrbak"), "made by the app");
+        File.WriteAllText(Path.Combine(_source, "app-made", "dictor-20261220-023000-app-made.atrbak"), "made by the app");
         File.WriteAllText(Path.Combine(_source, "notes.txt"), "not a backup");
     }
 

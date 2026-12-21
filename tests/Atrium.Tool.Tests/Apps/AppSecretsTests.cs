@@ -15,20 +15,20 @@ public class AppSecretsTests
     [Test]
     public void Connection_string_contains_port_from_registry()
     {
-        var values = AppSecrets.BuildAndRegister(5583, new AppCredentials("pennino", DatabaseName.Parse("pennino"), "p;w'd=x"), Key, @"C:\ProgramData\Atrium\atrium.json", new SecretRedactor());
+        var values = AppSecrets.BuildAndRegister(5583, new AppCredentials("dictor", DatabaseName.Parse("dictor"), "p;w'd=x"), Key, @"C:\ProgramData\Atrium\atrium.json", new SecretRedactor());
 
         var connection = new NpgsqlConnectionStringBuilder(values[SecretNames.ConnectionString]);
         connection.Host.ShouldBe("127.0.0.1");
         connection.Port.ShouldBe(5583);
-        connection.Database.ShouldBe("pennino");
-        connection.Username.ShouldBe("pennino");
+        connection.Database.ShouldBe("dictor");
+        connection.Username.ShouldBe("dictor");
         connection.Password.ShouldBe("p;w'd=x");
     }
 
     [Test]
     public void Kept_password_leaves_the_connection_string_out_and_speech_values_wait_for_p3()
     {
-        var values = AppSecrets.BuildAndRegister(5583, new AppCredentials("pennino", DatabaseName.Parse("pennino"), null), Key, @"C:\ProgramData\Atrium\atrium.json", new SecretRedactor());
+        var values = AppSecrets.BuildAndRegister(5583, new AppCredentials("dictor", DatabaseName.Parse("dictor"), null), Key, @"C:\ProgramData\Atrium\atrium.json", new SecretRedactor());
 
         values.Keys.Order().ShouldBe([SecretNames.BackupKey, SecretNames.RegistryPath]);
         values[SecretNames.RegistryPath].ShouldBe(@"C:\ProgramData\Atrium\atrium.json");
@@ -39,7 +39,7 @@ public class AppSecretsTests
     {
         var redactor = new SecretRedactor();
 
-        var values = AppSecrets.BuildAndRegister(5583, new AppCredentials("pennino", DatabaseName.Parse("pennino"), null), Key, @"C:\x\atrium.json", redactor);
+        var values = AppSecrets.BuildAndRegister(5583, new AppCredentials("dictor", DatabaseName.Parse("dictor"), null), Key, @"C:\x\atrium.json", redactor);
 
         Convert.FromBase64String(values[SecretNames.BackupKey]).ShouldBe(Key);
         redactor.Redact("key " + values[SecretNames.BackupKey]).ShouldNotContain(values[SecretNames.BackupKey]);
@@ -50,7 +50,7 @@ public class AppSecretsTests
     {
         var redactor = new SecretRedactor();
 
-        var values = AppSecrets.BuildAndRegister(5583, new AppCredentials("pennino", DatabaseName.Parse("pennino"), "p;w'd=x"), Key, @"C:\x\atrium.json", redactor);
+        var values = AppSecrets.BuildAndRegister(5583, new AppCredentials("dictor", DatabaseName.Parse("dictor"), "p;w'd=x"), Key, @"C:\x\atrium.json", redactor);
 
         redactor.Redact("failed: " + values[SecretNames.ConnectionString]).ShouldNotContain("p;w'd=x");
         redactor.Redact("failed: " + values[SecretNames.ConnectionString]).ShouldNotContain(values[SecretNames.ConnectionString]);

@@ -11,7 +11,7 @@ public class PgIdentWriterTests
     [Test]
     public void Entries_are_rendered_sorted_into_the_atrium_map()
     {
-        var text = PgIdentWriter.Render([("root", "atrium_backup"), ("pennino", "pennino"), ("postgres", "postgres")]);
+        var text = PgIdentWriter.Render([("root", "atrium_backup"), ("dictor", "dictor"), ("postgres", "postgres")]);
 
         text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1).ShouldBe(["atrium pennino pennino", "atrium postgres postgres", "atrium root atrium_backup"]);
     }

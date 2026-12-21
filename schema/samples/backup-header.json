@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "app": "distill",
+  "app": "auditus",
   "instance": null,
   "createdAt": "2026-12-18T02:41:07+01:00",
   "reason": "nightly",
@@ -16,7 +16,7 @@
         "ephemeralPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEZXBoZW1lcmFsIHB1YmxpYyBrZXkgc2FtcGxl",
         "wrappedKey": "c2FtcGxlIHdyYXBwZWQga2V5IHJlY292ZXJ5"
       },
-      { "kind": "app", "keyId": "distill", "wrappedKey": "c2FtcGxlIHdyYXBwZWQga2V5IGFwcA==" }
+      { "kind": "app", "keyId": "auditus", "wrappedKey": "c2FtcGxlIHdyYXBwZWQga2V5IGFwcA==" }
     ]
   },
   "certificateKey": {

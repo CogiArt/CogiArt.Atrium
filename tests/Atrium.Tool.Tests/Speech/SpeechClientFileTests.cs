@@ -35,8 +35,8 @@ public class SpeechClientFileTests
     {
         var file = new SpeechClientFile(_layout, _acl);
 
-        file.Set("regista", B);
-        file.Set("distill", A);
+        file.Set("ratio", B);
+        file.Set("auditus", A);
 
         File.ReadAllText(file.Path).ShouldBe(SpeechServiceProvisioner.ClientsHeader + "distill " + A + "\nregista " + B + "\n");
         _acl.Calls.ShouldContain(call => call.Path == file.Path && call.Spec == SpeechServiceProvisioner.SpeechFolderAcl);
@@ -46,14 +46,14 @@ public class SpeechClientFileTests
     public void Set_replaces_and_remove_drops_one_app()
     {
         var file = new SpeechClientFile(_layout, _acl);
-        file.Set("distill", A);
-        file.Set("pennino", B);
+        file.Set("auditus", A);
+        file.Set("dictor", B);
 
-        file.Set("distill", C);
-        file.Remove("pennino");
+        file.Set("auditus", C);
+        file.Remove("dictor");
 
         File.ReadAllText(file.Path).ShouldBe(SpeechServiceProvisioner.ClientsHeader + "distill " + C + "\n");
-        file.Contains("pennino").ShouldBeFalse();
+        file.Contains("dictor").ShouldBeFalse();
     }
 
     [Test]
@@ -61,14 +61,14 @@ public class SpeechClientFileTests
     {
         var file = new SpeechClientFile(_layout, _acl);
 
-        file.Remove("distill");
+        file.Remove("auditus");
 
         File.Exists(file.Path).ShouldBeFalse();
     }
 
-    [TestCase("pennino_two")]
+    [TestCase("dictor_two")]
     [TestCase("a")]
-    [TestCase("Distill")]
+    [TestCase("Auditus")]
     public void Name_the_speech_service_would_refuse_is_never_written(string app)
     {
         SpeechClientFile.IsValidName(app).ShouldBeFalse();
@@ -87,21 +87,21 @@ public class SpeechClientFileTests
         var file = new SpeechClientFile(_layout, _acl);
         File.WriteAllText(file.Path, SpeechServiceProvisioner.ClientsHeader + "pennino xyz\n");
 
-        file.Contains("pennino").ShouldBeFalse();
-        file.Set("distill", A);
+        file.Contains("dictor").ShouldBeFalse();
+        file.Set("auditus", A);
 
         File.ReadAllText(file.Path).ShouldBe(SpeechServiceProvisioner.ClientsHeader + "distill " + A + "\n");
-        Should.Throw<ArgumentException>(() => file.Set("regista", "xyz"));
+        Should.Throw<ArgumentException>(() => file.Set("ratio", "xyz"));
     }
 
     [Test]
     public void Matches_compares_the_hash_of_the_key()
     {
         var file = new SpeechClientFile(_layout, _acl);
-        file.Set("distill", SpeechClientFile.Hash("key"));
+        file.Set("auditus", SpeechClientFile.Hash("key"));
 
-        file.Matches("distill", "key").ShouldBeTrue();
-        file.Matches("distill", "other").ShouldBeFalse();
-        file.Matches("pennino", "key").ShouldBeFalse();
+        file.Matches("auditus", "key").ShouldBeTrue();
+        file.Matches("auditus", "other").ShouldBeFalse();
+        file.Matches("dictor", "key").ShouldBeFalse();
     }
 }

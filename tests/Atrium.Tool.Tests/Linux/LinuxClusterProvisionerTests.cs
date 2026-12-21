@@ -104,10 +104,10 @@ public class LinuxClusterProvisionerTests
     {
         Provisioner().EnsureCluster(Install, 5581, "x");
 
-        Provisioner().WriteAccessFiles([("pennino-svc", "pennino", "pennino")]);
+        Provisioner().WriteAccessFiles([("dictor-svc", "dictor", "dictor")]);
 
         File.ReadAllText(Path.Combine(Provisioner().ConfigDir(19), "pg_hba.conf")).ShouldContain("local pennino pennino peer map=atrium");
-        File.ReadAllText(Path.Combine(Provisioner().ConfigDir(19), "pg_ident.conf")).ShouldContain("atrium pennino-svc pennino");
+        File.ReadAllText(Path.Combine(Provisioner().ConfigDir(19), "pg_ident.conf")).ShouldContain("atrium dictor-svc pennino");
     }
 
     private LinuxClusterProvisioner Provisioner() =>

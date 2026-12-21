@@ -51,7 +51,7 @@ public class SpeechModelTests
         _client = new FakeModelClient(() => _provisioning.IsHeld);
         _services = new FakeServiceManager();
         _listener = AtriumNames.SpeechService;
-        Save(("pennino", [Parakeet, Supertonic]), ("regista", [Parakeet]));
+        Save(("dictor", [Parakeet, Supertonic]), ("ratio", [Parakeet]));
     }
 
     [TearDown]
@@ -103,7 +103,7 @@ public class SpeechModelTests
 
         await Should.ThrowAsync<AtriumToolException>(() => Installer().EnsureInstalledAsync([Parakeet], CancellationToken.None));
 
-        _store.Read()!.Apps.Select(app => app.Id).ShouldBe(["pennino", "regista"]);
+        _store.Read()!.Apps.Select(app => app.Id).ShouldBe(["dictor", "ratio"]);
     }
 
     [Test]
@@ -119,7 +119,7 @@ public class SpeechModelTests
     public void Model_kept_while_another_app_needs_it()
     {
         MakeModel(Parakeet);
-        new ModelNeedsService(_provisioning, _store, NullLogger<ModelNeedsService>.Instance).Remove(AppId.Parse("pennino"), Parakeet);
+        new ModelNeedsService(_provisioning, _store, NullLogger<ModelNeedsService>.Instance).Remove(AppId.Parse("dictor"), Parakeet);
 
         Remover().RemoveUnneeded([Parakeet]);
 
@@ -136,7 +136,7 @@ public class SpeechModelTests
         _services.CreateOrUpdate(new Atrium.Tool.Platform.Windows.ServiceSpec(AtriumNames.SpeechService, null, null, "stt", "svc"));
         _services.Log.Clear();
         _services.OnStop = _ => Directory.Exists(ModelFolder(Supertonic)).ShouldBeTrue();
-        new ModelNeedsService(_provisioning, _store, NullLogger<ModelNeedsService>.Instance).Remove(AppId.Parse("pennino"), Supertonic);
+        new ModelNeedsService(_provisioning, _store, NullLogger<ModelNeedsService>.Instance).Remove(AppId.Parse("dictor"), Supertonic);
 
         Remover().RemoveUnneeded([Supertonic]);
 
@@ -154,7 +154,7 @@ public class SpeechModelTests
         var target = Directory.CreateDirectory(Path.Combine(_root, "elsewhere")).FullName;
         File.WriteAllText(Path.Combine(target, "keep.txt"), "x");
         Junction(Path.Combine(ModelFolder(Supertonic), "link"), target);
-        new ModelNeedsService(_provisioning, _store, NullLogger<ModelNeedsService>.Instance).Remove(AppId.Parse("pennino"), Supertonic);
+        new ModelNeedsService(_provisioning, _store, NullLogger<ModelNeedsService>.Instance).Remove(AppId.Parse("dictor"), Supertonic);
 
         Remover().RemoveUnneeded([Supertonic]);
 
@@ -167,13 +167,13 @@ public class SpeechModelTests
     {
         var needs = new ModelNeedsService(_provisioning, _store, NullLogger<ModelNeedsService>.Instance);
 
-        needs.Add(AppId.Parse("regista"), Supertonic);
-        needs.Add(AppId.Parse("regista"), Supertonic);
-        needs.Remove(AppId.Parse("pennino"), Parakeet);
+        needs.Add(AppId.Parse("ratio"), Supertonic);
+        needs.Add(AppId.Parse("ratio"), Supertonic);
+        needs.Remove(AppId.Parse("dictor"), Parakeet);
 
         var apps = _store.Read()!.Apps;
-        apps.Single(app => app.Id == "regista").Models.ShouldBe([Parakeet, Supertonic]);
-        apps.Single(app => app.Id == "pennino").Models.ShouldBe([Supertonic]);
+        apps.Single(app => app.Id == "ratio").Models.ShouldBe([Parakeet, Supertonic]);
+        apps.Single(app => app.Id == "dictor").Models.ShouldBe([Supertonic]);
     }
 
     [Test]
@@ -182,7 +182,7 @@ public class SpeechModelTests
         var needs = new ModelNeedsService(_provisioning, _store, NullLogger<ModelNeedsService>.Instance);
 
         Should.Throw<AtriumToolException>(() => needs.Add(AppId.Parse("ghost"), Parakeet)).Code.ShouldBe(AtriumExitCode.Error);
-        Should.Throw<AtriumToolException>(() => needs.Add(AppId.Parse("pennino"), "nope")).Code.ShouldBe(AtriumExitCode.Usage);
+        Should.Throw<AtriumToolException>(() => needs.Add(AppId.Parse("dictor"), "nope")).Code.ShouldBe(AtriumExitCode.Usage);
     }
 
     private static void Junction(string link, string target)

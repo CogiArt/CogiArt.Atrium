@@ -15,7 +15,7 @@ namespace Atrium.Tool.Tests.Apps;
 [TestFixture]
 public class DevProvisionServiceTests
 {
-    private const string SecretsId = "pennino-dev-1234";
+    private const string SecretsId = "dictor-dev-1234";
 
     private string _root = null!;
     private string _project = null!;
@@ -31,7 +31,7 @@ public class DevProvisionServiceTests
     public void SetUp()
     {
         _root = Directory.CreateTempSubdirectory().FullName;
-        _project = Path.Combine(_root, "Pennino.Api.csproj");
+        _project = Path.Combine(_root, "Dictor.Api.csproj");
         File.WriteAllText(_project, $"<Project Sdk=\"Microsoft.NET.Sdk.Web\"><PropertyGroup><UserSecretsId>{SecretsId}</UserSecretsId></PropertyGroup></Project>");
         _secretsRoot = Path.Combine(_root, "usersecrets");
         _cluster = new FakeCluster();
@@ -57,7 +57,7 @@ public class DevProvisionServiceTests
 
         await Service().RunAsync(Options("Host=localhost;Port=5434"), CancellationToken.None);
 
-        _cluster.Databases.ShouldContainKeyAndValue("pennino", "pennino");
+        _cluster.Databases.ShouldContainKeyAndValue("dictor", "dictor");
         _admin.Statements.ShouldNotContain(sql => sql.Contains("atrium_backup", StringComparison.Ordinal));
         var secrets = JsonNode.Parse(File.ReadAllText(Path.Combine(_secretsRoot, SecretsId, "secrets.json")))!;
         secrets["Other:Key"]!.GetValue<string>().ShouldBe("kept");
@@ -170,7 +170,7 @@ public class DevProvisionServiceTests
     [Test]
     public async Task Existing_role_not_created_by_dev_provision_is_refused_and_keeps_its_password()
     {
-        _cluster.Roles["pennino"] = true;
+        _cluster.Roles["dictor"] = true;
 
         var failure = await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options("Host=localhost;Port=5434"), CancellationToken.None));
 
@@ -182,7 +182,7 @@ public class DevProvisionServiceTests
     [Test]
     public async Task Existing_database_not_created_by_dev_provision_is_refused()
     {
-        _cluster.Databases["pennino"] = "postgres";
+        _cluster.Databases["dictor"] = "postgres";
 
         await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options("Host=localhost;Port=5434"), CancellationToken.None));
 
@@ -198,7 +198,7 @@ public class DevProvisionServiceTests
 
         await Service().RunAsync(Options("Host=localhost;Port=5434"), CancellationToken.None);
 
-        _cluster.Comments["pennino"].ShouldBe("atrium_dev_provision");
+        _cluster.Comments["dictor"].ShouldBe("atrium_dev_provision");
         File.ReadAllText(file).ShouldNotBe(first);
     }
 
@@ -211,7 +211,7 @@ public class DevProvisionServiceTests
         Directory.EnumerateDirectories(_root).Select(Path.GetFileName).ShouldBe(["usersecrets"]);
     }
 
-    private DevProvisionOptions Options(string target) => new(AppId.Parse("pennino"), target, _project);
+    private DevProvisionOptions Options(string target) => new(AppId.Parse("dictor"), target, _project);
 
     private DevProvisionService Service() => new(
         connection =>

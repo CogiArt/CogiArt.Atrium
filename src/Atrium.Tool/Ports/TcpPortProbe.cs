@@ -8,7 +8,7 @@ namespace Atrium.Tool.Ports;
 
 /// <summary>
 /// A port is free when no TCP listener on any address uses it and a listener on 127.0.0.1 can bind it, which also catches ports in
-/// Hyper-V or WSL excluded ranges (as Distill's Test-DistillPortFree).
+/// Hyper-V or WSL excluded ranges (as Auditus' Test-AuditusPortFree).
 /// </summary>
 public sealed class TcpPortProbe : IPortProbe
 {

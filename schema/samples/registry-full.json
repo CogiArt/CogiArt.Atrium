@@ -10,43 +10,43 @@
     "dataDir": "C:\\ProgramData\\Atrium\\pgdata\\19",
     "binDir": "C:\\Program Files\\Atrium\\versions\\1.0.0\\pgsql\\bin",
     "fallbackClusters": [],
-    "pendingMajor": { "major": 20, "appsBelow": ["distill"] }
+    "pendingMajor": { "major": 20, "appsBelow": ["auditus"] }
   },
   "stt": { "version": "1.2.0", "port": 5575, "url": "http://127.0.0.1:5575/" },
   "apps": [
     {
-      "id": "pennino",
+      "id": "dictor",
       "instance": null,
       "appVersion": "1.4.0",
-      "database": "pennino",
-      "role": "pennino",
-      "serviceName": "PenninoApi",
-      "serviceAccount": "NT SERVICE\\PenninoApi",
-      "sttClient": "pennino",
+      "database": "dictor",
+      "role": "dictor",
+      "serviceName": "DictorApi",
+      "serviceAccount": "NT SERVICE\\DictorApi",
+      "sttClient": "dictor",
       "models": ["parakeet-tdt-0.6b-v3-int8", "ribbon-1-int8"],
       "registeredAt": "2026-12-18T10:15:00+01:00",
       "atriumMinVersion": "1.0.0"
     },
     {
-      "id": "distill",
+      "id": "auditus",
       "instance": null,
       "appVersion": "2.1.3",
-      "database": "distill",
-      "role": "distill",
-      "serviceName": "DistillApi",
-      "serviceAccount": "NT SERVICE\\DistillApi",
-      "sttClient": "distill",
+      "database": "auditus",
+      "role": "auditus",
+      "serviceName": "AuditusApi",
+      "serviceAccount": "NT SERVICE\\AuditusApi",
+      "sttClient": "auditus",
       "models": ["parakeet-tdt-0.6b-v3-int8"],
       "registeredAt": "2026-12-18T11:00:00+01:00",
       "atriumMinVersion": "1.0.0",
-      "keyringDir": "C:\\ProgramData\\Distill\\keyring",
-      "keyringCertFile": "C:\\ProgramData\\Distill\\keyring\\keyring.pfx",
-      "keyringCertPasswordFile": "C:\\ProgramData\\Distill\\secrets\\keyring-password",
-      "credentialsDir": "C:\\ProgramData\\Distill\\secrets"
+      "keyringDir": "C:\\ProgramData\\Auditus\\keyring",
+      "keyringCertFile": "C:\\ProgramData\\Auditus\\keyring\\keyring.pfx",
+      "keyringCertPasswordFile": "C:\\ProgramData\\Auditus\\secrets\\keyring-password",
+      "credentialsDir": "C:\\ProgramData\\Auditus\\secrets"
     }
   ],
   "retained": [
-    { "app": "regista", "database": "regista_retained_20261218", "role": "regista", "since": "2026-12-18T12:00:00+01:00" }
+    { "app": "ratio", "database": "ratio_retained_20261218", "role": "ratio", "since": "2026-12-18T12:00:00+01:00" }
   ],
   "backup": {
     "targetDir": "C:\\ProgramData\\Atrium\\backups",

@@ -1,0 +1,1 @@
+{ "schema": 1, "keep": [ { "id": "licence-text", "reason": "verbatim GNU AGPL text of other parties, must not be edited", "paths": ["LICENSE"] } ] }

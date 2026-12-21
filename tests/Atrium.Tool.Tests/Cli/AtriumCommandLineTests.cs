@@ -29,10 +29,10 @@ public class AtriumCommandLineTests
     [Test]
     public void Ensure_passes_all_options()
     {
-        var code = Invoke("ensure", "--payload", "C:\\p", "--language", "1031", "--app-hint", "distill", "--allow-legacy-distill", "--relabel");
+        var code = Invoke("ensure", "--payload", "C:\\p", "--language", "1031", "--app-hint", "auditus", "--allow-legacy-auditus", "--relabel");
 
         code.ShouldBe(0);
-        _received.ShouldBe(new EnsureOptions("C:\\p", "1031", "distill", AllowLegacyDistill: true, Relabel: true));
+        _received.ShouldBe(new EnsureOptions("C:\\p", "1031", "auditus", AllowLegacyAuditus: true, Relabel: true));
     }
 
     [Test]
@@ -42,7 +42,7 @@ public class AtriumCommandLineTests
 
         _received!.PayloadDir.ShouldBe(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..")));
         _received.Language.ShouldBeNull();
-        _received.AllowLegacyDistill.ShouldBeFalse();
+        _received.AllowLegacyAuditus.ShouldBeFalse();
     }
 
     [TestCase]

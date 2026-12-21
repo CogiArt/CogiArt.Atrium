@@ -12,7 +12,7 @@ public class LinuxHbaWriterTests
     [Test]
     public void Apps_get_their_own_database_by_peer_and_everything_else_is_rejected()
     {
-        var lines = LinuxHbaWriter.Render([new HbaEntry("pennino", "pennino"), new HbaEntry("distill", "distill")], "postgres", "atrium_backup")
+        var lines = LinuxHbaWriter.Render([new HbaEntry("dictor", "dictor"), new HbaEntry("auditus", "auditus")], "postgres", "atrium_backup")
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1).ToList();
 
         lines.ShouldBe(

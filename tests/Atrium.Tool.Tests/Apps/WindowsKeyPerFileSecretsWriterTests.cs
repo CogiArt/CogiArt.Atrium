@@ -28,7 +28,7 @@ public class WindowsKeyPerFileSecretsWriterTests
         _root = Directory.CreateTempSubdirectory().FullName;
         _layout = new WindowsAtriumLayout(Path.Combine(_root, "data"), Path.Combine(_root, "program"));
         _acl = new FakeAclWriter();
-        _target = Path.Combine(_root, "pennino", "secrets");
+        _target = Path.Combine(_root, "dictor", "secrets");
         Directory.CreateDirectory(Path.GetDirectoryName(_target)!);
     }
 
@@ -113,7 +113,7 @@ public class WindowsKeyPerFileSecretsWriterTests
         var elsewhere = Directory.CreateDirectory(Path.Combine(_root, "elsewhere")).FullName;
         Junction(_target, elsewhere);
 
-        Should.Throw<AtriumToolException>(() => Writer().Validate(_target, AppId.Parse("pennino"), [])).Code.ShouldBe(AtriumExitCode.Error);
+        Should.Throw<AtriumToolException>(() => Writer().Validate(_target, AppId.Parse("dictor"), [])).Code.ShouldBe(AtriumExitCode.Error);
 
         Directory.GetFiles(elsewhere).ShouldBeEmpty();
         _acl.Calls.ShouldBeEmpty();
@@ -126,7 +126,7 @@ public class WindowsKeyPerFileSecretsWriterTests
         File.WriteAllText(Path.Combine(_target, "Logging__LogLevel__Default"), "planted");
         _acl.Loose = path => path == _target;
 
-        Should.Throw<AtriumToolException>(() => Writer().Validate(_target, AppId.Parse("pennino"), [])).Code.ShouldBe(AtriumExitCode.Error);
+        Should.Throw<AtriumToolException>(() => Writer().Validate(_target, AppId.Parse("dictor"), [])).Code.ShouldBe(AtriumExitCode.Error);
 
         Directory.GetFiles(_target).Select(Path.GetFileName).ShouldBe(["Logging__LogLevel__Default"]);
         _acl.Calls.ShouldBeEmpty();
@@ -134,19 +134,19 @@ public class WindowsKeyPerFileSecretsWriterTests
 
     [TestCase(@"regista\secrets")]
     [TestCase(@"regista\secrets\inner")]
-    [TestCase("regista")]
-    [TestCase(@"REGISTA\Secrets")]
+    [TestCase("ratio")]
+    [TestCase(@"RATIO\Secrets")]
     [TestCase(@"regista\keyring")]
     public void Folder_belonging_to_other_registered_app_exits_1(string relative)
     {
         var target = Path.Combine(_root, relative);
-        var regista = Entry("regista") with
+        var regista = Entry("ratio") with
         {
-            CredentialsDir = Path.Combine(_root, "regista", "secrets"),
-            KeyringDir = Path.Combine(_root, "regista", "keyring"),
+            CredentialsDir = Path.Combine(_root, "ratio", "secrets"),
+            KeyringDir = Path.Combine(_root, "ratio", "keyring"),
         };
 
-        Should.Throw<AtriumToolException>(() => Writer().Validate(target, AppId.Parse("pennino"), [regista])).Code.ShouldBe(AtriumExitCode.Error);
+        Should.Throw<AtriumToolException>(() => Writer().Validate(target, AppId.Parse("dictor"), [regista])).Code.ShouldBe(AtriumExitCode.Error);
 
         _acl.Calls.ShouldBeEmpty();
     }
@@ -159,7 +159,7 @@ public class WindowsKeyPerFileSecretsWriterTests
         File.WriteAllText(planted, "planted");
         _acl.Loose = path => path == planted;
 
-        Should.Throw<AtriumToolException>(() => Writer().Validate(_target, AppId.Parse("pennino"), []));
+        Should.Throw<AtriumToolException>(() => Writer().Validate(_target, AppId.Parse("dictor"), []));
         Should.Throw<AtriumToolException>(() => Writer().Write(_target, ServiceSid, Values()));
 
         _acl.Calls.ShouldBeEmpty();
@@ -168,7 +168,7 @@ public class WindowsKeyPerFileSecretsWriterTests
     [Test]
     public void Folder_planted_after_the_validation_is_refused_by_write()
     {
-        Writer().Validate(_target, AppId.Parse("pennino"), []);
+        Writer().Validate(_target, AppId.Parse("dictor"), []);
         Directory.CreateDirectory(_target);
         _acl.Loose = path => path == _target;
 
@@ -182,52 +182,52 @@ public class WindowsKeyPerFileSecretsWriterTests
     {
         _acl.ReplaceableParent = path => path == _target;
 
-        Should.Throw<AtriumToolException>(() => Writer().Validate(_target, AppId.Parse("pennino"), []));
+        Should.Throw<AtriumToolException>(() => Writer().Validate(_target, AppId.Parse("dictor"), []));
     }
 
     [Test]
     public void Existing_file_or_short_name_target_exits_1()
     {
-        File.WriteAllText(Path.Combine(_root, "pennino", "file"), "x");
+        File.WriteAllText(Path.Combine(_root, "dictor", "file"), "x");
 
-        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "pennino", "file"), AppId.Parse("pennino"), []));
-        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "PENNIN~1", "secrets"), AppId.Parse("pennino"), []));
-        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "pennino", "secrets:stream"), AppId.Parse("pennino"), []));
+        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "dictor", "file"), AppId.Parse("dictor"), []));
+        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "PENNIN~1", "secrets"), AppId.Parse("dictor"), []));
+        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "dictor", "secrets:stream"), AppId.Parse("dictor"), []));
     }
 
     [Test]
     public void Own_key_ring_folder_is_not_a_secrets_target()
     {
-        var pennino = Entry("pennino") with { KeyringDir = Path.Combine(_root, "pennino", "keyring") };
+        var pennino = Entry("dictor") with { KeyringDir = Path.Combine(_root, "dictor", "keyring") };
 
-        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "pennino", "keyring"), AppId.Parse("pennino"), [pennino]));
+        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "dictor", "keyring"), AppId.Parse("dictor"), [pennino]));
     }
 
     [Test]
     public void Folder_of_another_app_known_only_by_its_key_ring_password_file_exits_1()
     {
-        var distill = Entry("distill") with { KeyringCertPasswordFile = Path.Combine(_root, "distill", "secrets", "keyring-password") };
+        var distill = Entry("auditus") with { KeyringCertPasswordFile = Path.Combine(_root, "auditus", "secrets", "keyring-password") };
 
-        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "distill", "secrets"), AppId.Parse("pennino"), [distill]));
+        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, "auditus", "secrets"), AppId.Parse("dictor"), [distill]));
     }
 
-    [TestCase(@"data\pennino")]
+    [TestCase(@"data\dictor")]
     [TestCase(@"program\secrets")]
     [TestCase("data")]
     public void Folder_inside_atrium_own_folders_exits_1(string relative)
     {
-        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, relative), AppId.Parse("pennino"), []));
+        Should.Throw<AtriumToolException>(() => Writer().Validate(Path.Combine(_root, relative), AppId.Parse("dictor"), []));
     }
 
     [Test]
     public void Own_registered_folder_and_a_sibling_name_pass()
     {
-        var pennino = Entry("pennino") with { CredentialsDir = _target };
-        var regista = Entry("regista") with { CredentialsDir = Path.Combine(_root, "regista", "secrets") };
-        var sibling = Path.Combine(_root, "regista", "secrets-pennino");
+        var pennino = Entry("dictor") with { CredentialsDir = _target };
+        var regista = Entry("ratio") with { CredentialsDir = Path.Combine(_root, "ratio", "secrets") };
+        var sibling = Path.Combine(_root, "ratio", "secrets-dictor");
 
-        Should.NotThrow(() => Writer().Validate(_target, AppId.Parse("pennino"), [pennino, regista]));
-        Should.NotThrow(() => Writer().Validate(sibling, AppId.Parse("pennino"), [regista]));
+        Should.NotThrow(() => Writer().Validate(_target, AppId.Parse("dictor"), [pennino, regista]));
+        Should.NotThrow(() => Writer().Validate(sibling, AppId.Parse("dictor"), [regista]));
     }
 
     private static void Junction(string link, string target)

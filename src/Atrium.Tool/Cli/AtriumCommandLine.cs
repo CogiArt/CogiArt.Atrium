@@ -25,7 +25,7 @@ public static class AtriumCommandLine
         var payload = new Option<string>("--payload") { Description = "Bundled payload folder; the folder above the tool by default." };
         var language = new Option<string?>("--language") { Description = "Setup language (tag or LCID) for the service names." };
         var appHint = new Option<string?>("--app-hint") { Description = "App id of the calling setup." };
-        var allowLegacy = new Option<bool>("--allow-legacy-distill") { Description = "Install beside an old Distill structure." };
+        var allowLegacy = new Option<bool>("--allow-legacy-auditus") { Description = "Install beside an old Auditus structure." };
         var recoveryKey = new Option<string>("--recovery-key") { Description = "interactive: create the recovery key now; defer: later (default).", DefaultValueFactory = _ => RecoveryKeyDefer };
         recoveryKey.AcceptOnlyFromAmong(RecoveryKeyInteractive, RecoveryKeyDefer);
         var relabel = new Option<bool>("--relabel") { Description = "Set the service names to --language again." };
@@ -111,7 +111,7 @@ public static class AtriumCommandLine
                 error.WriteLine(parseError.Message);
             }
 
-            error.WriteLine("Usage: atrium ensure [--payload <folder>] [--language <tag|lcid>] [--app-hint <app>] [--allow-legacy-distill] [--relabel]");
+            error.WriteLine("Usage: atrium ensure [--payload <folder>] [--language <tag|lcid>] [--app-hint <app>] [--allow-legacy-auditus] [--relabel]");
             error.WriteLine("       atrium status [--public] [--json]");
             error.WriteLine("       " + RegisterAppCommand.Usage);
             error.WriteLine("       " + UnregisterAppCommand.Usage);

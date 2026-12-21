@@ -50,7 +50,7 @@ public class RegisterAppServiceTests
         _store = new RegistryStore(_layout.Root, _log.For<RegistryStore>());
         var empty = RegistryJson.Parse(File.ReadAllText(SchemaFiles.SamplePath(SchemaFiles.RegistryEmpty)));
         _store.Write(empty with { Postgres = empty.Postgres with { DataDir = dataDir } });
-        _secrets = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "pennino")).FullName, "secrets");
+        _secrets = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "dictor")).FullName, "secrets");
     }
 
     [TearDown]
@@ -70,10 +70,10 @@ public class RegisterAppServiceTests
         connection.ShouldContain("Port=5580");
         File.ReadAllText(Path.Combine(_secrets, SecretNames.RegistryPath)).ShouldBe(_layout.RegistryFile);
         var entry = _store.Read()!.Apps.ShouldHaveSingleItem();
-        entry.Id.ShouldBe("pennino");
+        entry.Id.ShouldBe("dictor");
         entry.CredentialsDir.ShouldBe(_secrets);
-        entry.ServiceAccount.ShouldBe(@"NT SERVICE\KlacksPennino");
-        File.ReadAllText(Path.Combine(_store.Read()!.Postgres.DataDir, "pg_hba.conf")).ShouldContain("pennino");
+        entry.ServiceAccount.ShouldBe(@"NT SERVICE\CogiArtDictor");
+        File.ReadAllText(Path.Combine(_store.Read()!.Postgres.DataDir, "pg_hba.conf")).ShouldContain("dictor");
     }
 
     [Test]
@@ -83,7 +83,7 @@ public class RegisterAppServiceTests
         var first = _store.Read()!.Apps.Single();
         var connection = File.ReadAllText(Path.Combine(_secrets, SecretNames.ConnectionString));
         _roles = 1;
-        _databases["pennino"] = "pennino";
+        _databases["dictor"] = "dictor";
         _admin.Statements.Clear();
 
         var credentials = await Service().RunAsync(Options() with { AppVersion = "1.1.0" }, CancellationToken.None);
@@ -113,7 +113,7 @@ public class RegisterAppServiceTests
         await Service().RunAsync(Options(), CancellationToken.None);
         File.Delete(Path.Combine(_secrets, SecretNames.ConnectionString));
         _roles = 1;
-        _databases["pennino"] = "pennino";
+        _databases["dictor"] = "dictor";
 
         var credentials = await Service().RunAsync(Options(), CancellationToken.None);
 
@@ -126,7 +126,7 @@ public class RegisterAppServiceTests
     {
         await Service().RunAsync(Options(), CancellationToken.None);
         _roles = 1;
-        _databases["pennino"] = "pennino";
+        _databases["dictor"] = "dictor";
         _admin.FailExecute = true;
 
         await Should.ThrowAsync<InvalidOperationException>(() => Service().RunAsync(Options() with { RotatePassword = true }, CancellationToken.None));
@@ -140,14 +140,14 @@ public class RegisterAppServiceTests
         await Service().RunAsync(Options(), CancellationToken.None);
         var key = File.ReadAllText(Path.Combine(_secrets, SecretNames.BackupKey));
         var registry = _store.Read()!;
-        _store.Write(registry with { Apps = [], Retained = [new RetainedEntry("pennino", "pennino_retained_20261201", "pennino", DateTimeOffset.UnixEpoch)] });
+        _store.Write(registry with { Apps = [], Retained = [new RetainedEntry("dictor", "dictor_retained_20261201", "dictor", DateTimeOffset.UnixEpoch)] });
         Directory.Delete(_secrets, true);
         _roles = 1;
-        _databases["pennino_retained_20261201"] = "pennino";
+        _databases["dictor_retained_20261201"] = "dictor";
 
         await Service().RunAsync(Options(), CancellationToken.None);
 
-        _admin.Statements.ShouldContain("ALTER DATABASE \"pennino_retained_20261201\" RENAME TO \"pennino\"");
+        _admin.Statements.ShouldContain("ALTER DATABASE \"dictor_retained_20261201\" RENAME TO \"pennino\"");
         File.ReadAllText(Path.Combine(_secrets, SecretNames.BackupKey)).ShouldBe(key);
         _store.Read()!.Retained.ShouldBeEmpty();
         _store.Read()!.Apps.ShouldHaveSingleItem();
@@ -157,9 +157,9 @@ public class RegisterAppServiceTests
     public async Task Retained_and_live_database_both_present_is_refused()
     {
         var registry = _store.Read()!;
-        _store.Write(registry with { Retained = [new RetainedEntry("pennino", "pennino_retained_20261201", "pennino", DateTimeOffset.UnixEpoch)] });
-        _databases["pennino_retained_20261201"] = "pennino";
-        _databases["pennino"] = "pennino";
+        _store.Write(registry with { Retained = [new RetainedEntry("dictor", "dictor_retained_20261201", "dictor", DateTimeOffset.UnixEpoch)] });
+        _databases["dictor_retained_20261201"] = "dictor";
+        _databases["dictor"] = "dictor";
 
         var failure = await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options(), CancellationToken.None));
 
@@ -171,13 +171,13 @@ public class RegisterAppServiceTests
     public async Task Refused_secrets_target_changes_nothing()
     {
         var registry = _store.Read()!;
-        var regista = new AppEntry("regista", null, "1.0.0", "regista", "regista", "KlacksRegista", ServiceSid, "regista", [], DateTimeOffset.UnixEpoch, "1.0.0", CredentialsDir: _secrets);
+        var regista = new AppEntry("ratio", null, "1.0.0", "ratio", "ratio", "CogiArtRatio", ServiceSid, "ratio", [], DateTimeOffset.UnixEpoch, "1.0.0", CredentialsDir: _secrets);
         _store.Write(registry with { Apps = [regista] });
 
         await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options(), CancellationToken.None));
 
         _admin.Statements.ShouldBeEmpty();
-        _store.Read()!.Apps.ShouldHaveSingleItem().Id.ShouldBe("regista");
+        _store.Read()!.Apps.ShouldHaveSingleItem().Id.ShouldBe("ratio");
     }
 
     [Test]
@@ -205,7 +205,7 @@ public class RegisterAppServiceTests
     {
         await Service().RunAsync(Options(), CancellationToken.None);
         _roles = 1;
-        _databases["pennino"] = "pennino";
+        _databases["dictor"] = "dictor";
 
         await Service().RunAsync(Options() with { Models = null }, CancellationToken.None);
 
@@ -226,19 +226,19 @@ public class RegisterAppServiceTests
         await Service().RunAsync(Options(), CancellationToken.None);
         _admin.Statements.Clear();
 
-        var failure = await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options() with { Database = DatabaseName.Parse("pennino_two") }, CancellationToken.None));
+        var failure = await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options() with { Database = DatabaseName.Parse("dictor_two") }, CancellationToken.None));
 
         failure.Code.ShouldBe(AtriumExitCode.Error);
         _admin.Statements.ShouldBeEmpty();
     }
 
-    [TestCase("other_role", "pennino")]
-    [TestCase("pennino", "regista")]
+    [TestCase("other_role", "dictor")]
+    [TestCase("dictor", "ratio")]
     public async Task Retained_database_of_another_role_is_never_renamed(string retainedRole, string owner)
     {
         var registry = _store.Read()!;
-        _store.Write(registry with { Retained = [new RetainedEntry("pennino", "pennino_retained_20261201", retainedRole, DateTimeOffset.UnixEpoch)] });
-        _databases["pennino_retained_20261201"] = owner;
+        _store.Write(registry with { Retained = [new RetainedEntry("dictor", "dictor_retained_20261201", retainedRole, DateTimeOffset.UnixEpoch)] });
+        _databases["dictor_retained_20261201"] = owner;
 
         await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options(), CancellationToken.None));
 
@@ -249,9 +249,9 @@ public class RegisterAppServiceTests
     public async Task Retained_entry_whose_databases_are_both_gone_is_refused()
     {
         var registry = _store.Read()!;
-        _store.Write(registry with { Retained = [new RetainedEntry("pennino", "pennino_retained_20261201", "pennino", DateTimeOffset.UnixEpoch)] });
+        _store.Write(registry with { Retained = [new RetainedEntry("dictor", "dictor_retained_20261201", "dictor", DateTimeOffset.UnixEpoch)] });
 
-        await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options() with { Database = DatabaseName.Parse("pennino_two") }, CancellationToken.None));
+        await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options() with { Database = DatabaseName.Parse("dictor_two") }, CancellationToken.None));
 
         _admin.Statements.ShouldNotContain(sql => sql.StartsWith("CREATE", StringComparison.Ordinal));
     }
@@ -259,13 +259,13 @@ public class RegisterAppServiceTests
     [Test]
     public async Task Key_ring_folder_inside_the_secrets_folder_or_another_app_is_refused()
     {
-        var regista = new AppEntry("regista", null, "1.0.0", "regista", "regista", "KlacksRegista", ServiceSid, "regista", [], DateTimeOffset.UnixEpoch, "1.0.0",
-            CredentialsDir: Path.Combine(_root, "regista", "secrets"));
+        var regista = new AppEntry("ratio", null, "1.0.0", "ratio", "ratio", "CogiArtRatio", ServiceSid, "ratio", [], DateTimeOffset.UnixEpoch, "1.0.0",
+            CredentialsDir: Path.Combine(_root, "ratio", "secrets"));
         var registry = _store.Read()!;
         _store.Write(registry with { Apps = [regista] });
 
         await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options() with { KeyringDir = Path.Combine(_secrets, "keyring") }, CancellationToken.None));
-        await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options() with { KeyringDir = Path.Combine(_root, "regista", "secrets") }, CancellationToken.None));
+        await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options() with { KeyringDir = Path.Combine(_root, "ratio", "secrets") }, CancellationToken.None));
 
         _admin.Statements.ShouldBeEmpty();
     }
@@ -322,7 +322,7 @@ public class RegisterAppServiceTests
         await Service().RunAsync(Options(), CancellationToken.None);
         var key = File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey));
         _roles = 1;
-        _databases["pennino"] = "pennino";
+        _databases["dictor"] = "dictor";
 
         await Service().RunAsync(Options(), CancellationToken.None);
 
@@ -337,7 +337,7 @@ public class RegisterAppServiceTests
         var key = File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey));
         File.Delete(Path.Combine(_secrets, SecretNames.SpeechApiKey));
         _roles = 1;
-        _databases["pennino"] = "pennino";
+        _databases["dictor"] = "dictor";
 
         await Service().RunAsync(Options(), CancellationToken.None);
 
@@ -352,7 +352,7 @@ public class RegisterAppServiceTests
         InstallSpeech();
 
         var failure = await Should.ThrowAsync<AtriumToolException>(
-            () => Service().RunAsync(Options() with { App = AppId.Parse("pennino_two") }, CancellationToken.None));
+            () => Service().RunAsync(Options() with { App = AppId.Parse("dictor_two") }, CancellationToken.None));
 
         failure.Code.ShouldBe(AtriumExitCode.Usage);
         _store.Read()!.Apps.ShouldBeEmpty();
@@ -375,13 +375,13 @@ public class RegisterAppServiceTests
         await Service().RunAsync(Options(), CancellationToken.None);
         File.WriteAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey), "edited-by-hand");
         _roles = 1;
-        _databases["pennino"] = "pennino";
+        _databases["dictor"] = "dictor";
 
         await Service().RunAsync(Options(), CancellationToken.None);
 
         var fresh = File.ReadAllText(Path.Combine(_secrets, SecretNames.SpeechApiKey));
         fresh.ShouldNotBe("edited-by-hand");
-        new SpeechClientFile(_layout, _acl).Matches("pennino", fresh).ShouldBeTrue();
+        new SpeechClientFile(_layout, _acl).Matches("dictor", fresh).ShouldBeTrue();
     }
 
     private void InstallSpeech()
@@ -390,7 +390,7 @@ public class RegisterAppServiceTests
         _store.Write(_store.Read()! with { Stt = new SttSection("1.3.0", 5575, "http://127.0.0.1:5575/") });
     }
 
-    private RegisterAppOptions Options() => new(AppId.Parse("pennino"), @"NT SERVICE\KlacksPennino", "KlacksPennino", _secrets, ["parakeet-tdt-0.6b-v3-int8"]);
+    private RegisterAppOptions Options() => new(AppId.Parse("dictor"), @"NT SERVICE\CogiArtDictor", "CogiArtDictor", _secrets, ["parakeet-tdt-0.6b-v3-int8"]);
 
     private RegisterAppService Service() => Service(_ => ServiceSid);
 

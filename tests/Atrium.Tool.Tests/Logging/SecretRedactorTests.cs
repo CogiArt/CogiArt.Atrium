@@ -54,8 +54,8 @@ public class SecretRedactorTests
     [TestCase("Host=127.0.0.1;Password = 'hunter2';Database=pennino")]
     [TestCase("{\"password\":\"hunter2\",\"database\":\"pennino\"}")]
     [TestCase("app_password: hunter2")]
-    [TestCase("postgres://pennino:hunter2@127.0.0.1:5580/pennino")]
-    [TestCase("{'password': 'hunter2', 'database': 'pennino'}")]
+    [TestCase("postgres://dictor:hunter2@127.0.0.1:5580/dictor")]
+    [TestCase("{'password': 'hunter2', 'database': 'dictor'}")]
     [TestCase("{\"body\":\"{\\\"Password\\\":\\\"hunter2\\\"}\"}")]
     public void Password_in_free_text_is_masked_even_when_not_registered(string text)
     {
@@ -72,8 +72,8 @@ public class SecretRedactorTests
     [TestCase("p@ss/w:rd")]
     public void Uri_password_is_masked_up_to_the_last_at_before_the_host(string password)
     {
-        _redactor.Redact("postgres://pennino:" + password + "@127.0.0.1:5580/pennino")
-            .ShouldBe("postgres://pennino:" + SecretRedactor.Mask + "@127.0.0.1:5580/pennino");
+        _redactor.Redact("postgres://dictor:" + password + "@127.0.0.1:5580/dictor")
+            .ShouldBe("postgres://dictor:" + SecretRedactor.Mask + "@127.0.0.1:5580/dictor");
     }
 
     [TestCase("\"a.b\"")]

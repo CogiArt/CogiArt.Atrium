@@ -20,8 +20,8 @@ Blocking for a release that apps can consume:
 2. **Release workflow** `release.yml` exists: tag `vX.Y.Z` (refused unless newer than every earlier tag) builds the four payloads (win-x64, win-arm64, linux-x64, linux-arm64) and opens a DRAFT pre-release; `workflow_dispatch` with a version is a dry run (run 50578992402 green on all four payloads). The draft-release job itself has never run (needs a tag).
 3. **P10.1/P10.2**: `installer/windows/Atrium.iss.inc` is proven by CI job `inno-silent` (windows-latest, elevated): a sample setup built from the real win-x64 payload installs with /VERYSILENT, registers the app, creates no recovery key, and its silent uninstaller unregisters it and keeps the data (retained entry). Found and fixed by it: the include ran before the payload was unpacked (now ssPostInstall), looked for the tool at an invented path (now read from the ARP entry), and register-app needs the parent of the secrets folder (created). Not proven: the interactive recovery-key prompt, the delete-data Yes path, models download, arm64 Windows; the owner steps for these are in `docs/owner-manual-tests.md`.
 4. **Linux arm64 run proof**: the linux-arm64 payload builds on a real arm64 runner, but `linux-install` runs x64 only. Windows arm64 has its elevated CI leg.
-5. **Owner-gated** (nothing here is mine to do): Hostinger manual Linux run (via PC 1); key helper window glance and the Uninstall click (PC 1, elevated); NuGet publish go; P7 push go (Klacks.Common main untouched until then); the v0.1.0 tag go; second backup copy on PC 2.
-6. **Signing** is outside this repo (shared signing package with Distill). Unsigned Windows payloads must not be called a release.
+5. **Owner-gated** (nothing here is mine to do): Hostinger manual Linux run (via PC 1); key helper window glance and the Uninstall click (PC 1, elevated); NuGet publish go; P7 push go (CogiArt.Common main untouched until then); the v0.1.0 tag go; second backup copy on PC 2.
+6. **Signing** is outside this repo (shared signing package with Auditus). Unsigned Windows payloads must not be called a release.
 
 Not blocking for v0.1.0 but promised in the spec:
 
@@ -30,12 +30,12 @@ Not blocking for v0.1.0 but promised in the spec:
   - 6.1b **built** (CI job `docker`, run 50609499704): the compose services really start: `atrium-postgres` (postgres:19, password from a secret file) becomes healthy and reports major 19; `atrium-speech` (pinned Klacks.Stt image) stays up with its admin key as a 0400 secret owned by uid 1654 (the image refuses a wider file). Nothing is published to the host (printed in the log, not asserted).
   - 6.1c **built** (CI run 50769882179): `atrium ensure` inside the image (`ATRIUM_DOCKER=1`) as the compose job `atrium-provision` (profile `provision`): TCP admin with the `atrium-admin` secret, backup role with its password in the admin volume, registry and `flock` lock in the registry volume; a second run repairs. CI runs it twice and checks registry, role and that the password is not in the registry. Not built there: speech registration, key ring, recovery key.
   - 6.1d-6.3 **designed, not built**: Docker `register-app` (password-based roles; key-per-file secrets written into the app's secrets volume; no systemd, no ACLs), then the one-shot jobs `atrium-provision` (+ register-app), `atrium-backup` (host timer) and `atrium-restore` (host path unit, no admin secret mounted), and a CI job that runs an app compose through them. None of this exists; the tool in the image only answers its usage text.
-- **P8 PostgreSQL major upgrade**, **P9 Distill move guide**: not started. Until P8 exists, a future PG major cannot be rolled out by Atrium.
-- **P7 Klacks.Common client**: owner decides on the push; nothing in Atrium depends on it, but no app can consume Atrium without it.
+- **P8 PostgreSQL major upgrade**, **P9 Auditus move guide**: not started. Until P8 exists, a future PG major cannot be rolled out by Atrium.
+- **P7 CogiArt.Common client**: owner decides on the push; nothing in Atrium depends on it, but no app can consume Atrium without it.
 
 ## Exit codes (tool)
 
-0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer Atrium kept, 6 old Distill structure, 7 port problem, 8 PostgreSQL or speech service unhealthy, 9 recovery key mismatch, 10 restore verification failed, 11 registered but models not installed, 12 status only: healthy but no recovery key yet, **13 installed Atrium older than the app's `--atrium-min-version`**.
+0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer Atrium kept, 6 old Auditus structure, 7 port problem, 8 PostgreSQL or speech service unhealthy, 9 recovery key mismatch, 10 restore verification failed, 11 registered but models not installed, 12 status only: healthy but no recovery key yet, **13 installed Atrium older than the app's `--atrium-min-version`**.
 
 ## Known gaps in what exists
 

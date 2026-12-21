@@ -10,7 +10,7 @@ public enum AtriumExitCode
     LockTimeout = 3,
     AppsRegistered = 4,
     NewerAtrium = 5,
-    LegacyDistill = 6,
+    LegacyAuditus = 6,
     PortProblem = 7,
     Unhealthy = 8,
     RecoveryKeyMismatch = 9,

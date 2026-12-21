@@ -3,17 +3,17 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build Atrium, the shared PostgreSQL + Klacks.Stt + nightly-backup base for Distill, Pennino and Regista, as the `atrium`
+**Goal:** Build Atrium, the shared PostgreSQL + Klacks.Stt + nightly-backup base for Auditus, Dictor and Ratio, as the `atrium`
 provisioning tool, the `Atrium.Backup.Format` package and thin per-platform installers, exactly as the FINAL spec describes.
 
-**Architecture:** One .NET 10 solution in Klacks.Atrium: a self-contained single-file CLI `atrium` (elevated provisioning, backup,
+**Architecture:** One .NET 10 solution in CogiArt.Atrium: a self-contained single-file CLI `atrium` (elevated provisioning, backup,
 restore, upgrade), a dependency-light library `Atrium.Backup.Format` (backup file reader/writer + crypto, consumed by the tool and
-by Klacks.Common), a tiny elevated Windows helper `atrium-keyhelper.exe`, platform scripts (Inno include, Linux `install.sh`,
+by CogiArt.Common), a tiny elevated Windows helper `atrium-keyhelper.exe`, platform scripts (Inno include, Linux `install.sh`,
 compose fragment) and pinned payloads. Apps never link the tool; they consume the registry file and the format package through
-Klacks.Common (`Klacks.Common.Api/Atrium/`).
+CogiArt.Common (`CogiArt.Common.Api/Atrium/`).
 
 **Tech Stack:** .NET 10 (SDK 10.0.404 on PC 2), C# latest, `System.CommandLine` 2.x, NUnit 4 + Shouldly + NSubstitute (same as
-Klacks.Common), `Npgsql` (tool only), crypto only from the .NET BCL (ECDH P-256, HKDF, AES-GCM; PC2-16), PostgreSQL 19 (EDB win-x64 zip,
+CogiArt.Common), `Npgsql` (tool only), crypto only from the .NET BCL (ECDH P-256, HKDF, AES-GCM; PC2-16), PostgreSQL 19 (EDB win-x64 zip,
 Klacks.Api arm64 engine release, PGDG on Linux), Klacks.Stt ≥ 1.2.0, Inno Setup 6 (apps' setups), systemd, Docker compose.
 
 **Spec:** `docs/specs/2026-12-18-atrium-design.md` (FINAL, owner-approved 2026-12-18; base `0976ad9` + keyhelper URL conditions
@@ -39,7 +39,7 @@ Every task implicitly includes these. Values are copied from the spec.
   task `\Atrium\Nightly backup`, units `atrium-backup.timer`/`.service`, `atrium-restore@<app>.path`.
 - Ports: `AtriumPostgres` first **5580**, search **50** (5580-5629), 127.0.0.1 only on Windows; `AtriumSpeech` first **5575**,
   search **5** (5575-5579), 127.0.0.1 only; reserved sign-in port **5574**; port recorded once, never re-searched.
-- Exit codes: 0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer registry/Atrium present, 6 old Distill
+- Exit codes: 0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer registry/Atrium present, 6 old Auditus
   structure detected, 7 port problem, 8 PostgreSQL or Stt unhealthy, 9 recovery key mismatch, 10 restore verification failed.
 - Lock: mutex `Global\Atrium.Provisioning` + `C:\ProgramData\Atrium\atrium.lock` (`FileShare.None`); Linux `flock`
   `/run/lock/atrium.lock`; wait **10 minutes**, then exit 3.
@@ -56,23 +56,23 @@ Every task implicitly includes these. Values are copied from the spec.
   group required. Keyhelper URL conditions (§8.10, owner 2026-12-18): no behaviour-changing parameters, show/create only after UAC,
   never writes the key to clipboard/file/log, second instance only focuses the first.
 - Stt: floor **1.3.0** (PC2-22), `Stt__IdleUnloadSeconds=300`, both models installed by every setup: `parakeet-tdt-0.6b-v3-int8` and
-  `ribbon-1-int8` (ids as in Klacks.Common `Speech/Settings/SpeechModelIds.cs`; spec §8.5 sample fixed 2026-12-18, PC2-21).
-- PG: major **19**, pins copied from Distill `deploy/windows/postgres.json` (EDB `postgresql-19.0-1-windows-x64-binaries.zip`
+  `ribbon-1-int8` (ids as in CogiArt.Common `Speech/Settings/SpeechModelIds.cs`; spec §8.5 sample fixed 2026-12-18, PC2-21).
+- PG: major **19**, pins copied from Auditus `deploy/windows/postgres.json` (EDB `postgresql-19.0-1-windows-x64-binaries.zip`
   sha256 `bc397f1e…01ff`; arm64 `klacks-postgres-19.0-win-arm64.zip` from Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2`
   sha256 `ea24e397…d4de`). Never downgrade PG, Stt or Atrium.
-- Never touch a cluster without `atrium-cluster.json` marker; never touch `KlacksPostgres`, `KlacksStt`, `KlacksDistill*`,
-  `KlacksPennino*`. Never log secrets; connection strings logged without password.
-- Git: work on `main` in Klacks.Atrium (no branches, no tags without owner go), small commits per task.
+- Never touch a cluster without `atrium-cluster.json` marker; never touch `KlacksPostgres`, `KlacksStt`, `CogiArtAuditus*`,
+  `CogiArtDictor*`. Never log secrets; connection strings logged without password.
+- Git: work on `main` in CogiArt.Atrium (no branches, no tags without owner go), small commits per task.
 
 ## Builder calls added by this plan
 
 | # | Call | Reason |
 |---|---|---|
 | PC2-16 | **Revised 2026-12-18: no BouncyCastle.** Recovery key = ECDH P-256 pair; wrap 2 = ephemeral ECDH P-256 (`System.Security.Cryptography.ECDiffieHellman`) + HKDF-SHA256 + AES-256-GCM, all from the BCL; `Atrium.Backup.Format` has no package reference | The .NET 10 BCL has no X25519 type; P-256 is portable in the BCL on Windows, Linux and arm64, so the spec's "no other dependencies" holds. Recorded in the spec's PC 2 table. |
-| PC2-17 | Klacks.Common consumes `Atrium.Backup.Format` as a `.nupkg` committed to a local feed folder in Klacks.Common (`packages/`, `nuget.config` source), exact version + SHA-512 pinned in `packages.lock.json`; the `.nupkg` comes from a green Atrium CI run on a named commit | Spec says "pinned package". GitHub Packages NuGet feeds require a token even for public packages [not verified, check before changing this call], which would burden Common's CI and outside builders; nuget.org publishing is an owner decision. A local feed needs no tag and no token. |
+| PC2-17 | CogiArt.Common consumes `Atrium.Backup.Format` as a `.nupkg` committed to a local feed folder in CogiArt.Common (`packages/`, `nuget.config` source), exact version + SHA-512 pinned in `packages.lock.json`; the `.nupkg` comes from a green Atrium CI run on a named commit | Spec says "pinned package". GitHub Packages NuGet feeds require a token even for public packages [not verified, check before changing this call], which would burden Common's CI and outside builders; nuget.org publishing is an owner decision. A local feed needs no tag and no token. |
 | PC2-18 | Keyhelper started while `recoveryKey.state = "confirmed"`: shows "A recovery key already exists (fingerprint …)" and the admin command `atrium rotate-recovery-key`, creates nothing | A web link must never rotate a key. **Decided 2026-12-18** (recorded in the spec's PC 2 table). |
 | PC2-21 | Model ids `parakeet-tdt-0.6b-v3-int8` and `ribbon-1-int8`; spec §8.5 sample fixed | 2026-12-18, recorded in the spec. |
-| PC2-19 | Test stack NUnit 4 + Shouldly + NSubstitute; solution file `Atrium.slnx`; central package versions | Same as Klacks.Common, so guards and habits carry over. |
+| PC2-19 | Test stack NUnit 4 + Shouldly + NSubstitute; solution file `Atrium.slnx`; central package versions | Same as CogiArt.Common, so guards and habits carry over. |
 | PC2-20 | Elevated integration tests are opt-in (`[Category("Elevated")]`, env `ATRIUM_IT=1`); default `dotnet test` runs only unit tests | PC 2 has little RAM; CI runs the elevated set on fresh runners. |
 | PC2-22 | Stt floor raised from 1.2.0 to **1.3.0** (tag `v1.3.0` = commit `ac5a352`); pin `1.3.0` in Task 3.1; Task 3.2 uses `Stt__ApiKeyFile`, no interim with the key in a child process environment | 2026-12-19: v1.3.0 brings `Stt:ApiKeyFile` and `GET /version` (checked in `SttOptions.cs` and `SttEndpoints.cs` at that commit), which removes the 3.2 blocker. |
 
@@ -104,7 +104,7 @@ Every task implicitly includes these. Values are copied from the spec.
 
 ## Review Focus
 
-1. `--app <id>` (and `--database`) becomes a DB name, role name, folder name and secrets file name: `"Pennino"`, `"a;drop"`,
+1. `--app <id>` (and `--database`) becomes a DB name, role name, folder name and secrets file name: `"Dictor"`, `"a;drop"`,
    `"..\\x"`, `"postgres"`, `"atrium_backup"`, `"template1"`, 64 chars → exit 2, nothing created. Owner: Task 1.6 (`AppId`).
 2. `atrium.json` truncated/corrupt after a power loss → read falls back to `atrium.json.bak` and logs a warning; both corrupt → exit 1,
    no write, message names both files. Owner: Task 1.2.
@@ -127,15 +127,15 @@ Every task implicitly includes these. Values are copied from the spec.
 | P4 | Backup format package, nightly task, tool restore, recovery key, keyhelper, rotation | W5, W6 | L (~3 wk) | backups + recovery |
 | P5 | Linux native (Debian/Ubuntu script, cluster `19/atrium`, peer auth, units) | W8 | M (~1 wk) | Linux parity |
 | P6 | Docker image + compose fragment + provision/backup/restore jobs | W9 | M (~1 wk) | Docker parity |
-| P7 | Klacks.Common runtime client + Speech Atrium mode + app-side restore (**Klacks.Common changes**) | W11, W7 | M+M (~2 wk) | apps consume Atrium |
+| P7 | CogiArt.Common runtime client + Speech Atrium mode + app-side restore (**CogiArt.Common changes**) | W11, W7 | M+M (~2 wk) | apps consume Atrium |
 | P8 | PG major upgrade + F1 release list + rehearsal | W12 | L (~1.5 wk) | future majors |
-| P9 | Manual Distill move guide + rehearsal on a copy + old-structure detector | W13 | M (~4 d) | Distill can move |
-| P10 | First consumer: Pennino (Atrium deliverables + PC 1 hand-off) | W14 | M (~1 wk, + PC 1 work) | first real app |
-| – | W10 CI matrix grows per phase (no separate phase); W15 signing is **outside** this plan (shared signing package with Distill P6) | W10, W15 | – | – |
+| P9 | Manual Auditus move guide + rehearsal on a copy + old-structure detector | W13 | M (~4 d) | Auditus can move |
+| P10 | First consumer: Dictor (Atrium deliverables + PC 1 hand-off) | W14 | M (~1 wk, + PC 1 work) | first real app |
+| – | W10 CI matrix grows per phase (no separate phase); W15 signing is **outside** this plan (shared signing package with Auditus P6) | W10, W15 | – | – |
 
 Order: P0 → P1 → P2 → (P3 ∥ P4 start: Task 4.1-4.3 need only P0) → P4 → (P5 ∥ P6 ∥ P7) → P8, P9, P10.
 P7's runtime-client tasks (W11) depend only on the schemas from Task 1.1 and can start right after P1 on another session;
-P7's app-side restore (W7) needs P4. P10 needs P2, P3, P4, P7 (and P5/P6 only for Pennino's non-Windows flavours).
+P7's app-side restore (W7) needs P4. P10 needs P2, P3, P4, P7 (and P5/P6 only for Dictor's non-Windows flavours).
 
 ## External dependencies
 
@@ -145,8 +145,8 @@ P7's app-side restore (W7) needs P4. P10 needs P2, P3, P4, P7 (and P5/P6 only fo
 | Klacks.Stt `GET /version` | Task 3.4 verification | Klacks.Stt change, PC 1 | **done** in `v1.3.0` (`VersionRoute` in `SttEndpoints.cs`, checked 2026-12-19) |
 | Klacks.Stt tag ≥ v1.3.0 | P3 | – | exists (`v1.3.0`, 2026-12-19) |
 | Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2` | P1 arm64 payload | – | exists; never delete (R5/O7) |
-| Klacks.Common `Atrium/` client, Speech Atrium mode, app-side restore | P7 | Klacks.Common, PC 2 builds lib | not started |
-| Pennino installer calls Atrium (Inno `#include`), Distill installer old-structure stop | P10, P9 | **PC 1** (app installers are PC 1's) | Pennino installer does not exist yet |
+| CogiArt.Common `Atrium/` client, Speech Atrium mode, app-side restore | P7 | CogiArt.Common, PC 2 builds lib | not started |
+| Dictor installer calls Atrium (Inno `#include`), Auditus installer old-structure stop | P10, P9 | **PC 1** (app installers are PC 1's) | Dictor installer does not exist yet |
 | Signing of `atrium.exe` / `atrium-keyhelper.exe` | release | shared signing package (W15) | open, outside this plan |
 
 ---
@@ -184,7 +184,7 @@ scripts/Save-AtriumPayload.ps1 (P1), scripts/dev/Reset-AtriumTestMachine.ps1 (P1
 no package references (PC2-16, BCL crypto only). `src/Atrium.Tool/Program.cs` = entry that returns exit 2 with usage text.
 
 - [ ] Step 1: `dotnet new` the projects, wire `Atrium.slnx`, central versions (NUnit 4.3.2, NUnit3TestAdapter 5.0.0,
-  Microsoft.NET.Test.Sdk 17.14.0, Shouldly 4.3.0, NSubstitute 5.3.0, NUnit.Analyzers 4.7.0 — same as Klacks.Common).
+  Microsoft.NET.Test.Sdk 17.14.0, Shouldly 4.3.0, NSubstitute 5.3.0, NUnit.Analyzers 4.7.0 — same as CogiArt.Common).
 - [ ] Step 2: Test `ProgramTests.No_arguments_returns_usage_exit_code`: `Program.Main([])` returns `2`.
 - [ ] Step 3: Run `dotnet test Atrium.slnx` → FAIL, implement, → PASS.
 - [ ] Step 4: Commit `chore: solution scaffolding`.
@@ -194,7 +194,7 @@ no package references (PC2-16, BCL crypto only). `src/Atrium.Tool/Program.cs` = 
 ### Task 0.2: Architecture guards — size S, tier U, [ARCH]
 
 **Files:** `tests/Atrium.Architecture.Tests/{RepositoryPaths,CopyrightHeaderGuardTests,CodeShapeRules,CodeShapeGuardTests,ProductNameGuardTests}.cs`
-— modelled on Klacks.Common `Klacks.Common.Api.Tests/Architecture/` (same regexes for top-level types and numeric literals).
+— modelled on CogiArt.Common `CogiArt.Common.Api.Tests/Architecture/` (same regexes for top-level types and numeric literals).
 
 - [ ] Step 1: Tests (each scans `src/**/*.cs`, excluding `obj/`, `bin/`):
   - `Every_source_file_starts_with_the_copyright_header` — line 1 byte-equal to the header, no BOM.
@@ -215,7 +215,7 @@ no package references (PC2-16, BCL crypto only). `src/Atrium.Tool/Program.cs` = 
 **Interfaces (produces):**
 ```csharp
 public enum AtriumExitCode { Ok = 0, Error = 1, Usage = 2, LockTimeout = 3, AppsRegistered = 4, NewerAtrium = 5,
-    LegacyDistill = 6, PortProblem = 7, Unhealthy = 8, RecoveryKeyMismatch = 9, RestoreVerificationFailed = 10 }
+    LegacyAuditus = 6, PortProblem = 7, Unhealthy = 8, RecoveryKeyMismatch = 9, RestoreVerificationFailed = 10 }
 public sealed class AtriumToolException(AtriumExitCode code, string message) : Exception(message) { public AtriumExitCode Code { get; } = code; }
 public static class AtriumDefaults { PostgresFirstPort = 5580; PostgresPortSearchWidth = 50; SpeechFirstPort = 5575;
     SpeechPortSearchWidth = 5; SignInReservedPort = 5574; LockWaitMinutes = 10; BackupRetentionDays = 14; NightlyStaleHours = 26;
@@ -340,7 +340,7 @@ public sealed class WindowsAtriumLayout : AtriumLayout  // Root=C:\ProgramData\A
 
 **Interfaces:** `int PortAllocator.Allocate(int first, int width, IPortProbe probe)` → first free, else `AtriumToolException(PortProblem)`;
 `int PortAllocator.Keep(int recorded, IPortProbe probe, Func<int,string?> ownerOf, string expectedService)` → recorded port, or exit 7
-naming the foreign listener (spec §8.3, PID → service name check as Distill's `Test-DistillPortFree`). `TcpPortProbe.IsFree`: no listener
+naming the foreign listener (spec §8.3, PID → service name check as Auditus' `Test-AuditusPortFree`). `TcpPortProbe.IsFree`: no listener
 on 127.0.0.1 **and** `TcpListener` can bind (covers Hyper-V excluded ranges).
 
 - [ ] Tests: `Allocates_first_free_port_in_window` (probe says 5580, 5581 busy → 5582); `Window_exhausted_exits_7`;
@@ -358,13 +358,13 @@ no reserved prefix; else `AtriumToolException(Usage)`. `DatabaseName.Parse` same
 and `_prerestore_<ts>` suffixes (so base max 30). All SQL built with `NpgsqlCommand` parameters where possible and
 quoted identifiers (`"` doubled) where not — never string interpolation of raw input.
 
-- [ ] Tests (Review Focus 1), `[TestCase]` each → exit 2: `"Pennino"`, `"a;drop"`, `"..\\x"`, `"a b"`, `""`, `"postgres"`,
-  `"atrium_backup"`, `"atriumx"`, `"pg_x"`, `"template1"`, 31-char id. Accepted: `"pennino"`, `"distill"`, `"distill_copy"`, `"regista"`.
+- [ ] Tests (Review Focus 1), `[TestCase]` each → exit 2: `"Dictor"`, `"a;drop"`, `"..\\x"`, `"a b"`, `""`, `"postgres"`,
+  `"atrium_backup"`, `"atriumx"`, `"pg_x"`, `"template1"`, 31-char id. Accepted: `"dictor"`, `"auditus"`, `"auditus_copy"`, `"ratio"`.
 - [ ] Commit `feat(apps): identifier validation`.
 
 ### Task 1.7: Pins + payload script — size M, tier U + manual, [ARCH]
 
-**Files:** `pins/postgres.json` (copy of Distill `deploy/windows/postgres.json`, `origin` text adapted, same urls/sha256/root),
+**Files:** `pins/postgres.json` (copy of Auditus `deploy/windows/postgres.json`, `origin` text adapted, same urls/sha256/root),
 `src/Atrium.Tool/Payload/{PostgresPins,PayloadManifest,PayloadVersion}.cs`, `scripts/Save-AtriumPayload.ps1 -Rid win-x64|win-arm64 -Out <dir>`
 (downloads PG zip, verifies sha256, extracts `root`, publishes the tool single-file, writes `payload.json` = {atriumVersion, rid, postgres
 {major, version, sha256}, stt {version} (P3), files[] with sha256}). Tests `Payload/PostgresPinsTests.cs`, `Payload/PayloadVersionTests.cs`.
@@ -380,7 +380,7 @@ quoted identifiers (`"` doubled) where not — never string interpolation of raw
 **Files:** `src/Atrium.Tool/Payload/PayloadVerifier.cs`; tests `Payload/PayloadVerifierTests.cs`.
 
 **Interfaces:** `PayloadManifest PayloadVerifier.Verify(string payloadDir, string expectedRid)` — every file's sha256 vs `payload.json`,
-RID match (PE machine type for `.exe/.dll` like Distill's `Assert-PeMachine.ps1`), no reparse points; throws exit 1.
+RID match (PE machine type for `.exe/.dll` like Auditus' `Assert-PeMachine.ps1`), no reparse points; throws exit 1.
 
 - [ ] Tests (Review Focus 3): `Hash_mismatch_exits_1`; `Missing_file_exits_1`; `Extra_unlisted_executable_exits_1`;
   `Wrong_rid_exits_1`; `Valid_payload_returns_manifest`.
@@ -419,19 +419,19 @@ Refuse (exit 1) any `pgdata\19` that exists without a marker carrying this `inst
 ### Task 1.10: `ensure` command (versions, ARP entry, display names, legacy detector) — size L, tier U+E, **[SEC]**
 
 **Files:** `src/Atrium.Tool/Cli/{CommandLineBuilder,EnsureCommand}.cs`, `src/Atrium.Tool/Ensure/{EnsureService,EnsureOptions,EnsureOutcome}.cs`,
-`src/Atrium.Tool/Platform/Windows/{ArpEntryWriter,EventLogSource}.cs`, `src/Atrium.Tool/Legacy/LegacyDistillDetector.cs`,
+`src/Atrium.Tool/Platform/Windows/{ArpEntryWriter,EventLogSource}.cs`, `src/Atrium.Tool/Legacy/LegacyAuditusDetector.cs`,
 `src/Atrium.Tool/Localization/{DisplayNameTable,DisplayNames}.cs`, `resources/display-names.json` (de, en, fr, it as §8.2a, embedded resource).
 
 **Interfaces:**
 ```csharp
-public sealed record EnsureOptions(string PayloadDir, string? Language, string? AppHint, bool AllowLegacyDistill);
+public sealed record EnsureOptions(string PayloadDir, string? Language, string? AppHint, bool AllowLegacyAuditus);
 public enum EnsureOutcome { Installed, Updated, Repaired, KeptNewer }
 public sealed class EnsureService { Task<EnsureOutcome> RunAsync(EnsureOptions options, CancellationToken ct); }
-public sealed class LegacyDistillDetector { bool IsPresent(); }  // KlacksDistillPostgres/KlacksDistillStt service or ProgramData\KlacksDistill (Linux: /etc/distill)
+public sealed class LegacyAuditusDetector { bool IsPresent(); }  // CogiArtAuditusPostgres/CogiArtAuditusStt service or ProgramData\CogiArtAuditus (Linux: /etc/auditus)
 public sealed class DisplayNameTable { DisplayNames For(string? languageTagOrLcid); }  // fallback en; Inno passes LCID or tag
 ```
 Flow: lock → verify payload (1.8) → read registry → compare version (newer: update; equal: repair; older: exit 0, stdout
-`kept newer Atrium <v>`, **no change**) → legacy detector only when `--app-hint distill` and not `--allow-legacy-distill` → exit 6 →
+`kept newer Atrium <v>`, **no change**) → legacy detector only when `--app-hint distill` and not `--allow-legacy-auditus` → exit 6 →
 copy program files to `versions\<v>` → cluster (1.9) → port (1.5) → `atrium_backup` role (`BYPASSRLS`, `pg_read_all_data`; P4
 uses it) → ARP `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Atrium` (`DisplayName "Atrium"`, `DisplayVersion`, `Publisher`
 as the apps, `NoModify=1`, `NoRepair=1`, `UninstallString "<path>\atrium.exe" remove`) → event source `Atrium` → registry write.
@@ -439,10 +439,10 @@ Display names set only at first install or when `--language` passed on a repair.
 
 - [ ] Tests U (with fakes for SCM, registry, ARP): `Older_payload_changes_nothing_and_exits_0_with_note`; `Equal_payload_repairs`;
   `Newer_payload_updates_and_keeps_port`; `Unknown_language_falls_back_to_en`; `Second_app_language_does_not_rename_services`;
-  `Distill_hint_with_legacy_present_exits_6`; `Allow_legacy_flag_suppresses_exit_6`; `Pennino_without_hint_never_runs_detector`;
+  `Auditus_hint_with_legacy_present_exits_6`; `Allow_legacy_flag_suppresses_exit_6`; `Dictor_without_hint_never_runs_detector`;
   `Removed_registry_with_marker_reuses_cluster`; `Display_names_table_has_de_en_fr_it_for_both_services`.
 - [ ] Tests E: `Ensure_writes_arp_entry_with_no_modify_no_repair`; `Ensure_sets_german_display_names_when_language_de`
-  ("Atrium Datenbank"); `Legacy_distill_leg_installs_beside` (dummy `KlacksDistillPostgres` service + `--allow-legacy-distill` → both run).
+  ("Atrium Datenbank"); `Legacy_auditus_leg_installs_beside` (dummy `CogiArtAuditusPostgres` service + `--allow-legacy-auditus` → both run).
 - [ ] Commit `feat(ensure): Windows ensure with ARP, display names, legacy detector`.
 
 ### Task 1.11: `status` / `status --public` — size S, tier U+E, [ARCH]
@@ -486,7 +486,7 @@ Idempotent: existing role → password reset only when `--rotate-password` (else
 - [ ] Tests E (spec §10): `App_A_cannot_connect_to_B_database` (Npgsql as A on B → `28000`/`42501`); `Public_has_no_connect`
   (`has_database_privilege('public', 'b', 'CONNECT') = false`); `Role_flags_are_restricted` (`pg_roles`);
   `App_role_runs_an_ef_style_migration` (agreed with PC 1 2026-12-19: as the app role only, create `__EFMigrationsHistory` in
-  `public`, a table with an identity column, `ALTER TABLE`, an index, and an `UPDATE`; Pennino's migrations use no extension, so none
+  `public`, a table with an identity column, `ALTER TABLE`, an index, and an `UPDATE`; Dictor's migrations use no extension, so none
   is created; an app that ever needs one makes `register-app` create it, since a NOSUPERUSER owner can only create trusted ones).
 - [ ] Commit `feat(apps): role and database provisioning`.
 
@@ -570,8 +570,8 @@ project path `--project <csproj>`; never touches `atrium.json`/admin folder. Not
 
 ### Task 2.7: Release versioning and the app pin contract (spec §8.11a) — size S, tier U, plan only now
 
-Decided 2026-12-19 (PC 1 asked for it before P10); implement before the first Atrium release / Pennino installer (P10), not now.
-- Version source: tag `vX.Y.Z` on Klacks.Atrium; CI passes it to `-p:Version` and `Save-AtriumPayload.ps1 -AtriumVersion`, like Stt
+Decided 2026-12-19 (PC 1 asked for it before P10); implement before the first Atrium release / Dictor installer (P10), not now.
+- Version source: tag `vX.Y.Z` on CogiArt.Atrium; CI passes it to `-p:Version` and `Save-AtriumPayload.ps1 -AtriumVersion`, like Stt
   and the Updater. Untagged builds keep `Directory.Build.props` (`0.1.0`) and write `"channel": "dev"` into payload.json; tag builds
   write `"channel": "release"`. A tag must be newer than every earlier tag (CI refuses otherwise).
 - Payload keeps `payload.json` in `versions\<v>\` so an installed copy can be checked against its own manifest.
@@ -586,7 +586,7 @@ Decided 2026-12-19 (PC 1 asked for it before P10); implement before the first At
 - Commit `feat(release): versioning from tags and the app pin`.
 
 **Done P2 (first useful cut):** On PC 2: `atrium ensure` + `atrium register-app --app pennino …` gives a working DB connection from the
-secrets folder; A/B isolation proven in CI x64 + arm64; uninstall/refcount sequence green. Hand-off note to PC 1: Pennino can start its
+secrets folder; A/B isolation proven in CI x64 + arm64; uninstall/refcount sequence green. Hand-off note to PC 1: Dictor can start its
 installer against P2 (DB only, no speech/backup yet).
 
 ---
@@ -605,8 +605,8 @@ Refine step first (signatures into this file). Tasks:
   (`POST /v1/models/{id}`; Parakeet ~488 MB, Ribbon ~508 MB, from GitHub / Hugging Face, SHA-256 pinned in Stt); **no delete
   endpoint, no archive version** (an incomplete folder counts as not installed and is replaced). `UseWindowsService` is built in.
 - 3.1: `pins/stt.json` `{version 1.3.0, commit ac5a352…}`; `Save-AtriumPayload.ps1` clones Klacks.Stt at `v<version>`, refuses a
-  tag that is not the pinned commit (as Distill), publishes `-r <rid> --self-contained true` (Atrium cannot assume a .NET runtime on
-  the PC; Distill's `--self-contained false` relies on its own installer), keeps only `appsettings.json`, payload folder `stt\`,
+  tag that is not the pinned commit (as Auditus), publishes `-r <rid> --self-contained true` (Atrium cannot assume a .NET runtime on
+  the PC; Auditus' `--self-contained false` relies on its own installer), keeps only `appsettings.json`, payload folder `stt\`,
   `payload.json` gets `stt {version, commit}` and every Stt file hashed. CI caches the Stt publish by commit + RID.
 - 3.2: own folder `speech\` (SYSTEM/Administrators full, `NT SERVICE\AtriumSpeech` read, inheritance off) holds `admin-token`
   (admin key, 32 random bytes Base64, SecretFile format) and `clients` (client key file); not the `admin\` folder, which the speech
@@ -636,7 +636,7 @@ Refine step first (signatures into this file). Tasks:
   unregister drops the line in both modes). Elevated: client key reads `/version`, gets 401 on the install route. The arm64 flake of
   ce8ea57 (version folder still in use after remove) did not recur in 5 runs of f7f0824.
 - **3.1 Stt payload** (S, U+manual, [ARCH]): `pins/stt-version` = `1.3.0`, `pins/stt-commit` = commit of tag `v1.3.0` (`ac5a352`); `Save-AtriumPayload.ps1`
-  builds Klacks.Stt at that commit for the RID (as Distill builds it) and records it in `payload.json`. Test `Stt_pin_is_at_least_floor`.
+  builds Klacks.Stt at that commit for the RID (as Auditus builds it) and records it in `payload.json`. Test `Stt_pin_is_at_least_floor`.
 - **3.2 Admin key + service** (M, U+E, **[SEC]**): admin key in `admin\stt-admin-key`, never in the service's registry environment.
   `Stt__ApiKeyFile` = `admin\stt-admin-key` (Klacks.Stt v1.3.0, PC2-22; the earlier interim is dropped). Service
   `AtriumSpeech`, virtual account `NT SERVICE\AtriumSpeech`, port 5575 (1.5), `Stt__IdleUnloadSeconds=300`, `Stt__ModelDirectory` =
@@ -687,7 +687,7 @@ first and the finished file is header + body (two passes, extra disk only while 
   key ring folder (data key), F3 certificate section (own data key, wraps 1+2 only, never 3). Recovery key text: 24 base32 groups incl.
   checksum group (alphabet RFC 4648 without padding; checksum = builder call in refine step). Tests: `Any_single_wrap_opens_body`,
   `App_key_cannot_open_certificate_section`, `Recovery_text_round_trip`, `Typo_in_recovery_text_fails_checksum_exit_9`.
-- **4.3 Golden vectors** (S, U, [ARCH]): `tests/golden/*.atrbak` with fixed keys, committed; tests read them (both here and later in Klacks.Common,
+- **4.3 Golden vectors** (S, U, [ARCH]): `tests/golden/*.atrbak` with fixed keys, committed; tests read them (both here and later in CogiArt.Common,
   P7). `Golden_vectors_decrypt_with_each_wrap`. Package build (`dotnet pack`) in CI as artifact (PC2-17; no publish without owner go).
 - **4.4 `atrium backup`** (L, U+E, **[SEC]**): `REPEATABLE READ` + `pg_export_snapshot()`, row counts in that transaction, `pg_dump -Fc
   --snapshot=<id>` as `atrium_backup` piped into the writer; large-object count vs `pg_largeobject_metadata`; `.partial` → rename;
@@ -736,8 +736,8 @@ first and the finished file is header + body (two passes, extra disk only while 
 - **5.2a** Gate from the Task 2.2 review: `FileModeProtector` stores app keys unencrypted; it may only be used once 5.2 enforces
   `/etc/atrium/admin` 0700 and the key files 0600 (test L `App_key_files_are_0600_in_a_0700_folder`).
 - **5.4** (S, L) CI job `linux` running the spec §10 cases (A/B, uninstall, backup/restore, new-machine restore).
-- **5.5** (S, L, **[SEC]**) Owner decision 2026-12-19: Pennino's server mode runs on the **same** Linux server as Distill (order: Distill moves
-  to Atrium first, owner-gated, then Pennino joins). Test L `Two_apps_with_key_rings_on_one_server`: register `distill` and `pennino`,
+- **5.5** (S, L, **[SEC]**) Owner decision 2026-12-19: Dictor's server mode runs on the **same** Linux server as Auditus (order: Auditus moves
+  to Atrium first, owner-gated, then Dictor joins). Test L `Two_apps_with_key_rings_on_one_server`: register `auditus` and `dictor`,
   each with its own OS user, key ring folder and certificate; each app reaches only its own DB (peer auth), cannot read the other's
   secrets env file, key ring or certificate; a backup of one contains only its own key ring section; unregistering one leaves the other
   running.
@@ -748,7 +748,7 @@ first and the finished file is header + body (two passes, extra disk only while 
   units via `systemctl`, `chown`/`chmod` for 5.2a, peer auth through `PgIdentWriter`) and a real Linux host to test the cluster steps (CI `ubuntu-latest`
   has `postgresql-common`, so most of it can run there). Needs from PC 1: nothing before that; the manual Hostinger run comes at the end.
 - **Owner-gated list (PC 1, 2026-12-19):** (a) key helper window glance and Uninstall click (PC 1, elevated); (b) NuGet publish go; (c) P7 push go
-  (no push to Klacks.Common main until the owner agrees; 7.1-7.3 may be prepared in a separate local clone only, additive, README + DevKnowledge entry
+  (no push to CogiArt.Common main until the owner agrees; 7.1-7.3 may be prepared in a separate local clone only, additive, README + DevKnowledge entry
   product `common`, reviewers, golden vectors from Atrium files); (d) the second backup copy on PC 2.
 - **Slice log P5:** `ISystemd`/`SystemdManager` (only `atrium-*` .service/.timer units, atomic unit write, systemctl through the process runner).
   Then `LinuxHbaWriter`/`LinuxPostgresConf` (peer through map `atrium`, reject rest incl. loopback TCP) and `LinuxClusterProvisioner` (`pg_createcluster 19 atrium
@@ -810,11 +810,11 @@ first and the finished file is header + body (two passes, extra disk only while 
   tests: isolation, backup, restore job **without** `atrium-admin` mounted (spec §10), registry volume read-only in the app.
 - **Done P6:** CI `docker` green.
 
-## P7 Klacks.Common runtime client (W11, W7; size M + M) — **Klacks.Common changes, not this repo**
+## P7 CogiArt.Common runtime client (W11, W7; size M + M) — **CogiArt.Common changes, not this repo**
 
-Listed here for ordering; executed in Klacks.Common (PC 2 builds the library), with its own plan refinement there.
+Listed here for ordering; executed in CogiArt.Common (PC 2 builds the library), with its own plan refinement there.
 
-- **7.1** (M, U in Common, [ARCH]) `Klacks.Common.Api/Atrium/AtriumRegistryReader` (discovery: PG address, Stt URL, health, backup state, `pendingMajor`,
+- **7.1** (M, U in Common, [ARCH]) `CogiArt.Common.Api/Atrium/AtriumRegistryReader` (discovery: PG address, Stt URL, health, backup state, `pendingMajor`,
   `recoveryKey.state`), DTOs, pinned copy of `schema/*.json` + samples, guard test `Atrium_schema_copy_matches_pinned_commit` (fails when
   the copy differs from the Atrium commit named in `Atrium/ATRIUM_PIN`). Depends on Task 1.1 only.
 - **7.2** (S, U in Common, [ARCH]) Speech in Atrium mode: no `InstallKey`, model list = installed models only, URL from registry (no 5095 default). Tests in Common.
@@ -840,21 +840,21 @@ Listed here for ordering; executed in Klacks.Common (PC 2 builds the library), w
 
 - **Done P8:** fault-injected rehearsal green on x64, arm64 and Linux; postponement path tested; `docs/release.md` merged.
 
-## P9 Manual Distill move (W13; size M)
+## P9 Manual Auditus move (W13; size M)
 
-- **9.1** (M, docs, [ARCH] for command correctness) `docs/guides/distill-move-to-atrium.md`: the eight steps of §8.15 as copy-paste commands for the native Ubuntu server, plus the
+- **9.1** (M, docs, [ARCH] for command correctness) `docs/guides/auditus-move-to-atrium.md`: the eight steps of §8.15 as copy-paste commands for the native Ubuntu server, plus the
   Windows test-machine variant; rollback section; "data written after switchover is lost" warning before step 5.
-- **9.2** (M, L via PC 1, **[SEC]**: live-like credentials and age identity) Rehearsal on a **copy** (never the live server): Hostinger runner via PC 1 with a Distill install from `server-setup.sh` and
+- **9.2** (M, L via PC 1, **[SEC]**: live-like credentials and age identity) Rehearsal on a **copy** (never the live server): Hostinger runner via PC 1 with a Auditus install from `server-setup.sh` and
   demo data; run all steps incl. rollback; record timings and row counts in the guide. PC 2 cannot run it.
-- **9.3** (S, PC 1) Distill setup stop on old structure: Distill installer calls `atrium ensure --app-hint distill` and maps exit 6 to the hint
-  page → **Distill change, PC 1**; this plan delivers only the detector (Task 1.10) and the guide link.
+- **9.3** (S, PC 1) Auditus setup stop on old structure: Auditus installer calls `atrium ensure --app-hint distill` and maps exit 6 to the hint
+  page → **Auditus change, PC 1**; this plan delivers only the detector (Task 1.10) and the guide link.
 
 - **Done P9:** guide rehearsed end to end incl. rollback on a copy (timings recorded); no live server touched.
 
-## P10 First consumer: Pennino (W14; size M + PC 1 work)
+## P10 First consumer: Dictor (W14; size M + PC 1 work)
 
-**Recommendation: Pennino first.** Its Windows installer does not exist yet (GAPS), so it is built against Atrium from day one instead
-of being rebuilt, and live Distill installations stay untouched until the move guide (P9) has been rehearsed. Distill second, Regista third.
+**Recommendation: Dictor first.** Its Windows installer does not exist yet (GAPS), so it is built against Atrium from day one instead
+of being rebuilt, and live Auditus installations stay untouched until the move guide (P9) has been rehearsed. Auditus second, Ratio third.
 
 - **10.1** (M, E+CI, **[SEC]**: recovery-key page, elevated Run lines) (Atrium) `installer/windows/Atrium.iss.inc`: Inno include with `[Files]` for the payload per RID, `[Run]` `atrium ensure
   --payload … --language {language} --recovery-key {interactive|defer}` then `register-app … --models parakeet-tdt-0.6b-v3-int8,ribbon-1-int8`,
@@ -862,9 +862,9 @@ of being rebuilt, and live Distill installations stay untouched until the move g
   "as sensitive as a master password"), exit-code → message mapping (3, 4, 5, 6, 7, 8). Test: a sample `.iss` in CI compiled with ISCC
   (`windows-latest`) + silent install/uninstall of a dummy app service.
 - **10.2** (S, CI) (Atrium) Release artifact `atrium-payload-<rid>.zip` + `Atrium.iss.inc` from CI (no tag without owner go).
-- **10.3** (M, PC 1) (PC 1, Pennino repo) Pennino installer `#include`s `Atrium.iss.inc`, service account `NT SERVICE\KlacksPennino`, reads
-  secrets key-per-file; Pennino uses Klacks.Common Atrium mode (P7). **Not done by PC 2**; hand-off note lists inputs.
-- **Done P10:** Pennino installs on a clean Windows x64 VM/CI runner, dictates through AtriumSpeech, nightly backup present, app-side
+- **10.3** (M, PC 1) (PC 1, Dictor repo) Dictor installer `#include`s `Atrium.iss.inc`, service account `NT SERVICE\CogiArtDictor`, reads
+  secrets key-per-file; Dictor uses CogiArt.Common Atrium mode (P7). **Not done by PC 2**; hand-off note lists inputs.
+- **Done P10:** Dictor installs on a clean Windows x64 VM/CI runner, dictates through AtriumSpeech, nightly backup present, app-side
   restore works, uninstall removes Atrium.
 
 ---
@@ -887,6 +887,6 @@ of being rebuilt, and live Distill installations stay untouched until the move g
 | §8.12 thin installers | 10.1, 5.1, 6.1 |
 | §8.13 coexistence, legacy detector, sign-in reservation | 1.9, 1.10, 0.3, 1.1 |
 | §8.14 dev command | 2.6 |
-| §8.15 Distill move | 9.1-9.3 |
+| §8.15 Auditus move | 9.1-9.3 |
 | §10 tests | named per task (E/A/L/D tiers) |
 | W15 signing | outside this plan |

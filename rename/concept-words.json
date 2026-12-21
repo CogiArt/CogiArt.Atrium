@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "slot": "audio",
+      "word": "Distill",
+      "note": "seed from the plan; complete in Step 5 with `rg -o 'Distill\\w*' | sort | uniq -c`, approved once. The product concept keeps the verb: only the product token is renamed.",
+      "identifiers": ["SourceProcessingMode.Distill"],
+      "identifierPatterns": [
+        "^Distill(Pipeline|Step|Outcome)\\w*$",
+        "^I?Message(Distiller)$",
+        "^DistilledNote$",
+        "^Distill(er|ed|ing|ation)\\w*$"
+      ],
+      "phrases": ["distill mode", "mode-distill", "distilled", "distilling", "distillation", "to distill"],
+      "linePatterns": []
+    },
+    {
+      "slot": "orchestrator",
+      "word": "Ratio",
+      "note": "Protects unrelated identifiers such as ratio, aspectRatio, compressionRatio when the product word Ratio is renamed again. Deviation from the plan seed: plain Ratio (the product type) is NOT protected, otherwise a pre-existing type Ratio could neither be reported as collision nor renamed.",
+      "identifiers": [],
+      "identifierPatterns": [
+        "^ratio$",
+        "^ratio[A-Z]\\w*$",
+        "^\\w*[a-z]Ratio$",
+        "^\\w*[a-z]Ratio[A-Z]\\w*$"
+      ],
+      "phrases": [],
+      "linePatterns": []
+    }
+  ]
+}

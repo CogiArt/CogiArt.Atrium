@@ -1,6 +1,6 @@
 # Atrium backups, restore, recovery key and second target (state 2026-12-19)
 
-Implemented in Klacks.Atrium (main, CI green): tasks 4.1-4.7, 4.6a, 4.9, and slice 1 of 4.8.
+Implemented in CogiArt.Atrium (main, CI green): tasks 4.1-4.7, 4.6a, 4.9, and slice 1 of 4.8.
 
 ## Backups
 - `atrium backup (--app <id> | --all) [--reason ...]` writes one encrypted `.atrbak` per app into `backups\<app>\`. Nightly task `\Atrium\Nightly backup` runs as SYSTEM at 02:30 plus up to 30 min random delay. Retention 14 days; the newest backup and a `pre-upgrade`/`pre-delete` backup of the last 24 h are never deleted; a failed run deletes nothing.

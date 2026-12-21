@@ -228,7 +228,7 @@ public class RegistryStoreTests
     }
 
     [TestCase("id", "..\\x")]
-    [TestCase("database", "Pennino")]
+    [TestCase("database", "Dictor")]
     [TestCase("role", "all")]
     [TestCase("sttClient", "a;b")]
     public void Registry_with_an_invalid_app_name_is_treated_as_corrupt(string property, string value)
