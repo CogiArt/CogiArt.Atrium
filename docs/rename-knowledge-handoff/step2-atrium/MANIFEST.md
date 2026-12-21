@@ -1,8 +1,8 @@
-# Knowledge hand-off for step 2 (Klacks.Atrium -> CogiArt.Atrium)
+# Knowledge hand-off for step 2 (family rename of Atrium)
 
 Prepared on PC 2 from super-repo origin/main 9bb76201; the super-repo and the DevKnowledge store were NOT touched. PC 1 copies the files over the entries and re-ingests (SourcePath unchanged: the folder atrium/ keeps its name; the file names carry no old name).
 
-Tool: scripts/rename apply in a scratch git repo with all slots (Distill, Pennino, Regista, Giano, Klacks.Atrium) plus a hand pass for the lower-case forms the tool does not see (app ids, commands, service names). Residue 0 (tool) and no old name case-insensitively (git grep). No ormerly line was added: the only entry that may name the old words is the mapping entry.
+Tool: scripts/rename apply in a scratch git repo with every slot of names.json plus a hand pass for the lower-case forms the tool does not see (app ids, commands, service names). Residue 0 (tool) and no old name case-insensitively (git grep). No ormerly line was added: the only entry that may name the old words is the mapping entry.
 
 | Entry (super-repo path) | SourcePath (old = new) | Changed lines |
 |---|---|---|
