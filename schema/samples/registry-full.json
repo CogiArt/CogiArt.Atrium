@@ -25,7 +25,8 @@
       "sttClient": "dictor",
       "models": ["parakeet-tdt-0.6b-v3-int8", "ribbon-1-int8"],
       "registeredAt": "2026-12-18T10:15:00+01:00",
-      "atriumMinVersion": "1.0.0"
+      "atriumMinVersion": "1.0.0",
+      "shell": { "origin": "http://127.0.0.1:5601/", "name": "Dictor", "roleKey": "dictor" }
     },
     {
       "id": "auditus",
@@ -42,7 +43,8 @@
       "keyringDir": "C:\\ProgramData\\Auditus\\keyring",
       "keyringCertFile": "C:\\ProgramData\\Auditus\\keyring\\keyring.pfx",
       "keyringCertPasswordFile": "C:\\ProgramData\\Auditus\\secrets\\keyring-password",
-      "credentialsDir": "C:\\ProgramData\\Auditus\\secrets"
+      "credentialsDir": "C:\\ProgramData\\Auditus\\secrets",
+      "shell": { "origin": "http://localhost:5602/" }
     }
   ],
   "retained": [

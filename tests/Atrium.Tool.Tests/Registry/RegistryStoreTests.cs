@@ -53,6 +53,41 @@ public class RegistryStoreTests
         _store.Read().ShouldBeEquivalentTo(sample);
     }
 
+    [Test]
+    public void Null_shell_is_omitted_from_the_written_json()
+    {
+        var sample = RegistryJson.Parse(File.ReadAllText(SchemaFiles.SamplePath(SchemaFiles.RegistryFull)));
+        sample = sample with { Apps = sample.Apps.Select(app => app with { Shell = null }).ToList() };
+
+        _store.Write(sample);
+
+        File.ReadAllText(MainFile).ShouldNotContain("shell");
+    }
+
+    [Test]
+    public void Entry_without_shell_reads_with_null_shell()
+    {
+        var node = JsonNode.Parse(File.ReadAllText(SchemaFiles.SamplePath(SchemaFiles.RegistryFull)))!;
+        node["apps"]![0]!.AsObject().Remove("shell");
+        File.WriteAllText(MainFile, node.ToJsonString());
+
+        var read = _store.Read()!;
+
+        read.Apps[0].Shell.ShouldBeNull();
+        read.Apps[1].Shell.ShouldNotBeNull();
+    }
+
+    [Test]
+    public void Shell_is_written_with_its_members()
+    {
+        _store.Write(RegistryJson.Parse(File.ReadAllText(SchemaFiles.SamplePath(SchemaFiles.RegistryFull))));
+
+        var app = JsonNode.Parse(File.ReadAllText(MainFile))!["apps"]![0]!["shell"]!;
+
+        app["origin"]!.GetValue<string>().ShouldBe("http://127.0.0.1:5601/");
+        app["name"]!.GetValue<string>().ShouldBe("Dictor");
+        app["roleKey"]!.GetValue<string>().ShouldBe("dictor");
+    }
     [TestCase(SchemaFiles.RegistryFull)]
     [TestCase(SchemaFiles.RegistryEmpty)]
     public void Written_file_validates_against_the_schema(string sampleName)
@@ -154,7 +189,7 @@ public class RegistryStoreTests
             || name == "keyringCertPasswordFile");
         names.ShouldAllBe(name => !name.Contains("secret", StringComparison.OrdinalIgnoreCase));
         names.Where(name => name.Contains("key", StringComparison.OrdinalIgnoreCase))
-            .ShouldBeSubsetOf(["publicKey", "recoveryKey", "keyringDir", "keyringCertFile", "keyringCertPasswordFile"]);
+            .ShouldBeSubsetOf(["publicKey", "recoveryKey", "keyringDir", "keyringCertFile", "keyringCertPasswordFile", "roleKey"]);
     }
 
     [TestCase("\"2\"")]

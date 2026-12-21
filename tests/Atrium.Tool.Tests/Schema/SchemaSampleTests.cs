@@ -75,6 +75,107 @@ public class SchemaSampleTests
         SchemaFiles.Evaluate(SchemaFiles.BackupHeader, header).IsValid.ShouldBeFalse();
     }
 
+    [TestCase("https://127.0.0.1:5601/")]
+    [TestCase("http://0.0.0.0:5601/")]
+    [TestCase("http://127.0.0.2:5601/")]
+    [TestCase("http://localhost.evil.com:5601/")]
+    [TestCase("http://127.0.0.1.evil.com:5601/")]
+    [TestCase("http://user@127.0.0.1:5601/")]
+    [TestCase("http://127.0.0.1/")]
+    [TestCase("http://127.0.0.1:80/")]
+    [TestCase("http://127.0.0.1:1023/")]
+    [TestCase("http://127.0.0.1:70000/")]
+    [TestCase("http://127.0.0.1:65536/")]
+    [TestCase("http://127.0.0.1:05601/")]
+    [TestCase("http://127.0.0.1:5601/app")]
+    [TestCase("http://127.0.0.1:5601/?x=1")]
+    [TestCase("http://127.0.0.1:5601/#top")]
+    [TestCase("http://127.0.0.1:5601")]
+    [TestCase("http://127.0.0.1:5601/\n")]
+    [TestCase("http://example.com:5601/")]
+    public void Shell_origin_that_is_not_a_loopback_origin_is_rejected(string origin)
+    {
+        var registry = SchemaFiles.Sample(SchemaFiles.RegistryFull);
+        registry["apps"]![0]!["shell"]!["origin"] = origin;
+
+        SchemaFiles.Evaluate(SchemaFiles.Registry, registry).IsValid.ShouldBeFalse(origin);
+    }
+
+    [TestCase("http://127.0.0.1:5601/")]
+    [TestCase("http://localhost:5601/")]
+    [TestCase("http://127.0.0.1:1024/")]
+    [TestCase("http://localhost:65535/")]
+    public void Shell_origin_that_is_a_loopback_origin_is_accepted(string origin)
+    {
+        var registry = SchemaFiles.Sample(SchemaFiles.RegistryFull);
+        registry["apps"]![0]!["shell"]!["origin"] = origin;
+
+        var result = SchemaFiles.Evaluate(SchemaFiles.Registry, registry);
+
+        result.IsValid.ShouldBeTrue(origin + Environment.NewLine + Describe(result));
+    }
+
+    [Test]
+    public void Shell_without_origin_is_rejected()
+    {
+        var registry = SchemaFiles.Sample(SchemaFiles.RegistryFull);
+        registry["apps"]![0]!["shell"]!.AsObject().Remove("origin");
+
+        SchemaFiles.Evaluate(SchemaFiles.Registry, registry).IsValid.ShouldBeFalse();
+    }
+
+    [Test]
+    public void Shell_with_unknown_member_is_rejected()
+    {
+        var registry = SchemaFiles.Sample(SchemaFiles.RegistryFull);
+        registry["apps"]![0]!["shell"]!["unexpected"] = true;
+
+        SchemaFiles.Evaluate(SchemaFiles.Registry, registry).IsValid.ShouldBeFalse();
+    }
+
+    [TestCase("")]
+    [TestCase("Dictor\nline")]
+    [TestCase("Dictor\n")]
+    public void Shell_name_that_is_empty_or_has_control_characters_is_rejected(string name)
+    {
+        var registry = SchemaFiles.Sample(SchemaFiles.RegistryFull);
+        registry["apps"]![0]!["shell"]!["name"] = name;
+
+        SchemaFiles.Evaluate(SchemaFiles.Registry, registry).IsValid.ShouldBeFalse();
+    }
+
+    [TestCase("Not An Id")]
+    [TestCase("")]
+    [TestCase("Dictor")]
+    public void Shell_role_key_that_is_not_an_identifier_is_rejected(string roleKey)
+    {
+        var registry = SchemaFiles.Sample(SchemaFiles.RegistryFull);
+        registry["apps"]![0]!["shell"]!["roleKey"] = roleKey;
+
+        SchemaFiles.Evaluate(SchemaFiles.Registry, registry).IsValid.ShouldBeFalse();
+    }
+
+    [Test]
+    public void App_without_shell_stays_valid()
+    {
+        var registry = SchemaFiles.Sample(SchemaFiles.RegistryFull);
+        registry["apps"]![0]!.AsObject().Remove("shell");
+
+        var result = SchemaFiles.Evaluate(SchemaFiles.Registry, registry);
+
+        result.IsValid.ShouldBeTrue(Describe(result));
+    }
+
+    [Test]
+    public void Shell_with_only_an_origin_is_valid()
+    {
+        var registry = SchemaFiles.Sample(SchemaFiles.RegistryFull);
+        registry["apps"]![1]!["shell"] = new JsonObject { ["origin"] = "http://localhost:5602/" };
+
+        var result = SchemaFiles.Evaluate(SchemaFiles.Registry, registry);
+
+        result.IsValid.ShouldBeTrue(Describe(result));
+    }
     [Test]
     public void Registry_sample_from_spec_section_8_5_validates()
     {

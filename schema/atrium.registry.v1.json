@@ -106,6 +106,16 @@
     "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
     "port": { "type": "integer", "minimum": 1024, "maximum": 65535 },
     "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,29}$" },
+    "shell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin"],
+      "properties": {
+        "origin": { "type": "string", "pattern": "^http://(127\\.0\\.0\\.1|localhost):(102[4-9]|10[3-9][0-9]|1[1-9][0-9]{2}|[2-9][0-9]{3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])/(?![\\s\\S])" },
+        "name": { "type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001F]+(?![\\s\\S])" },
+        "roleKey": { "$ref": "#/$defs/identifier" }
+      }
+    },
     "app": {
       "type": "object",
       "additionalProperties": false,
@@ -130,7 +140,8 @@
         "keyringDir": { "type": "string", "minLength": 1 },
         "keyringCertFile": { "type": "string", "minLength": 1 },
         "keyringCertPasswordFile": { "type": "string", "minLength": 1 },
-        "credentialsDir": { "type": "string", "minLength": 1 }
+        "credentialsDir": { "type": "string", "minLength": 1 },
+        "shell": { "$ref": "#/$defs/shell" }
       }
     }
   }
