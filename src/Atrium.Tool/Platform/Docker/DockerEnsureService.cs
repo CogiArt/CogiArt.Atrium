@@ -91,7 +91,7 @@ public sealed class DockerEnsureService(
     private AtriumRegistry Next(AtriumRegistry? previous, string postgresVersion)
     {
         var postgres = new PostgresSection(
-            AtriumDefaults.PostgresMajor, postgresVersion, postgresPort, string.Empty, previous?.Postgres.FallbackClusters ?? [], null, previous?.Postgres.PendingMajor);
+            AtriumDefaults.PostgresMajor, postgresVersion, postgresPort, DockerSettings.PostgresDataFolder, previous?.Postgres.FallbackClusters ?? [], null, previous?.Postgres.PendingMajor);
         var backup = previous?.Backup
             ?? new BackupSection(layout.BackupsRoot, AtriumDefaults.BackupRetentionDays, new RecoveryKeyInfo(RecoveryKeyState.Missing));
         return new AtriumRegistry(

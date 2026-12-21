@@ -18,6 +18,7 @@ public static class DockerSettings
     public const string RegistryRoot = "/atrium/registry";
     public const string AdminRoot = "/atrium/admin";
     public const string DataRoot = "/atrium/data";
+    public const string PostgresDataFolder = "/var/lib/postgresql";
     public const string LockFileName = "atrium.lock";
     public const string ServerVersionSql = "SHOW server_version";
 
