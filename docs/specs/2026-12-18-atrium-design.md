@@ -1,4 +1,4 @@
-# Atrium: shared base for Auditus, Dictor and Ratio (design)
+# Atrium: shared base for Auditus, Dictor, Ratio and Ianus (design)
 
 Date: 2026-12-18. Written on PC 2. **Status: FINAL (owner-approved 2026-12-18).** Design only: nothing was built, run or changed. Owner decisions of 2026-12-18 are
 binding (O1-O9 and F1-F4 answered, §7, §13); corrected after a builder check; everything marked "PC 2 call" is a builder-level choice made here and may be changed by the builder with written reasons.
@@ -14,7 +14,7 @@ binding (O1-O9 and F1-F4 answered, §7, §13); corrected after a builder check; 
 
 ## 0. Owner summary (plain, for 1:1 translation)
 
-1. Atrium is not an app, more like a DLL: it does nothing on its own, it lives only through Auditus, Dictor and Ratio.
+1. Atrium is not an app, more like a DLL: it does nothing on its own, it lives only through Auditus, Dictor, Ratio and Ianus.
    It brings one database server and one speech service per computer, plus a nightly backup task. No start icon; its only window is the recovery-key helper.
    Outwardly Atrium is one product with one name and one uninstall entry. Inside it runs two separate services, "Atrium Datenbank"
    and "Atrium Sprache" (names shown in the setup language). There is no supervising program.
@@ -42,7 +42,7 @@ from 5470, 100 ports, `D:AuditusInstallCommon.ps1:23-24` [read]) and `CogiArtAud
 PC cost RAM (one loaded speech model ~1.45 GiB, GAPS §3), triple the upgrade and backup work, and make every installer re-solve
 ports, ACLs and superuser handling. Atrium solves these once, in one place, on Windows, Linux and Docker alike (D1).
 
-**Atrium is not an app, more like a DLL: it does nothing on its own, it lives only through Auditus, Dictor and Ratio** (owner,
+**Atrium is not an app, more like a DLL: it does nothing on its own, it lives only through Auditus, Dictor, Ratio and Ianus** (owner,
 binding). Atrium therefore consists of exactly: the PostgreSQL service, the Stt service (model idle-unload), a nightly backup run as
 an OS scheduled task (Windows Task Scheduler as SYSTEM, systemd timer or cron, compose job), the provisioning tool run by installers,
 and the registry file. **No additional always-running Atrium service, no broker, no UI, no start-menu entry** (only the uninstall
@@ -50,7 +50,7 @@ entry in "Installed apps").
 
 ## 2. Goals
 
-- G1 One PostgreSQL and one Klacks.Stt per machine or server, shared by Auditus, Dictor and Ratio.
+- G1 One PostgreSQL and one Klacks.Stt per machine or server, shared by Auditus, Dictor, Ratio and Ianus.
 - G2 Strict isolation per app: own database, own restricted role, own Stt client key (D2, D4).
 - G3 The administrator credential is used only by elevated provisioning, never by an app at runtime (D3).
 - G4 Same concept on Windows (x64, arm64), Linux native and Docker; installers stay thin (D1).
@@ -85,7 +85,7 @@ entry in "Installed apps").
 
 - C1 PostgreSQL 19 today, payload pins as Auditus (`D:postgres.json` [read]: EDB `postgresql-19.0-1-windows-x64-binaries.zip`, arm64
   engine from Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2`). Linux: PGDG `postgresql-19` (DL:`server-setup.sh`) [read].
-- C2 None of the three apps needs a superuser extension [given]. If an app ever needs `vector` (the arm64 engine carries pgvector),
+- C2 None of the apps needs a superuser extension [given]. If an app ever needs `vector` (the arm64 engine carries pgvector),
   the provisioning tool would create it at `register-app`, never the app (owner O5: no app needs one today).
 - C3 Klacks.Stt: `Stt__ApiKey` = admin (model install), `Stt__ClientKeyFile` = clients (models list, transcribe, speech), since 1.1.1;
   per-request model choice (form field `model`) only from 1.2.0; no version endpoint [given]. Client key file format: lines
@@ -122,7 +122,7 @@ Owner decisions (binding, 2026-12-18):
 | D2 | One PostgreSQL per machine; per app own DB + own role `NOSUPERUSER NOCREATEDB NOCREATEROLE`, owner only of its DB, `REVOKE CONNECT ... FROM PUBLIC` | owner |
 | D3 | Approach A; admin credential only in Atrium's admin folder (Windows `ProgramData\Atrium\admin` SYSTEM+Administrators; Linux root only: `/etc/atrium/admin` 0700, files 0600, while `/etc/atrium` itself is 0755 so `atrium.json` (0644) stays readable; Docker secret only in the one-shot provisioning job); separate dev command | owner |
 | D4 | Registration with reference counting; uninstall removes only the app's DB/role/client key (data kept by default, asked); Atrium removed with the last app; same for Stt | owner |
-| Q2 | Atrium owns the single PG major (19); a new major ships after all three apps are tested; no per-app ranges; central upgrade with backup, fallback cluster kept; apps run on current and next major for one release (tests only) | owner |
+| Q2 | Atrium owns the single PG major (19); a new major ships after all apps are tested; no per-app ranges; central upgrade with backup, fallback cluster kept; apps run on current and next major for one release (tests only) | owner |
 | Q3 | Atrium bundled in each app setup; newer bundled updates, older never downgrades; visible "Atrium" entry, no UI; removal refused while apps registered; Linux bundled package/script; Docker own compose service | owner |
 | Q4 | No automatic migration of existing Auditus; one written manual move; new Auditus setup detects old structure and stops with a hint | owner |
 | Q5 | Nightly per-app backup, compressed + encrypted, 14 days, also before PG upgrade and DB-changing app updates; restore per app; target folder configurable; data key wrapped by machine key ring AND owner recovery key shown once | owner |
@@ -450,7 +450,7 @@ password is always read from a file, never passed as a value, agreed with PC 1 2
 ### 8.11 Atrium updates and the PostgreSQL major upgrade (PC2-7)
 
 - Minor updates (PG 19.x, Stt, tool, nightly task): `ensure` with a newer payload; services restarted one after another; no downgrade.
-- A new major ships only after all three apps pass their tests on it (Q2). Each app's CI runs against the current and the next major
+- A new major ships only after all apps pass their tests on it (Q2). Each app's CI runs against the current and the next major
   for one release; there is no runtime check.
 - `upgrade-postgres`: (1) backup of every app DB (`pre-upgrade`); (2) roles exported with `pg_dumpall --roles-only` (keeps the SCRAM
   verifiers, so app credentials stay valid); (3) new cluster `pgdata\20` on a temporary port; (4) per app: dump → restore; (5) verify
@@ -590,7 +590,7 @@ each app; the maintenance-mode UI during a restore.
 
 ## 11. Risks
 
-- R1 Shared PG = shared failure: a broken cluster stops all three apps. Mitigation: health in `status`, backups per app.
+- R1 Shared PG = shared failure: a broken cluster stops all apps. Mitigation: health in `status`, backups per app.
 - R2 Uninstall/upgrade of one app can affect the others (the fragile part named in GAPS §3). Mitigation: refcount tests, no downgrade.
 - R3 Recovery key never created on unattended installs (O3).
 - R4 Dump/restore downtime for large DBs.

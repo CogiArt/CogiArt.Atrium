@@ -6,7 +6,7 @@
     <PackageId>Atrium.Backup.Format</PackageId>
     <Description>Reader and writer of Atrium backup files (.atrbak) with their encryption. No dependencies besides the .NET base library.</Description>
     <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/HeribertG/CogiArt.Atrium</RepositoryUrl>
+    <RepositoryUrl>https://github.com/CogiArt/CogiArt.Atrium</RepositoryUrl>
   </PropertyGroup>
 
 </Project>

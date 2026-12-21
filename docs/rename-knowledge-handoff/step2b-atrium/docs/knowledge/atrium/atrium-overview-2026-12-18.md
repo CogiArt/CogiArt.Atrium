@@ -1,14 +1,14 @@
-# Atrium: shared silent base of Auditus, Dictor and Ratio (overview, 2026-12-18)
+# Atrium: shared silent base of Auditus, Dictor, Ratio and Ianus (overview, 2026-12-18)
 
 Status 2026-12-18: design only, spec FINAL and owner-approved (written on PC 2, nothing built yet); **superseded by "Stand 2026-12-19"
 below: building has started.** Source of truth: public repo
-`HeribertG/CogiArt.Atrium`, `docs/specs/2026-12-18-atrium-design.md`; this overview follows commit `0976ad9` (the spec after the
+`CogiArt/CogiArt.Atrium`, `docs/specs/2026-12-18-atrium-design.md`; this overview follows commit `0976ad9` (the spec after the
 builder check; F1-F4 are now designed in it, section 13 "Open points" says "None"). Owner decisions of 2026-12-18 are binding and all
 approved.
 
 ## Stand 2026-12-19 (build started, decisions of the day)
 
-Checked on GitHub (`HeribertG/CogiArt.Atrium`, plan `docs/plans/2026-12-18-atrium-implementation.md`, PC 2 builds):
+Checked on GitHub (`CogiArt/CogiArt.Atrium`, plan `docs/plans/2026-12-18-atrium-implementation.md`, PC 2 builds):
 
 - **Build state:** `main` is at `7da723e` (CI green, incl. `windows-elevated` on win-x64 and win-arm64, Linux and Windows
   build-tests). **P1 is done** (registry, provisioning lock, safe paths and ACL helpers, `ensure`, `status`, Windows service). Hardening
@@ -55,7 +55,7 @@ of Atrium**: it keeps its own database (`KlacksPostgres`) and speech service (`K
   The installer creates them through the Atrium provisioning tool; the app never sees the admin credential (kept in a locked admin folder).
 - Bundled in each app setup; the first app installs Atrium, later apps only register. Own uninstall entry "Atrium" in Installed apps,
   removal refused while apps are registered, Atrium removed with the last app, data kept by default.
-- Atrium owns the PostgreSQL major (19 today). A new major ships only after all three apps are tested together; central dump/restore
+- Atrium owns the PostgreSQL major (19 today). A new major ships only after all apps are tested together; central dump/restore
   upgrade with backup and a kept fallback cluster. Never downgrade.
 - Nightly encrypted backup per app, 14 days retention, plus before PG upgrades and DB-changing app updates; owner recovery key shown once.
 - Existing Auditus installations are not moved automatically: one written manual guide with a test copy and a way back. The owner's live
@@ -63,7 +63,7 @@ of Atrium**: it keeps its own database (`KlacksPostgres`) and speech service (`K
 - Runtime part (find Atrium, own connection, own backups list and restore) lives in CogiArt.Common; the rule itself is implemented in
   CogiArt.Atrium and consumed through CogiArt.Common.
 - F1 (owner, later 2026-12-18; now in spec 8.11): a PG major switch is never automatic and never an error. Each Atrium release that
-  ships a new major carries a fixed list `pins/major-<n>-min-apps.json` ("PG N needs Auditus >= x, Dictor >= y, Ratio >= z"). The
+  ships a new major carries a fixed list `pins/major-<n>-min-apps.json` ("PG N needs Auditus >= x, Dictor >= y, Ratio >= z, Ianus >= w"). The
   tool records each app's version at `register-app` and at app updates (`--app-version`). `upgrade-postgres` (run by an app setup's
   `ensure` when its payload brings a new major) runs only when every registered app meets its minimum; otherwise it is postponed: the
   old major keeps running, the registry gets `postgres.pendingMajor` with the apps still below, the apps show a notice, and the next
@@ -227,6 +227,6 @@ The spec's section 13 says "None": all of O1-O9 and F1-F4 were answered by the o
 
 ## Links
 
-- Spec: `https://github.com/HeribertG/CogiArt.Atrium/blob/main/docs/specs/2026-12-18-atrium-design.md`
-- Repos: `HeribertG/CogiArt.Atrium` (tool, backup format, packaging), `CogiArt.Common` (`CogiArt.Common.Api/Atrium/` runtime client)
+- Spec: `https://github.com/CogiArt/CogiArt.Atrium/blob/main/docs/specs/2026-12-18-atrium-design.md`
+- Repos: `CogiArt/CogiArt.Atrium` (tool, backup format, packaging), `CogiArt.Common` (`CogiArt.Common.Api/Atrium/` runtime client)
 - Related: CogiArt.Auditus (company-server compose is the proven blueprint), CogiArt.Dictor, Ratio (third app), Klacks.Stt

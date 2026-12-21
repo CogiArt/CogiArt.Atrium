@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build Atrium, the shared PostgreSQL + Klacks.Stt + nightly-backup base for Auditus, Dictor and Ratio, as the `atrium`
+**Goal:** Build Atrium, the shared PostgreSQL + Klacks.Stt + nightly-backup base for Auditus, Dictor, Ratio and Ianus, as the `atrium`
 provisioning tool, the `Atrium.Backup.Format` package and thin per-platform installers, exactly as the FINAL spec describes.
 
 **Architecture:** One .NET 10 solution in CogiArt.Atrium: a self-contained single-file CLI `atrium` (elevated provisioning, backup,
@@ -836,7 +836,7 @@ Listed here for ordering; executed in CogiArt.Common (PC 2 builds the library), 
 - **8.3** (M, E+A+L) Rehearsal 19 → 19 test cluster (until PG 20 exists) with fault injection at step 5 → old cluster unchanged and serving (spec §10).
   CI x64, arm64, Linux.
 - **8.4** (S, docs) **Release list (F1)**: every Atrium release that ships a new major adds `pins/major-<n>-min-apps.json`; the release checklist in
-  `docs/release.md` (written in this task) requires all three apps' CI to have passed on the new major for one release (Q2).
+  `docs/release.md` (written in this task) requires all apps' CI to have passed on the new major for one release (Q2).
 
 - **Done P8:** fault-injected rehearsal green on x64, arm64 and Linux; postponement path tested; `docs/release.md` merged.
 
