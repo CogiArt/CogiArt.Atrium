@@ -18,4 +18,5 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client-19 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/atrium /usr/local/bin/atrium
+ENV ATRIUM_DOCKER=1
 ENTRYPOINT ["/usr/local/bin/atrium"]

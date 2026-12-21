@@ -312,6 +312,17 @@ jobs:
           docker compose -f docker/compose.atrium.yaml exec -T atrium-postgres psql -U postgres -At -c 'select current_setting($$server_version_num$$)::int / 10000' | grep -qx 19
           ports=$(docker compose -f docker/compose.atrium.yaml ps --format '{{.Publishers}}')
           echo "published: [$ports]"
+      - name: Provision job writes the registry and the backup role
+        run: |
+          set -eu
+          docker build -t atrium:local -f docker/Dockerfile .
+          docker compose -f docker/compose.atrium.yaml --profile provision run --rm atrium-provision
+          docker compose -f docker/compose.atrium.yaml --profile provision run --rm atrium-provision
+          docker run --rm -v atrium_atrium-registry:/r:ro --entrypoint cat atrium:local /r/atrium.json | tee registry.json
+          grep -q '"major": *19' registry.json
+          docker compose -f docker/compose.atrium.yaml exec -T atrium-postgres psql -U postgres -At -c "select rolcanlogin from pg_roles where rolname = 'atrium_backup'" | grep -qx t
+          docker run --rm -v atrium_atrium-admin-files:/a:ro --entrypoint ls atrium:local /a | grep -qx pg-backup
+          ! grep -q "$(docker run --rm -v atrium_atrium-admin-files:/a:ro --entrypoint cat atrium:local /a/pg-backup)" registry.json
       - name: Speech service container is running
         run: |
           sleep 10
