@@ -58,7 +58,7 @@ Every task implicitly includes these. Values are copied from the spec.
 - Stt: floor **1.3.0** (PC2-22), `Stt__IdleUnloadSeconds=300`, both models installed by every setup: `parakeet-tdt-0.6b-v3-int8` and
   `ribbon-1-int8` (ids as in CogiArt.Common `Speech/Settings/SpeechModelIds.cs`; spec §8.5 sample fixed 2026-12-18, PC2-21).
 - PG: major **19**, pins copied from Auditus `deploy/windows/postgres.json` (EDB `postgresql-19.0-1-windows-x64-binaries.zip`
-  sha256 `bc397f1e…01ff`; arm64 `klacks-postgres-19.0-win-arm64.zip` from Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2`
+  sha256 `bc397f1e…01ff`; arm64 `cogiart-postgres-19.0-win-arm64.zip` from CogiArt.Atrium release `postgres-engine-19.0-pgvector0.8.7-r2`
   sha256 `ea24e397…d4de`). Never downgrade PG, Stt or Atrium.
 - Never touch a cluster without `atrium-cluster.json` marker; never touch `KlacksPostgres`, `KlacksStt`, `CogiArtAuditus*`,
   `CogiArtDictor*`. Never log secrets; connection strings logged without password.
@@ -144,7 +144,7 @@ P7's app-side restore (W7) needs P4. P10 needs P2, P3, P4, P7 (and P5/P6 only fo
 | Klacks.Stt `Stt__ApiKeyFile` (admin key from a file) | Task 3.2 on Windows | Klacks.Stt change, PC 1 | **done** in `v1.3.0` (`ac5a352`, checked 2026-12-19) |
 | Klacks.Stt `GET /version` | Task 3.4 verification | Klacks.Stt change, PC 1 | **done** in `v1.3.0` (`VersionRoute` in `SttEndpoints.cs`, checked 2026-12-19) |
 | Klacks.Stt tag ≥ v1.3.0 | P3 | – | exists (`v1.3.0`, 2026-12-19) |
-| Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2` | P1 arm64 payload | – | exists; never delete (R5/O7) |
+| CogiArt.Atrium release `postgres-engine-19.0-pgvector0.8.7-r2` | P1 arm64 payload | – | exists; never delete (R5/O7) |
 | CogiArt.Common `Atrium/` client, Speech Atrium mode, app-side restore | P7 | CogiArt.Common, PC 2 builds lib | not started |
 | Dictor installer calls Atrium (Inno `#include`), Auditus installer old-structure stop | P10, P9 | **PC 1** (app installers are PC 1's) | Dictor installer does not exist yet |
 | Signing of `atrium.exe` / `atrium-keyhelper.exe` | release | shared signing package (W15) | open, outside this plan |

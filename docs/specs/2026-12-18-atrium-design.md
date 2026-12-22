@@ -84,7 +84,7 @@ entry in "Installed apps").
 ## 5. Constraints
 
 - C1 PostgreSQL 19 today, payload pins as Auditus (`D:postgres.json` [read]: EDB `postgresql-19.0-1-windows-x64-binaries.zip`, arm64
-  engine from Klacks.Api release `postgres-engine-19.0-pgvector0.8.7-r2`). Linux: PGDG `postgresql-19` (DL:`server-setup.sh`) [read].
+  engine from CogiArt.Atrium release `postgres-engine-19.0-pgvector0.8.7-r2`). Linux: PGDG `postgresql-19` (DL:`server-setup.sh`) [read].
 - C2 None of the apps needs a superuser extension [given]. If an app ever needs `vector` (the arm64 engine carries pgvector),
   the provisioning tool would create it at `register-app`, never the app (owner O5: no app needs one today).
 - C3 Klacks.Stt: `Stt__ApiKey` = admin (model install), `Stt__ClientKeyFile` = clients (models list, transcribe, speech), since 1.1.1;
