@@ -43,5 +43,5 @@ public static class AtriumPaths
     public const string LinuxDataRoot = "/var/lib/atrium";
     public const string LinuxProgramRoot = "/usr/lib/atrium";
     public const string LinuxToolLink = "/usr/local/sbin/atrium";
-    public const string LinuxLockFile = "/run/lock/atrium.lock";
+    public const string LinuxLockFile = "/run/atrium.lock";
 }

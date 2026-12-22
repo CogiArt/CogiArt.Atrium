@@ -108,7 +108,7 @@ public sealed class LinuxEnsureService(
             return previous;
         }
 
-        var version = (await File.ReadAllTextAsync(versionFile, cancellationToken).ConfigureAwait(false)).Trim();
+        var version = UnlockedFile.ReadAllText(versionFile).Trim();
         return await speech.EnsureAsync(executable, version, previous, cancellationToken).ConfigureAwait(false);
     }
 

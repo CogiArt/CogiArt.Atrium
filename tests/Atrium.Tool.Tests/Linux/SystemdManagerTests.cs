@@ -36,6 +36,25 @@ public class SystemdManagerTests
     }
 
     [Test]
+    [Platform("Linux")]
+    public void Unit_file_gets_its_final_mode_even_over_a_leftover_partial()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var partial = Path.Combine(_folder, "atrium-speech.service.partial");
+        File.WriteAllText(partial, "old");
+        File.SetUnixFileMode(partial, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.OtherWrite);
+
+        Manager().WriteUnit("atrium-speech.service", "[Unit]\n");
+
+        File.GetUnixFileMode(Path.Combine(_folder, "atrium-speech.service"))
+            .ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+    }
+
+    [Test]
     public void Remove_disables_deletes_and_reloads()
     {
         Manager().WriteUnit("atrium-backup.timer", "x\n");

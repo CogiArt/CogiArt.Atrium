@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using Atrium.Tool.Constants;
+using Atrium.Tool.Paths;
 using Microsoft.Extensions.Logging;
 
 namespace Atrium.Tool.Backup;
@@ -52,7 +53,7 @@ public sealed class SecondTargetCopier(ILogger<SecondTargetCopier> logger)
         var partial = destination + AtriumNames.PartialSuffix;
         try
         {
-            File.Copy(source.FullName, partial, overwrite: true);
+            UnlockedFile.Copy(source.FullName, partial);
             File.Move(partial, destination, overwrite: true);
             logger.LogInformation("Copied {File} to the second backup target.", source.Name);
             return true;

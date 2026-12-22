@@ -16,7 +16,7 @@ namespace Atrium.Tool.Paths;
 /// <param name="dataRoot">Absolute data root; production uses /var/lib/atrium.</param>
 /// <param name="programRoot">Absolute program root; production uses /usr/lib/atrium.</param>
 /// <param name="clusterRoot">Absolute folder that holds the PostgreSQL clusters; production uses /var/lib/postgresql.</param>
-/// <param name="lockFile">Absolute path of the provisioning lock file; production uses /run/lock/atrium.lock.</param>
+/// <param name="lockFile">Absolute path of the provisioning lock file; production uses /run/atrium.lock (only root can create files in /run).</param>
 public sealed partial class LinuxAtriumLayout(string configRoot, string dataRoot, string programRoot, string clusterRoot, string lockFile) : AtriumLayout
 {
     private const string BackupLockName = "atrium-backup.lock";

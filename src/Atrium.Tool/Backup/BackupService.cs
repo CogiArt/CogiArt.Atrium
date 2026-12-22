@@ -270,7 +270,7 @@ public sealed class BackupService(
 
     private static void Verify(string path, byte[] machineKey)
     {
-        using var reader = AtrbakFileReader.Open(File.OpenRead(path));
+        using var reader = AtrbakFileReader.Open(UnlockedFile.OpenRead(path));
         var wrap = reader.Header.DataKey.Wraps.First(candidate => candidate.Kind == WrapKinds.Machine);
         var key = DataKeyWrap.Unwrap(wrap, machineKey);
         for (var index = 0; index < reader.Header.Sections.Count; index++)
@@ -302,7 +302,7 @@ public sealed class BackupService(
     {
         try
         {
-            using var input = File.OpenRead(path);
+            using var input = UnlockedFile.OpenRead(path);
             var header = HeaderJson.Parse(Atrium.Backup.Format.Header.HeaderCodec.Read(input));
             return [.. header.DataKey.Wraps.Select(wrap => wrap.Kind).Distinct()];
         }

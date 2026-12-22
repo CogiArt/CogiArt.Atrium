@@ -254,7 +254,7 @@ file contains no secrets, so app service accounts may read it.
 
 - Readers: Windows `Users` read (ACL), Linux 0644, Docker read-only volume. Writer: only the tool, under the lock.
 - Lock: Windows named mutex `Global\Atrium.Provisioning` **and** lock file `C:\ProgramData\Atrium\atrium.lock` (opened with
-  `FileShare.None`); Linux `flock` on `/run/lock/atrium.lock`; Docker: `flock` on a file in the admin volume (apps mount `atrium-registry` read-only and could hold a lock there). Wait up to 10 minutes,
+  `FileShare.None`); Linux `flock` on `/run/atrium.lock` (mode 0600, in a folder only root can write; the backup and models locks sit beside it); Docker: `flock` on a file in the admin volume (apps mount `atrium-registry` read-only and could hold a lock there). Wait up to 10 minutes,
   then exit 3. Two app installers started at the same time therefore run one after the other.
 - Atomic write: `atrium.json.partial` → flush → rename over `atrium.json`; the previous version kept as `atrium.json.bak`. Unknown
   `schemaVersion` higher than the tool knows → refuse to write (exit 5, "newer Atrium installed").

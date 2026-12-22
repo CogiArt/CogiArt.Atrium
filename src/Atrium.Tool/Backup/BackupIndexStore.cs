@@ -27,7 +27,7 @@ public static class BackupIndexStore
         try
         {
             PathGuard.EnsureNoReparsePoint(path);
-            return File.Exists(path) ? JsonSerializer.Deserialize<IndexFile>(File.ReadAllBytes(path), Options) ?? Empty(app) : Empty(app);
+            return File.Exists(path) ? JsonSerializer.Deserialize<IndexFile>(UnlockedFile.ReadAllBytes(path), Options) ?? Empty(app) : Empty(app);
         }
         catch (JsonException)
         {

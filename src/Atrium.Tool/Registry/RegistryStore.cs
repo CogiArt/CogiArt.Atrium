@@ -16,7 +16,8 @@ namespace Atrium.Tool.Registry;
 /// instead, so the good .bak survives. A read that finds atrium.json unreadable or invalid falls back to the .bak with a warning and
 /// sets <see cref="LastReadFromBackup"/> (the backup may lack the last change, so callers refuse reference-count decisions then).
 /// A schema version above the one this tool knows, in atrium.json or the .bak, is never read nor overwritten (exit 5). No file is
-/// read or written through a junction or symbolic link. Callers hold the provisioning lock.
+/// read or written through a junction or symbolic link. Callers hold the provisioning lock. On Unix apps can open these files and
+/// lock them, so the store reads through <see cref="UnlockedFile"/> and never needs a lock on them.
 /// </summary>
 /// <param name="directory">Existing folder of the registry, created with its ACL by the Atrium layout.</param>
 /// <param name="logger">Receives the fallback warning.</param>
@@ -27,6 +28,7 @@ public sealed class RegistryStore(string directory, ILogger<RegistryStore> logge
     private const string CorruptSuffix = ".corrupt-";
     private const string CorruptTimeFormat = "yyyyMMddHHmmssfff";
     private const int ReplaceAttempts = 5;
+    private const UnixFileMode PublishedMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
     private static readonly TimeSpan ReplaceRetryDelay = TimeSpan.FromMilliseconds(200);
     private static readonly Encoding Utf8WithoutBom = new UTF8Encoding(false);
 
@@ -82,11 +84,7 @@ public sealed class RegistryStore(string directory, ILogger<RegistryStore> logge
         }
 
         var bytes = Utf8WithoutBom.GetBytes(RegistryJson.Serialize(registry));
-        using (var stream = new FileStream(PartialFile, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-        {
-            stream.Write(bytes);
-            stream.Flush(true);
-        }
+        WritePartial(bytes);
 
         if (mainIsGood)
         {
@@ -105,6 +103,18 @@ public sealed class RegistryStore(string directory, ILogger<RegistryStore> logge
         }
 
         afterWrite?.Invoke(MainFile);
+    }
+
+    private void WritePartial(byte[] bytes)
+    {
+        using var stream = PrivateFile.CreateNew(PartialFile);
+        stream.Write(bytes);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(stream.SafeFileHandle, PublishedMode);
+        }
+
+        stream.Flush(true);
     }
 
     private void ReplaceWithRetry()
@@ -140,7 +150,7 @@ public sealed class RegistryStore(string directory, ILogger<RegistryStore> logge
             return false;
         }
 
-        var text = File.ReadAllText(path);
+        var text = UnlockedFile.ReadAllText(path);
         RefuseNewer(SchemaVersionOf(path), path);
         try
         {
@@ -182,7 +192,7 @@ public sealed class RegistryStore(string directory, ILogger<RegistryStore> logge
 
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            using var document = JsonDocument.Parse(UnlockedFile.ReadAllText(path));
             return document.RootElement.ValueKind == JsonValueKind.Object
                 && document.RootElement.TryGetProperty(SchemaVersionProperty, out var version)
                 && version.ValueKind == JsonValueKind.Number

@@ -8,20 +8,28 @@ namespace Atrium.Tool.Locking;
 
 /// <summary>
 /// Opens the provisioning lock file exclusively (FileShare.None; on Linux .NET takes an flock), retrying while another holder has it
-/// until the deadline and then failing with the lock-timeout exit code; a missing folder or path error fails at once.
+/// until the deadline and then failing with the lock-timeout exit code; a missing folder or path error fails at once. On Unix the
+/// file is created for its owner only, and an existing one is narrowed once it is open, because whoever can open it can lock it.
 /// </summary>
 internal static class LockFileHandle
 {
+    private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(50);
 
     internal static FileStream Open(string path, DateTime deadlineUtc, TimeSpan wait)
     {
         PathGuard.EnsureNoReparsePoint(path);
+        var options = new FileStreamOptions { Mode = FileMode.OpenOrCreate, Access = FileAccess.ReadWrite, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = OwnerOnly;
+        }
+
         while (true)
         {
             try
             {
-                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                return OpenOwnerOnly(path, options);
             }
             catch (IOException failure) when (IsHeldByAnother(failure) && DateTime.UtcNow < deadlineUtc)
             {
@@ -32,6 +40,25 @@ internal static class LockFileHandle
                 throw Timeout(path, wait);
             }
         }
+    }
+
+    private static FileStream OpenOwnerOnly(string path, FileStreamOptions options)
+    {
+        var stream = new FileStream(path, options);
+        if (!OperatingSystem.IsWindows())
+        {
+            try
+            {
+                File.SetUnixFileMode(stream.SafeFileHandle, OwnerOnly);
+            }
+            catch
+            {
+                stream.Dispose();
+                throw;
+            }
+        }
+
+        return stream;
     }
 
     internal static void Validate(TimeSpan wait)

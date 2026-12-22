@@ -36,6 +36,6 @@ public static class SecretFile
     public static string Read(string path)
     {
         PathGuard.EnsureNoReparsePoint(path);
-        return File.ReadAllText(path, Utf8WithoutBom);
+        return UnlockedFile.ReadAllText(path);
     }
 }

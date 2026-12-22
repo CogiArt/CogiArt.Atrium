@@ -67,6 +67,20 @@ public class LinuxClusterProvisionerTests
     }
 
     [Test]
+    [Platform("Linux")]
+    public void Access_files_are_written_for_their_owner_only_until_chmod_widens_them()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Provisioner().EnsureCluster(Install, 5581, "Atrium Database");
+
+        File.GetUnixFileMode(Path.Combine(Provisioner().ConfigDir(19), "pg_hba.conf")).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+    }
+
+    [Test]
     public void Second_run_is_a_repair_that_creates_nothing()
     {
         Provisioner().EnsureCluster(Install, 5581, "Atrium Database");

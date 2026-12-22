@@ -80,7 +80,7 @@ public sealed class DockerSecretsWriter(DockerAtriumLayout layout, IUnixPermissi
         var path = Path.Combine(target, name);
         PathGuard.EnsureNoReparsePoint(path);
         var file = new FileInfo(path);
-        return file.Exists && file.Length is > 0 and <= MaxSecretBytes ? File.ReadAllText(path, Utf8WithoutBom) : null;
+        return file.Exists && file.Length is > 0 and <= MaxSecretBytes ? UnlockedFile.ReadAllText(path) : null;
     }
 
     public NpgsqlConnectionStringBuilder? ReadConnection(string target)

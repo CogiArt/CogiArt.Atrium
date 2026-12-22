@@ -177,7 +177,7 @@ public sealed partial class LinuxRegisterAppService(
 
         var clients = new SpeechClientFile(layout, new SpeechUnixAclWriter(runner));
         var current = File.Exists(environmentFile)
-            ? File.ReadLines(environmentFile).FirstOrDefault(line => line.StartsWith(SecretNames.SpeechApiKey + "=", StringComparison.Ordinal))?[(SecretNames.SpeechApiKey.Length + 1)..]
+            ? UnlockedFile.ReadLines(environmentFile).FirstOrDefault(line => line.StartsWith(SecretNames.SpeechApiKey + "=", StringComparison.Ordinal))?[(SecretNames.SpeechApiKey.Length + 1)..]
             : null;
         var key = current is not null && clients.Matches(app.Value, current) ? current : PasswordGenerator.New(redactor);
         if (!ReferenceEquals(key, current))

@@ -74,7 +74,7 @@ public sealed partial class SpeechClientFile(AtriumLayout layout, IAclWriter acl
             return clients;
         }
 
-        foreach (var line in File.ReadAllText(Path, Utf8WithoutBom).Split(LineEnd))
+        foreach (var line in UnlockedFile.ReadAllText(Path).Split(LineEnd))
         {
             var text = line.Trim();
             if (text.Length == 0 || text[0] == CommentStart)

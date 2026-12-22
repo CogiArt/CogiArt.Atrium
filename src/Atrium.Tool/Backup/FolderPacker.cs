@@ -2,6 +2,7 @@
 
 using System.IO.Compression;
 using Atrium.Tool.Constants;
+using Atrium.Tool.Paths;
 using Microsoft.Extensions.Logging;
 
 namespace Atrium.Tool.Backup;
@@ -87,7 +88,7 @@ public sealed class FolderPacker(ILogger logger)
             return;
         }
 
-        using var input = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var input = UnlockedFile.OpenRead(file.FullName);
         if (!FinalPath.IsExpected(input.SafeFileHandle, file.FullName))
         {
             logger.LogWarning("Skipped {File}: its real path is not where it was expected.", name);

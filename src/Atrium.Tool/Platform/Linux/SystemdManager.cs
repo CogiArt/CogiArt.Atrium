@@ -1,7 +1,9 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Text;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
+using Atrium.Tool.Paths;
 using Atrium.Tool.Processes;
 
 namespace Atrium.Tool.Platform.Linux;
@@ -21,6 +23,7 @@ public sealed class SystemdManager(IProcessRunner runner, string unitFolder) : I
     private const string TemporarySuffix = ".partial";
     private const int ExitInactive = 3;
     private static readonly string[] Suffixes = [".service", ".timer"];
+    private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
     private static readonly UnixFileMode UnitMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
 
@@ -31,10 +34,14 @@ public sealed class SystemdManager(IProcessRunner runner, string unitFolder) : I
         var path = PathOf(unit);
         Directory.CreateDirectory(unitFolder);
         var partial = path + TemporarySuffix;
-        File.WriteAllText(partial, content);
-        if (!OperatingSystem.IsWindows())
+        File.Delete(partial);
+        using (var stream = PrivateFile.CreateNew(partial))
         {
-            File.SetUnixFileMode(partial, UnitMode);
+            stream.Write(Utf8WithoutBom.GetBytes(content));
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(stream.SafeFileHandle, UnitMode);
+            }
         }
 
         File.Move(partial, path, overwrite: true);

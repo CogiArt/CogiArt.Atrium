@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Text;
 using System.Text.Json.Nodes;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
@@ -294,6 +295,14 @@ public class RegistryStoreTests
         File.WriteAllText(MainFile, node.ToJsonString());
 
         Should.Throw<AtriumToolException>(() => _store.Read()).Code.ShouldBe(AtriumExitCode.Error);
+    }
+
+    [Test]
+    public void Registry_with_a_byte_order_mark_is_read()
+    {
+        File.WriteAllText(MainFile, File.ReadAllText(SchemaFiles.SamplePath(SchemaFiles.RegistryEmpty)), new UTF8Encoding(true));
+
+        _store.Read().ShouldBeEquivalentTo(Sample());
     }
 
     [Test]

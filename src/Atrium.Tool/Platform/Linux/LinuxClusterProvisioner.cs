@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Globalization;
+using System.Text;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Paths;
@@ -101,10 +102,15 @@ public sealed class LinuxClusterProvisioner(
     private void WriteConfig(string path, string content)
     {
         var partial = path + AtriumNames.PartialSuffix;
-        File.WriteAllText(partial, content);
+        File.Delete(partial);
+        using (var stream = PrivateFile.CreateNew(partial))
+        {
+            stream.Write(Encoding.UTF8.GetBytes(content));
+        }
+
+        Run(Chown, PostgresOwner, partial);
+        Run(Chmod, ConfigMode, partial);
         File.Move(partial, path, overwrite: true);
-        Run(Chown, PostgresOwner, path);
-        Run(Chmod, ConfigMode, path);
     }
 
     private void Run(string file, params string[] arguments)

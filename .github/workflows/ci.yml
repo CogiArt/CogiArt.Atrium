@@ -377,7 +377,7 @@ jobs:
             [ "${#password}" -ge 32 ]
             if grep -qF -- "$password" registry.json register.log; then echo "the password of $name is in the registry or the job output"; exit 1; fi
           done
-      - name: Probe - can a non-root app uid block the tool with flock on the read-only registry (report only)
+      - name: An app's flock on the read-only registry does not block ensure and register-app
         run: |
           set -euo pipefail
           compose="docker compose -f docker/compose.atrium.yaml --profile provision"
@@ -387,35 +387,61 @@ jobs:
           docker run --rm --entrypoint sh postgres:19 -c 'command -v flock'
           second_lock() {
             code=0
-            docker run --rm --user 10003:10003 -v "$mount" --entrypoint flock postgres:19 -n -E 42 -x /r/atrium.json true || code=$?
+            docker run --rm --user 10003:10003 -v "$mount" --entrypoint flock postgres:19 -n -E 42 -x "/r/$1" true || code=$?
           }
           hold() {
             docker rm -f "$holder" >/dev/null 2>&1 || true
-            docker run -d --name "$holder" --user 10003:10003 -v "$mount" --entrypoint flock postgres:19 -x /r/atrium.json sleep 600
-            for i in $(seq 1 15); do
-              second_lock
-              [ "$code" -eq 42 ] && return 0
-              sleep 1
+            docker run -d --name "$holder" --user 10003:10003 -v "$mount" --entrypoint flock postgres:19 -x /r/atrium.json flock -x /r/atrium.json.bak sleep 600
+            for file in atrium.json atrium.json.bak; do
+              for i in $(seq 1 15); do
+                second_lock "$file"
+                [ "$code" -eq 42 ] && break
+                sleep 1
+              done
+              if [ "$code" -ne 42 ]; then
+                docker logs "$holder"
+                echo "invalid setup: the second flock on $file exited $code, not 42 (refused)"
+                exit 1
+              fi
             done
-            docker logs "$holder"
-            echo "invalid probe: the second flock exited $code, not 42 (refused)"
-            exit 1
           }
-          probe() {
+          succeeds_while_held() {
             name=$1
             shift
             hold
             status=0
-            start=$SECONDS
-            timeout 180 $compose run --rm -T "$@" > "probe-$name.log" 2>&1 || status=$?
-            cat "probe-$name.log"
-            echo "PROBE $name exit=$status"
-            echo "$name took $((SECONDS - start)) s (exit 124 means it hung)"
-            second_lock
-            echo "$name: second flock on the current atrium.json afterwards exited $code (42 = still locked); holder running: $(docker inspect --format '{{.State.Running}}' "$holder")"
+            timeout 180 $compose run --rm -T "$@" > "locked-$name.log" 2>&1 || status=$?
+            cat "locked-$name.log"
+            [ "$status" -eq 0 ] || { echo "$name exited $status while the registry was locked (124 means it hung)"; exit 1; }
+            running=$(docker inspect --format '{{.State.Running}}' "$holder")
+            [ "$running" = true ] || { echo "invalid setup: the lock holder stopped during $name"; exit 1; }
           }
-          probe ensure atrium-provision
-          probe register-app -v appa-secrets:/atrium/secrets/appa atrium-provision register-app --app appa --service-account 10001 --service-name appa --secrets-out /atrium/secrets/appa
+          succeeds_while_held ensure atrium-provision
+          docker volume create appc-secrets
+          succeeds_while_held register-app -v appc-secrets:/atrium/secrets/appc atrium-provision register-app --app appc --service-account 10004 --service-name appc --secrets-out /atrium/secrets/appc
+          docker run --rm --user 10003:10003 -v "$mount" --entrypoint cat atrium:local /r/atrium.json > registry.json
+          grep -q '"appc"' registry.json || { cat registry.json; echo "appc is not in the registry"; exit 1; }
+          secret_mount=appa-secrets:/s:ro
+          password() { docker run --rm -v "$secret_mount" --entrypoint cat atrium:local /s/ConnectionStrings__Default | sed -n 's/.*Password=\([^;]*\).*/\1/p'; }
+          before=$(password)
+          docker rm -f "$holder" >/dev/null 2>&1 || true
+          docker run -d --name "$holder" --user 10001:10001 -v "$secret_mount" --entrypoint flock postgres:19 -x /s/ConnectionStrings__Default sleep 600
+          code=0
+          for i in $(seq 1 15); do
+            code=0
+            docker run --rm --user 10001:10001 -v "$secret_mount" --entrypoint flock postgres:19 -n -E 42 -x /s/ConnectionStrings__Default true || code=$?
+            [ "$code" -eq 42 ] && break
+            sleep 1
+          done
+          [ "$code" -eq 42 ] || { docker logs "$holder"; echo "invalid setup: the second flock on the app secret exited $code, not 42 (refused)"; exit 1; }
+          status=0
+          timeout 180 $compose run --rm -T -v appa-secrets:/atrium/secrets/appa atrium-provision register-app --app appa --service-account 10001 --service-name appa --secrets-out /atrium/secrets/appa --rotate-password > locked-rotate.log 2>&1 || status=$?
+          cat locked-rotate.log
+          [ "$status" -eq 0 ] || { echo "rotate-password exited $status while the app held its secret locked"; exit 1; }
+          running=$(docker inspect --format '{{.State.Running}}' "$holder")
+          [ "$running" = true ] || { echo "invalid setup: the lock holder stopped during rotate-password"; exit 1; }
+          after=$(password)
+          [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ] || { echo "the password of appa did not change"; exit 1; }
       - name: Speech service container is running
         run: |
           sleep 10
@@ -426,7 +452,7 @@ jobs:
         if: always()
         run: |
           docker compose -f docker/compose.atrium.yaml down -v
-          docker volume rm -f appa-secrets appb-secrets
+          docker volume rm -f appa-secrets appb-secrets appc-secrets
 
   windows-elevated:
     name: windows-elevated (${{ matrix.rid }})

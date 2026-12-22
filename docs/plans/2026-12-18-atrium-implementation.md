@@ -42,7 +42,7 @@ Every task implicitly includes these. Values are copied from the spec.
 - Exit codes: 0 ok, 1 error, 2 usage, 3 lock timeout, 4 apps still registered, 5 newer registry/Atrium present, 6 old Auditus
   structure detected, 7 port problem, 8 PostgreSQL or Stt unhealthy, 9 recovery key mismatch, 10 restore verification failed.
 - Lock: mutex `Global\Atrium.Provisioning` + `C:\ProgramData\Atrium\atrium.lock` (`FileShare.None`); Linux `flock`
-  `/run/lock/atrium.lock`; wait **10 minutes**, then exit 3.
+  `/run/atrium.lock`; wait **10 minutes**, then exit 3.
 - Registry: `atrium.json`, `schemaVersion` **1**, atomic write via `atrium.json.partial` → rename, previous kept as `atrium.json.bak`;
   higher `schemaVersion` → exit 5, no write. No secrets in it.
 - Roles: app role `NOSUPERUSER NOCREATEDB NOCREATEROLE`, owner only of its DB, `REVOKE CONNECT ON DATABASE <db> FROM PUBLIC`;
@@ -309,7 +309,7 @@ Serialization via `System.Text.Json` source generator (`RegistryJson : JsonSeria
 
 **Interfaces:** `IDisposable Acquire(TimeSpan wait)`; throws `AtriumToolException(LockTimeout)` after `wait`. Windows: named mutex
 (handles `AbandonedMutexException` as acquired) **and** `FileStream(lockPath, OpenOrCreate, ReadWrite, FileShare.None)`. Linux: `flock`
-via `FileStream` with `FileShare.None` on `/run/lock/atrium.lock` (verify in P5 that .NET maps it to `flock`; else P/Invoke).
+via `FileStream` with `FileShare.None` on `/run/atrium.lock` (verify in P5 that .NET maps it to `flock`; else P/Invoke).
 
 - [ ] Tests (lock name/path injected so tests use a unique name): `Second_acquire_times_out_with_exit_3` (wait 200 ms);
   `Release_lets_second_acquire_succeed`; `Abandoned_mutex_counts_as_acquired`;

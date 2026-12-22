@@ -175,7 +175,7 @@ public sealed class RecoveryKeyService(
         {
             byte[]? dataKey;
             byte[]? certificateKey;
-            using (var source = AtrbakFileReader.Open(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)))
+            using (var source = AtrbakFileReader.Open(UnlockedFile.OpenRead(path)))
             {
                 if (source.Header.DataKey.Wraps.Any(wrap => wrap.Kind == WrapKinds.Recovery && wrap.KeyId == pair.Fingerprint))
                 {
@@ -198,7 +198,7 @@ public sealed class RecoveryKeyService(
                 output.Flush(true);
             }
 
-            using (var check = AtrbakFileReader.Open(File.OpenRead(partial)))
+            using (var check = AtrbakFileReader.Open(UnlockedFile.OpenRead(partial)))
             {
                 var wrap = check.Header.DataKey.Wraps.Single(candidate => candidate.Kind == WrapKinds.Recovery);
                 if (!RecoveryWrap.Unwrap(wrap, pair.PrivateKey).AsSpan().SequenceEqual(dataKey))

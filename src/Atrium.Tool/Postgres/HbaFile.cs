@@ -20,7 +20,7 @@ public static class HbaFile
     {
         var path = PathOf(dataDir);
         PathGuard.EnsureNoReparsePoint(path);
-        return File.ReadAllBytes(path);
+        return UnlockedFile.ReadAllBytes(path);
     }
 
     public static void Write(string dataDir, IEnumerable<HbaEntry> entries) =>

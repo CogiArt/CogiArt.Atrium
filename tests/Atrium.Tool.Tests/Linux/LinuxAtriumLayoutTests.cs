@@ -22,8 +22,9 @@ public class LinuxAtriumLayoutTests
         Slash(layout.Backups(AppId.Parse("dictor"))).ShouldBe("/var/lib/atrium/backups/dictor");
         Slash(layout.SttModels).ShouldBe("/var/lib/atrium/stt-models");
         Slash(layout.ProgramRoot("1.2.3")).ShouldBe("/usr/lib/atrium/versions/1.2.3");
-        Slash(layout.LockFile).ShouldBe("/run/lock/atrium.lock");
-        Slash(layout.BackupLockFile).ShouldBe("/run/lock/atrium-backup.lock");
+        Slash(layout.LockFile).ShouldBe("/run/atrium.lock");
+        Slash(layout.BackupLockFile).ShouldBe("/run/atrium-backup.lock");
+        Slash(layout.ModelsLockFile).ShouldBe("/run/atrium-models.lock");
     }
 
     [Test]

@@ -7,6 +7,7 @@ using Atrium.Backup.Format.Recovery;
 using Atrium.Backup.Format.Wraps;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
+using Atrium.Tool.Paths;
 
 namespace Atrium.Tool.Backup;
 
@@ -24,7 +25,7 @@ public sealed class BackupOpener(MachineKeyStore machineKeys)
         AtrbakFileReader reader;
         try
         {
-            reader = AtrbakFileReader.Open(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read));
+            reader = AtrbakFileReader.Open(UnlockedFile.OpenRead(path));
         }
         catch (Exception failure) when (failure is InvalidDataException or EndOfStreamException)
         {

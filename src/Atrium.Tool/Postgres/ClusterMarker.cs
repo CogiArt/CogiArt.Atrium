@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
+using Atrium.Tool.Paths;
 
 namespace Atrium.Tool.Postgres;
 
@@ -29,7 +30,7 @@ public sealed record ClusterMarker(Guid InstallId, int Major, DateTimeOffset Cre
         ClusterMarker? marker = null;
         try
         {
-            marker = File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), ClusterMarkerJson.Default.ClusterMarker) : null;
+            marker = File.Exists(path) ? JsonSerializer.Deserialize(UnlockedFile.ReadAllText(path), ClusterMarkerJson.Default.ClusterMarker) : null;
         }
         catch (JsonException)
         {
