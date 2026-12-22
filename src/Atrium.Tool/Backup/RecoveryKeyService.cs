@@ -189,7 +189,8 @@ public sealed class RecoveryKeyService(
                     return false;
                 }
 
-                using var output = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None);
+                File.Delete(partial);
+                using var output = PrivateFile.CreateNew(partial);
                 AtrbakRewrap.Write(
                     source,
                     output,
@@ -213,6 +214,7 @@ public sealed class RecoveryKeyService(
                 }
             }
 
+            PrivateFile.TakeModeOf(path, partial);
             File.Move(partial, path, overwrite: true);
             return true;
         }

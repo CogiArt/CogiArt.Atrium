@@ -67,6 +67,7 @@ public class LinuxSpeechProvisionerTests
         environment.ShouldNotContain(File.ReadAllText(Path.Combine(_layout.Speech, AtriumPaths.SpeechAdminTokenFile)).Trim());
         File.GetUnixFileMode(Path.Combine(_layout.Speech, AtriumPaths.SpeechAdminTokenFile)).ShouldBe(UnixFileMode.UserRead);
         _runner.Calls.ShouldContain(call => call.FileName == "chown" && call.Arguments[0] == "atrium-speech:atrium-speech" && call.Arguments[1].EndsWith("admin-token", StringComparison.Ordinal));
+        _runner.Calls.ShouldContain(call => call.FileName == "chown" && call.Arguments[0] == "root:atrium-speech" && call.Arguments[1].EndsWith(".partial", StringComparison.Ordinal));
     }
 
     [Test]

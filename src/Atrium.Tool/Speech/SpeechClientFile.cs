@@ -100,9 +100,11 @@ public sealed partial class SpeechClientFile(AtriumLayout layout, IAclWriter acl
             text.Append(app).Append(Separator).Append(hash).Append(LineEnd);
         }
 
-        AtomicFile.Write(Path, Utf8WithoutBom.GetBytes(text.ToString()), overwrite: true);
-        acl.SetExclusiveFile(Path, SpeechServiceProvisioner.SpeechFolderAcl);
+        AtomicFile.Write(Path, Utf8WithoutBom.GetBytes(text.ToString()), overwrite: true, OperatingSystem.IsWindows() ? null : Protect);
+        Protect(Path);
     }
+
+    private void Protect(string path) => acl.SetExclusiveFile(path, SpeechServiceProvisioner.SpeechFolderAcl);
 
     [GeneratedRegex("^[a-z][a-z0-9]{1,31}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex ClientName();

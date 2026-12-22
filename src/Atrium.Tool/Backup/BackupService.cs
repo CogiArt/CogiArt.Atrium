@@ -203,13 +203,14 @@ public sealed class BackupService(
                 WrapsFor(keys, dataKey, includeApp: true),
                 certificateKey is null ? null : WrapsFor(keys, certificateKey, includeApp: false),
                 []);
-            using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var output = PrivateFile.CreateNew(partial))
             {
                 AtrbakFileWriter.Write(output, template, dataKey, certificateKey, [.. sources], CreateTemp);
                 output.Flush(true);
             }
 
             Verify(partial, keys.Machine.Key);
+            PrivateFile.AllowEveryoneToRead(partial);
             File.Move(partial, final);
             FinishQuietly(folder, app.Id, final, registry.Backup.RetentionDays);
             logger.LogInformation("Backed up {App} as {File}.", app.Id, name.FileName);

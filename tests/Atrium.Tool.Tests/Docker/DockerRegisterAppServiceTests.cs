@@ -24,12 +24,10 @@ public class DockerRegisterAppServiceTests
     private DockerAtriumLayout _layout = null!;
     private FakeUnixPermissions _permissions = null!;
     private FakeMountTable _mounts = null!;
+    private FakeDockerDatabases _server = null!;
     private FakePostgresAdmin _admin = null!;
     private RegistryStore _store = null!;
     private TestLog _log = null!;
-    private Dictionary<string, string> _databases = null!;
-    private HashSet<string> _roles = null!;
-    private int _memberships;
     private string _secrets = null!;
     private string _adminSecret = null!;
 
@@ -42,10 +40,8 @@ public class DockerRegisterAppServiceTests
         _secrets = Folder("appa");
         _permissions = new FakeUnixPermissions();
         _mounts = new FakeMountTable();
-        _databases = [];
-        _roles = [];
-        _memberships = 0;
-        _admin = new FakePostgresAdmin { Answer = Answer, OnExecute = Apply };
+        _server = new FakeDockerDatabases();
+        _admin = _server.Admin;
         _log = new TestLog();
         _store = new RegistryStore(_layout.Root, _log.For<RegistryStore>());
         _store.Write(RegistryJson.Parse(File.ReadAllText(SchemaFiles.SamplePath(SchemaFiles.RegistryEmpty))));
@@ -193,8 +189,8 @@ public class DockerRegisterAppServiceTests
     public async Task Role_lost_with_the_cluster_gets_a_new_password_that_reaches_the_file()
     {
         var first = await Service().RunAsync(Options(), CancellationToken.None);
-        _roles.Clear();
-        _databases.Clear();
+        _server.Roles.Clear();
+        _server.Databases.Clear();
 
         var second = await Service().RunAsync(Options(), CancellationToken.None);
 
@@ -204,9 +200,23 @@ public class DockerRegisterAppServiceTests
     }
 
     [Test]
+    public async Task Registry_older_than_an_unregistration_is_refused_instead_of_creating_an_empty_database()
+    {
+        await Service().RunAsync(Options(), CancellationToken.None);
+        _server.Databases.Remove("appa");
+        _server.Databases["appa_retained_20261222"] = "appa";
+        _admin.Statements.Clear();
+        _permissions.Calls.Clear();
+
+        var failure = await RefusedUntouched(Options(), AtriumExitCode.Error);
+
+        failure.Message.ShouldContain("appa_retained_20261222");
+    }
+
+    [Test]
     public async Task Role_created_by_someone_else_gets_a_password_set_by_atrium()
     {
-        _roles.Add("appa");
+        _server.Roles.Add("appa");
         File.WriteAllText(ConnectionFile, "Host=atrium-postgres;Username=appa;Password=abcdefghijklmnopqrstuvwxyzABCDEFGHIJ0123456");
 
         var credentials = await Service().RunAsync(Options(), CancellationToken.None);
@@ -255,7 +265,7 @@ public class DockerRegisterAppServiceTests
     {
         await Service().RunAsync(Options(), CancellationToken.None);
         var content = File.ReadAllText(ConnectionFile);
-        _memberships = 1;
+        _server.Memberships = 1;
 
         await RefusedUntouched(Options() with { RotatePassword = true }, AtriumExitCode.Error);
 
@@ -340,7 +350,7 @@ public class DockerRegisterAppServiceTests
     [Test]
     public async Task Database_owned_by_another_role_is_refused_before_anything_changes()
     {
-        _databases["appa"] = "appb";
+        _server.Databases["appa"] = "appb";
 
         await RefusedUntouched(Options(), AtriumExitCode.Error);
     }
@@ -348,8 +358,8 @@ public class DockerRegisterAppServiceTests
     [Test]
     public async Task Role_that_is_a_member_of_other_roles_is_refused()
     {
-        _roles.Add("appa");
-        _memberships = 1;
+        _server.Roles.Add("appa");
+        _server.Memberships = 1;
 
         var failure = await Should.ThrowAsync<AtriumToolException>(() => Service().RunAsync(Options(), CancellationToken.None));
 
@@ -539,35 +549,4 @@ public class DockerRegisterAppServiceTests
         _log.Redactor,
         TimeProvider.System,
         _log.For<DockerRegisterAppService>());
-
-    private object? Answer(string sql)
-    {
-        var name = Regex.Match(sql, "'([a-z0-9_]+)'").Groups[1].Value;
-        if (sql.Contains("pg_get_userbyid", StringComparison.Ordinal))
-        {
-            return _databases.GetValueOrDefault(name);
-        }
-
-        if (sql.Contains("pg_auth_members", StringComparison.Ordinal))
-        {
-            return (long)_memberships;
-        }
-
-        return sql.Contains("pg_roles", StringComparison.Ordinal) ? (_roles.Contains(name) ? 1L : 0L) : 1;
-    }
-
-    private void Apply(string sql)
-    {
-        var role = Regex.Match(sql, "^CREATE ROLE \"([a-z0-9_]+)\"");
-        if (role.Success)
-        {
-            _roles.Add(role.Groups[1].Value);
-        }
-
-        var database = Regex.Match(sql, "^CREATE DATABASE \"([a-z0-9_]+)\" OWNER \"([a-z0-9_]+)\"");
-        if (database.Success)
-        {
-            _databases[database.Groups[1].Value] = database.Groups[2].Value;
-        }
-    }
 }

@@ -15,10 +15,11 @@ namespace Atrium.Tool.Platform.Linux;
 /// Creates Atrium's own PostgreSQL cluster <c>19/atrium</c> on Debian/Ubuntu once: <c>pg_createcluster --start-conf manual</c> (the
 /// distribution's <c>main</c> cluster is never touched), Atrium's settings, a rendered <c>pg_hba.conf</c> and <c>pg_ident.conf</c>
 /// (peer authentication through the map), the ownership marker, then its own unit. A cluster folder that exists but has no marker of
-/// this installation, or a configuration folder without a data folder, is refused and left untouched.
+/// this installation, or a configuration folder without a data folder, is refused and left untouched. The configuration folder belongs
+/// to postgres, so modes are set on the open file and owners without following a link.
 /// </summary>
 /// <param name="layout">Folders of this installation.</param>
-/// <param name="runner">Runs pg_createcluster, chown and chmod.</param>
+/// <param name="runner">Runs pg_createcluster and chown.</param>
 /// <param name="systemd">Writes and starts the cluster's unit.</param>
 /// <param name="time">Source of the marker time.</param>
 /// <param name="logger">Progress log.</param>
@@ -38,9 +39,10 @@ public sealed class LinuxClusterProvisioner(
     public const string PostgresOsUser = "postgres";
     private const string CreateCluster = "pg_createcluster";
     private const string Chown = "chown";
-    private const string Chmod = "chmod";
     private const string PostgresOwner = "postgres:postgres";
-    private const string ConfigMode = "0640";
+    private const string NoFollow = "-h";
+    private const UnixFileMode AccessFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead;
+    private const UnixFileMode SettingsFileMode = AccessFileMode | UnixFileMode.OtherRead;
     private const string BinFolder = "bin";
     private const string Hba = "pg_hba.conf";
     private const string Ident = "pg_ident.conf";
@@ -65,9 +67,11 @@ public sealed class LinuxClusterProvisioner(
             }
 
             Run(CreateCluster, major.ToString(CultureInfo.InvariantCulture), AtriumNames.LinuxClusterName, "--start-conf", "manual", "--port", port.ToString(CultureInfo.InvariantCulture));
-            File.AppendAllText(Path.Combine(configDir, ConfFile), LinuxPostgresConf.Render(port));
+            var settings = Path.Combine(configDir, ConfFile);
+            var settingsMode = OperatingSystem.IsWindows() ? SettingsFileMode : File.GetUnixFileMode(settings);
+            WriteConfig(settings, UnlockedFile.ReadAllText(settings) + LinuxPostgresConf.Render(port), settingsMode);
             new ClusterMarker(installId, major, time.GetUtcNow()).Write(dataDir);
-            Run(Chown, PostgresOwner, Path.Combine(dataDir, AtriumNames.ClusterMarkerFile));
+            Run(Chown, NoFollow, PostgresOwner, Path.Combine(dataDir, AtriumNames.ClusterMarkerFile));
             created = true;
             logger.LogInformation("Created cluster {Major}/{Name} on port {Port}.", major, AtriumNames.LinuxClusterName, port);
         }
@@ -95,21 +99,26 @@ public sealed class LinuxClusterProvisioner(
             .. restoreDatabase is null ? [] : new[] { ("root", AtriumNames.RestoreRole) },
             .. apps.Select(app => (app.OsUser, app.Role)),
         ]);
-        WriteConfig(Path.Combine(configDir, Hba), hba);
-        WriteConfig(Path.Combine(configDir, Ident), ident);
+        WriteConfig(Path.Combine(configDir, Hba), hba, AccessFileMode);
+        WriteConfig(Path.Combine(configDir, Ident), ident, AccessFileMode);
     }
 
-    private void WriteConfig(string path, string content)
+    private void WriteConfig(string path, string content, UnixFileMode mode)
     {
         var partial = path + AtriumNames.PartialSuffix;
         File.Delete(partial);
         using (var stream = PrivateFile.CreateNew(partial))
         {
             stream.Write(Encoding.UTF8.GetBytes(content));
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(stream.SafeFileHandle, mode);
+            }
+
+            stream.Flush(flushToDisk: true);
         }
 
-        Run(Chown, PostgresOwner, partial);
-        Run(Chmod, ConfigMode, partial);
+        Run(Chown, NoFollow, PostgresOwner, partial);
         File.Move(partial, path, overwrite: true);
     }
 

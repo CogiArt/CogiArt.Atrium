@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Diagnostics;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Paths;
 using Atrium.Tool.Platform.Linux;
@@ -68,7 +69,7 @@ public class LinuxClusterProvisionerTests
 
     [Test]
     [Platform("Linux")]
-    public void Access_files_are_written_for_their_owner_only_until_chmod_widens_them()
+    public void Access_files_get_their_mode_on_the_new_file_and_their_owner_without_following_links()
     {
         if (OperatingSystem.IsWindows())
         {
@@ -77,7 +78,9 @@ public class LinuxClusterProvisionerTests
 
         Provisioner().EnsureCluster(Install, 5581, "Atrium Database");
 
-        File.GetUnixFileMode(Path.Combine(Provisioner().ConfigDir(19), "pg_hba.conf")).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        File.GetUnixFileMode(Path.Combine(Provisioner().ConfigDir(19), "pg_hba.conf")).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
+        _runner.Calls.ShouldNotContain(call => call.FileName == "chmod");
+        _runner.Calls.Where(call => call.FileName == "chown").ShouldAllBe(call => call.Arguments[0] == "-h");
     }
 
     [Test]
@@ -111,6 +114,38 @@ public class LinuxClusterProvisionerTests
         Should.Throw<AtriumToolException>(() => Provisioner().EnsureCluster(Install, 5581, "x"));
 
         _runner.Calls.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void A_linked_data_root_gets_its_cluster_and_marker_and_a_repair_run_works()
+    {
+        var disk = Directory.CreateDirectory(Path.Combine(_root, "other-disk")).FullName;
+        var link = _layout.PgDataRoot;
+        Link(link, disk);
+        try
+        {
+            Provisioner().EnsureCluster(Install, 5581, "x").ShouldBeTrue();
+
+            File.Exists(Path.Combine(_layout.PgData(19), "atrium-cluster.json")).ShouldBeTrue();
+            Provisioner().EnsureCluster(Install, 5581, "x").ShouldBeFalse();
+        }
+        finally
+        {
+            Directory.Delete(link);
+        }
+    }
+
+    private static void Link(string link, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return;
+        }
+
+        using var junction = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", link, target]) { RedirectStandardOutput = true })!;
+        junction.WaitForExit();
+        junction.ExitCode.ShouldBe(0);
     }
 
     [Test]

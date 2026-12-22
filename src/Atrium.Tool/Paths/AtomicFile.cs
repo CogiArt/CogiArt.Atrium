@@ -9,7 +9,8 @@ namespace Atrium.Tool.Paths;
 /// Writes a small file all at once: the content goes to a uniquely named partial file next to it (created new, flushed to disk), which
 /// is then moved into place, so a reader never sees half a file and a crash leaves at most a partial file. The partial name starts with
 /// "ignore.", the prefix the .NET key-per-file configuration skips, so a running app never reads it as a setting. Every path is checked
-/// for reparse points first.
+/// for reparse points first. On Unix the partial is readable by its owner only while it is written, so nobody else can lock it, and gets
+/// its final mode before the rename.
 /// </summary>
 public static class AtomicFile
 {
@@ -19,7 +20,8 @@ public static class AtomicFile
     /// <param name="path">Final file path.</param>
     /// <param name="content">Bytes to write.</param>
     /// <param name="overwrite">Replace an existing file; without it an existing file wins and false is returned.</param>
-    public static bool Write(string path, byte[] content, bool overwrite)
+    /// <param name="prepare">Gives the finished partial its final owner and mode; by default everyone may read it, as far as its folder allows.</param>
+    public static bool Write(string path, byte[] content, bool overwrite, Action<string>? prepare = null)
     {
         var partial = Path.Combine(
             Path.GetDirectoryName(Path.GetFullPath(path))!,
@@ -28,12 +30,13 @@ public static class AtomicFile
         PathGuard.EnsureNoReparsePoint(partial);
         try
         {
-            using (var stream = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var stream = PrivateFile.CreateNew(partial))
             {
                 stream.Write(content);
                 stream.Flush(flushToDisk: true);
             }
 
+            (prepare ?? PrivateFile.AllowEveryoneToRead)(partial);
             try
             {
                 File.Move(partial, path, overwrite);

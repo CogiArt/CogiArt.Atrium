@@ -41,7 +41,7 @@ public sealed class MachineKeyStore(AtriumLayout layout, IKeyProtector protector
         acl.SetExclusive(Folder(), WindowsAtriumLayout.AdminAcl);
         var key = RandomNumberGenerator.GetBytes(BackupFormatConstants.KeySizeBytes);
         PathGuard.EnsureNoReparsePoint(PathOf(id));
-        if (AtomicFile.Write(PathOf(id), protector.Protect(key), overwrite: false))
+        if (AtomicFile.Write(PathOf(id), protector.Protect(key), overwrite: false, PrivateFile.KeepOwnerOnly))
         {
             acl.SetExclusiveFile(PathOf(id), WindowsAtriumLayout.AdminAcl);
             return (id, key);

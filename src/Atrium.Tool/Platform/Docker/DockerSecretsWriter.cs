@@ -29,6 +29,8 @@ public sealed class DockerSecretsWriter(DockerAtriumLayout layout, IUnixPermissi
     private const UnixFileMode AppFile = UnixFileMode.UserRead;
     private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
 
+    public bool IsMounted(string target) => Directory.Exists(target) && mounts.IsMountPoint(target);
+
     public DockerSecretsClaim Claim(string target, UnixAccount account)
     {
         var original = permissions.Read(target);
@@ -67,7 +69,7 @@ public sealed class DockerSecretsWriter(DockerAtriumLayout layout, IUnixPermissi
         foreach (var (name, value) in values)
         {
             var path = Path.Combine(target, name);
-            AtomicFile.Write(path, Utf8WithoutBom.GetBytes(value), overwrite: true);
+            AtomicFile.Write(path, Utf8WithoutBom.GetBytes(value), overwrite: true, PrivateFile.KeepOwnerOnly);
             permissions.SetMode(path, AppFile);
             permissions.SetOwner(path, account);
         }

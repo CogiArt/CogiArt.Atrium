@@ -122,7 +122,12 @@ public sealed class LinuxSpeechProvisioner(
 
         var token = SecretFile.Read(AdminTokenFile);
         redactor.Register(token);
-        AtomicFile.Write(ClientsFile, Encoding.UTF8.GetBytes(Speech.SpeechServiceProvisioner.ClientsHeader), overwrite: false);
+        var clientsAcl = new SpeechUnixAclWriter(runner);
+        AtomicFile.Write(
+            ClientsFile,
+            Encoding.UTF8.GetBytes(Speech.SpeechServiceProvisioner.ClientsHeader),
+            overwrite: false,
+            partial => clientsAcl.SetExclusiveFile(partial, Speech.SpeechServiceProvisioner.SpeechFolderAcl));
         File.SetUnixFileMode(AdminTokenFile, AdminTokenMode);
         runner.Run("chown", [AtriumNames.SpeechUser + ":" + AtriumNames.SpeechUser, AdminTokenFile], CommandTimeout);
         File.SetUnixFileMode(ClientsFile, SpeechFileMode);

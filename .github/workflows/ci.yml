@@ -290,7 +290,7 @@ jobs:
           set -e
           [ "$code" -eq 2 ] || { echo "expected exit 2, got $code"; exit 1; }
           set +e
-          docker run --rm atrium:ci unregister-app --app appa > refused.log 2>&1
+          docker run --rm atrium:ci status > refused.log 2>&1
           code=$?
           set -e
           [ "$code" -eq 2 ] || { cat refused.log; echo "expected exit 2, got $code"; exit 1; }
@@ -442,6 +442,95 @@ jobs:
           [ "$running" = true ] || { echo "invalid setup: the lock holder stopped during rotate-password"; exit 1; }
           after=$(password)
           [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ] || { echo "the password of appa did not change"; exit 1; }
+      - name: Unregister one app keeps its data, and register-app brings it back
+        run: |
+          set -euo pipefail
+          compose="docker compose -f docker/compose.atrium.yaml --profile provision"
+          job() {
+            volume=$1
+            shift
+            if [ -n "$volume" ]; then
+              $compose run --rm -T -v "$volume-secrets:/atrium/secrets/$volume" atrium-provision "$@"
+            else
+              $compose run --rm -T atrium-provision "$@"
+            fi
+          }
+          register_appa() { job appa register-app --app appa --service-account 10001 --service-name appa --secrets-out /atrium/secrets/appa; }
+          superuser() { docker compose -f docker/compose.atrium.yaml exec -T atrium-postgres psql -U postgres -v ON_ERROR_STOP=1 -Atc "$1"; }
+          as_app() {
+            docker run --rm --network atrium --user "$2:$2" -v "$1-secrets:/s:ro" -e SQL="$3" postgres:19 sh -c '
+              value() { sed -n "s/.*$1=\([^;]*\).*/\1/p" /s/ConnectionStrings__Default; }
+              PGPASSWORD=$(value Password)
+              export PGPASSWORD
+              psql "host=$(value Host) port=$(value Port) user=$(value Username) dbname=$(value Database) require_auth=scram-sha-256" -v ON_ERROR_STOP=1 -Atqc "$SQL"'
+          }
+          password() { docker run --rm -v "$1-secrets:/s:ro" --entrypoint cat atrium:local /s/ConnectionStrings__Default | sed -n 's/.*Password=\([^;]*\).*/\1/p'; }
+          registry() { docker run --rm -v atrium_atrium-registry:/r:ro --entrypoint cat atrium:local /r/atrium.json > registry.json; }
+
+          as_app appa 10001 "create table kept (marker text); insert into kept values ('before-unregister')"
+          old=$(password appa)
+
+          sessions() { superuser "select count(*) from pg_stat_activity where usename = 'appa' and datname = 'postgres'"; }
+          trap 'docker rm -f atrium-open-session >/dev/null 2>&1 || true' EXIT
+          docker run -d --name atrium-open-session --network atrium -e PGPASSWORD="$old" postgres:19 psql "host=atrium-postgres user=appa dbname=postgres" -c "select pg_sleep(600)" >/dev/null
+          for i in $(seq 1 30); do
+            [ "$(sessions)" = 1 ] && break
+            sleep 1
+          done
+          [ "$(sessions)" = 1 ] || { docker logs atrium-open-session; echo "invalid setup: appa has no open session on postgres"; exit 1; }
+
+          code=0
+          job appa unregister-app --app appa --delete-data > delete.log 2>&1 || code=$?
+          [ "$code" -eq 2 ] || { cat delete.log; echo "--delete-data: expected exit 2, got $code"; exit 1; }
+          grep -q 'backup job' delete.log || { cat delete.log; exit 1; }
+          as_app appa 10001 "select marker from kept" | grep -qx before-unregister
+
+          job appa unregister-app --app appa > unregister.log 2>&1 || { cat unregister.log; exit 1; }
+          job appa unregister-app --app appa > unregister-again.log 2>&1 || { cat unregister-again.log; exit 1; }
+          cat unregister.log unregister-again.log
+          grep -q 'already unregistered' unregister-again.log
+          docker run --rm -v appa-secrets:/s:ro --entrypoint test atrium:local ! -e /s/ConnectionStrings__Default || { echo "the connection string of appa is still there"; exit 1; }
+          mode=$(docker run --rm -v appa-secrets:/s:ro --entrypoint stat atrium:local -c '%a %u %g' /s)
+          [ "$mode" = "500 10001 10001" ] || { echo "unexpected owner or mode of the secrets folder: $mode"; exit 1; }
+          superuser "select rolcanlogin from pg_roles where rolname = 'appa'" | grep -qx f
+          [ "$(sessions)" = 0 ] || { echo "the open session of appa on postgres survived unregister-app"; exit 1; }
+          if docker run --rm --network atrium -e PGPASSWORD="$old" postgres:19 psql "host=atrium-postgres user=appa dbname=postgres" -Atc 'select 1' > login.log 2>&1; then
+            echo "appa can still log in"; exit 1
+          fi
+          grep -q 'is not permitted to log in' login.log || { cat login.log; exit 1; }
+          registry
+          jq -e '[.apps[].id] | sort == ["appb", "appc"]' registry.json
+          retained=$(jq -er '.retained[] | select(.app == "appa") | .database' registry.json)
+          superuser "select count(*) from pg_database where datname = '$retained'" | grep -qx 1
+          superuser "select count(*) from pg_database where datname = 'appa'" | grep -qx 0
+          as_app appb 10002 "select current_database()" | grep -qx appb
+          if grep -qF -- "$old" registry.json unregister.log unregister-again.log delete.log; then echo "the password of appa is in the registry or the job output"; exit 1; fi
+
+          job "" unregister-app --app appc > unmounted-unregister.log 2>&1 || { cat unmounted-unregister.log; exit 1; }
+          grep -q 'not mounted' unmounted-unregister.log || { cat unmounted-unregister.log; exit 1; }
+
+          register_appa > reattach.log 2>&1 || { cat reattach.log; exit 1; }
+          cat reattach.log
+          as_app appa 10001 "select marker from kept" | grep -qx before-unregister
+          [ "$(password appa)" != "$old" ] || { echo "the password of appa did not change"; exit 1; }
+          registry
+          jq -e '[.retained[] | select(.app == "appa")] == []' registry.json
+          superuser "select count(*) from pg_database where datname = '$retained'" | grep -qx 0
+
+          gone=$(jq -er '.retained[] | select(.app == "appc") | .database' registry.json)
+          superuser "drop database $gone with (force)"
+          job "" unregister-app --app appc > gone.log 2>&1 || { cat gone.log; exit 1; }
+          grep -q 'retained entry was removed' gone.log || { cat gone.log; exit 1; }
+          registry
+          jq -e '[.retained[] | select(.app == "appc")] == []' registry.json
+
+          docker volume create appd-secrets
+          job appd register-app --app appd --service-account 10005 --service-name appd --secrets-out /atrium/secrets/appd > appd.log 2>&1 || { cat appd.log; exit 1; }
+          superuser "drop database appd with (force)"
+          job appd unregister-app --app appd > appd-unregister.log 2>&1 || { cat appd-unregister.log; exit 1; }
+          grep -q 'had no database' appd-unregister.log || { cat appd-unregister.log; exit 1; }
+          registry
+          jq -e '([.apps[].id] | index("appd")) == null and [.retained[] | select(.app == "appd")] == []' registry.json
       - name: Speech service container is running
         run: |
           sleep 10
@@ -452,7 +541,7 @@ jobs:
         if: always()
         run: |
           docker compose -f docker/compose.atrium.yaml down -v
-          docker volume rm -f appa-secrets appb-secrets appc-secrets
+          docker volume rm -f appa-secrets appb-secrets appc-secrets appd-secrets
 
   windows-elevated:
     name: windows-elevated (${{ matrix.rid }})

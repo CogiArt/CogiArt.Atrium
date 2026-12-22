@@ -2,6 +2,7 @@
 
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
+using Atrium.Tool.Paths;
 using Atrium.Tool.Ensure;
 using Atrium.Tool.Locking;
 using Atrium.Tool.Registry;
@@ -51,7 +52,7 @@ public sealed class BackupTargetService(IProvisioningLock provisioningLock, IReg
         try
         {
             Directory.CreateDirectory(target);
-            File.WriteAllText(probe, string.Empty);
+            PrivateFile.CreateNew(probe).Dispose();
             File.Delete(probe);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)

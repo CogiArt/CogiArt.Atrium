@@ -29,7 +29,7 @@ public sealed class AppKeyStore(AtriumLayout layout, IKeyProtector protector, IA
         if (!File.Exists(path))
         {
             var created = RandomNumberGenerator.GetBytes(KeyBytes);
-            if (AtomicFile.Write(path, protector.Protect(created), overwrite: false))
+            if (AtomicFile.Write(path, protector.Protect(created), overwrite: false, PrivateFile.KeepOwnerOnly))
             {
                 acl.SetExclusiveFile(path, WindowsAtriumLayout.AdminAcl);
                 return created;

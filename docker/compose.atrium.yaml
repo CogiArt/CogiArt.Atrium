@@ -9,13 +9,16 @@
 #   chmod 0400 secrets/atrium-speech-admin && chown 1654:1654 secrets/atrium-speech-admin
 # Inside the compose network the speech service listens on http://atrium-speech:8000 (the image default), not on 5575.
 # One-shot job: docker compose --profile provision run --rm atrium-provision   (build the image first: docker build -t atrium:local -f docker/Dockerfile .)
-# State: the services start and `ensure` runs; `register-app` runs (CI job `docker`); backup, restore and unregister-app are not written.
+# State: the services start and `ensure` runs; `register-app` and `unregister-app` run (CI job `docker`); backup and restore are not written.
 # An app gets its database from the same job, after `ensure`, on every `compose up` (an init service of the app, or by hand):
 #   docker compose --profile provision run --rm -v <app>-secrets:/atrium/secrets/<app> atrium-provision \
 #     register-app --app <app> --service-account <uid[:gid]> --service-name <service> --secrets-out /atrium/secrets/<app>
 # <uid[:gid]> is the numeric user of the app container (never 0). Give every app its own volume AND its own path, and mount the volume
 # exactly at --secrets-out (a subfolder of a mount is refused). The app mounts its volume read-only and reads it as key-per-file (ConnectionStrings__Default; the folder is
 # 0500 and the files 0400, owned by that uid), and mounts atrium-registry read-only at /atrium/registry. It joins the network atrium.
+# Removing an app keeps its data (the database is renamed, the login is closed; register-app brings it back). `--delete-data` is refused.
+# With the app's volume mounted as above, its connection string is deleted as well:
+#   docker compose --profile provision run --rm -v <app>-secrets:/atrium/secrets/<app> atrium-provision unregister-app --app <app>
 
 name: atrium
 

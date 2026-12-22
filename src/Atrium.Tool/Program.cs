@@ -85,7 +85,9 @@ public static class Program
     private static int UnregisterApp(AppId app, bool deleteData, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsUnregisterAppComposition.Run(app, deleteData, log.Redactor, Console.Error)
-            : Platform.Linux.LinuxUnregisterAppComposition.Run(app, deleteData, log.Redactor, Console.Error);
+            : Platform.Docker.DockerSettings.IsActive
+                ? Platform.Docker.DockerUnregisterAppComposition.Run(app, log.Redactor, Console.Error)
+                : Platform.Linux.LinuxUnregisterAppComposition.Run(app, deleteData, log.Redactor, Console.Error);
 
     private static int Models(ModelsOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()

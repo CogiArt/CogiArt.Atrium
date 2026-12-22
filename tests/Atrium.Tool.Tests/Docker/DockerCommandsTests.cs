@@ -12,14 +12,13 @@ namespace Atrium.Tool.Tests.Docker;
 [TestFixture]
 public class DockerCommandsTests
 {
-    private static readonly string[] Allowed = [nameof(AtriumCommands.Ensure), nameof(AtriumCommands.RegisterApp)];
+    private static readonly string[] Allowed = [nameof(AtriumCommands.Ensure), nameof(AtriumCommands.RegisterApp), nameof(AtriumCommands.UnregisterApp)];
 
     private List<string> _ran = null!;
 
     [SetUp]
     public void SetUp() => _ran = [];
 
-    [TestCase("unregister-app --app appa")]
     [TestCase("status")]
     [TestCase("remove")]
     [TestCase("backup --all")]
@@ -38,11 +37,22 @@ public class DockerCommandsTests
 
     [TestCase("ensure", "ensure")]
     [TestCase("register-app --app appa --service-account 10001 --service-name appa --secrets-out /s", "register-app")]
-    public void Ensure_and_register_app_still_run(string line, string expected)
+    [TestCase("unregister-app --app appa", "unregister-app")]
+    public void Implemented_commands_still_run(string line, string expected)
     {
         Invoke(line).ShouldBe(0);
 
         _ran.ShouldBe([expected]);
+    }
+
+    [Test]
+    public void Unregister_app_with_delete_data_is_a_usage_error_that_names_the_missing_backup_job()
+    {
+        var failure = Should.Throw<AtriumToolException>(() => Invoke("unregister-app --app appa --delete-data"));
+
+        failure.Code.ShouldBe(AtriumExitCode.Usage);
+        failure.Message.ShouldContain("backup job");
+        _ran.ShouldBeEmpty();
     }
 
     [Test]

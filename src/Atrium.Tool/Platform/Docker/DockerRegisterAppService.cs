@@ -17,6 +17,7 @@ namespace Atrium.Tool.Platform.Docker;
 /// <c>atrium register-app</c> in the Docker flavour, run on every <c>compose up</c>: the app's login role with a password and its own
 /// database in the PostgreSQL container, the connection string as key-per-file in the app's secrets volume, and the registry entry.
 /// pg_hba.conf belongs to the container and is not touched; speech keys, key rings and backup keys are not written.
+/// An app that was unregistered gets its retained database back (<see cref="RetainedDatabases"/>).
 /// The secrets file is the truth: a registered app keeps the password found there and it is set on the role again, so the two cannot
 /// drift apart. A new password is set when the app is not registered, its role is missing, the file holds no usable password or a
 /// rotation is asked for; the old file is deleted first, so a crash leaves "missing" and the next run repairs it.
@@ -63,7 +64,11 @@ public sealed partial class DockerRegisterAppService(
         var admin = adminFactory(registry.Postgres.Port);
         await PostgresHealth.WaitUntilHealthyAsync(admin, DockerSettings.HealthTimeout, DockerSettings.HealthInterval, cancellationToken).ConfigureAwait(false);
         var provisioner = new AppProvisioner(admin, redactor);
-        var (_, roleExists) = await provisioner.InspectAsync(app, database, cancellationToken).ConfigureAwait(false);
+        var (databaseExists, roleExists) = await provisioner.InspectAsync(app, database, cancellationToken).ConfigureAwait(false);
+        if (existing is not null && !databaseExists)
+        {
+            await RefuseStaleRegistryAsync(admin, database, role, cancellationToken).ConfigureAwait(false);
+        }
 
         using var claim = secrets.Claim(target, account);
         var connection = secrets.ReadConnection(target);
@@ -72,6 +77,9 @@ public sealed partial class DockerRegisterAppService(
             throw new AtriumToolException(AtriumExitCode.Error, $"'{target}' holds the secrets of another app; give every app its own volume. Nothing was changed.");
         }
 
+        var retained = existing is null
+            ? await RetainedDatabases.ReattachAsync(admin, registry, app, database, logger, cancellationToken).ConfigureAwait(false)
+            : null;
         var kept = existing is not null && roleExists && !options.RotatePassword ? KeptPassword(connection) : null;
         if (kept is null)
         {
@@ -87,10 +95,25 @@ public sealed partial class DockerRegisterAppService(
 
         secrets.Write(target, account.ToString(), Values(registry.Postgres.Port, database, role, password));
         var apps = registry.Apps.Where(other => other != existing).Append(Entry(options, database, account, target, existing, registry)).ToList();
-        store.Write(registry with { Apps = apps });
+        store.Write(registry with
+        {
+            Apps = apps,
+            Retained = retained is null ? registry.Retained : registry.Retained.Where(other => other != retained).ToList(),
+        });
         claim.HandOver();
         logger.LogInformation("Registered app {App}: {Credentials}, {Kind}.", app.Value, credentials, existing is null ? "new" : "repaired");
         return credentials;
+    }
+
+    private static async Task RefuseStaleRegistryAsync(IPostgresAdmin admin, DatabaseName database, string role, CancellationToken cancellationToken)
+    {
+        var kept = await admin.FirstColumnAsync(AppSqlBuilder.RetainedDatabases(database.Value, role), cancellationToken).ConfigureAwait(false);
+        if (kept.Count > 0)
+        {
+            throw new AtriumToolException(
+                AtriumExitCode.Error,
+                $"'{role}' is registered, but its database '{database}' is missing while '{string.Join("', '", kept)}' exists: the registry is older than the data. Run unregister-app, then register-app, to attach the newest one again. Nothing was changed.");
+        }
     }
 
     private static UnixAccount CheckArguments(RegisterAppOptions options)
@@ -117,18 +140,11 @@ public sealed partial class DockerRegisterAppService(
                 $"'{existing.Id}' is registered with the database '{existing.Database}'; its database cannot change. Nothing was changed.");
         }
 
-        if (registry.Apps.Any(other => other != existing && RegisteredAccount(other).Uid == account.Uid))
+        if (registry.Apps.Any(other => other != existing && DockerAppAccount.Of(other).Uid == account.Uid))
         {
             throw new AtriumToolException(AtriumExitCode.Error, $"The uid {account.Uid} belongs to another app; nothing was changed.");
         }
     }
-
-    private static UnixAccount RegisteredAccount(AppEntry entry) =>
-        UnixAccount.TryParse(entry.ServiceAccount, out var account)
-            ? account
-            : throw new AtriumToolException(
-                AtriumExitCode.Error,
-                $"The registry entry of '{entry.Id}' has the service account '{entry.ServiceAccount}', which is no numeric non-root uid[:gid]. Nothing was changed.");
 
     private string? KeptPassword(NpgsqlConnectionStringBuilder? connection)
     {

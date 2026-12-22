@@ -15,11 +15,12 @@ namespace Atrium.Tool.Apps;
 public static partial class AppSqlBuilder
 {
     private const string PreRestoreInfix = "_prerestore_";
+    private const string RetainedInfix = "_retained_";
     private const string RoleFlags = "LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS";
 
-    public static string PreRestoreDatabases(string database, string role) =>
-        "SELECT datname FROM pg_catalog.pg_database WHERE pg_catalog.pg_get_userbyid(datdba) = " + Literal(role)
-        + $" AND left(datname, {database.Length + PreRestoreInfix.Length}) = {Literal(database + PreRestoreInfix)}";
+    public static string PreRestoreDatabases(string database, string role) => OwnedWithPrefix(database + PreRestoreInfix, role);
+
+    public static string RetainedDatabases(string database, string role) => OwnedWithPrefix(database + RetainedInfix, role);
 
     public static string RoleExists(string role) =>
         $"SELECT count(*) FROM pg_catalog.pg_roles WHERE rolname = {Literal(role)}";
@@ -67,6 +68,9 @@ public static partial class AppSqlBuilder
     public static string TerminateSessions(string database) =>
         $"SELECT count(pg_catalog.pg_terminate_backend(pid)) FROM pg_catalog.pg_stat_activity WHERE datname = {Literal(database)} AND pid <> pg_catalog.pg_backend_pid()";
 
+    public static string TerminateSessionsOfRole(string role) =>
+        $"SELECT count(pg_catalog.pg_terminate_backend(pid)) FROM pg_catalog.pg_stat_activity WHERE usename = {Literal(role)} AND pid <> pg_catalog.pg_backend_pid()";
+
     public static string DropDatabase(string database) => $"DROP DATABASE IF EXISTS {SqlIdentifier.Quoted(database)} WITH (FORCE)";
 
     public static string DropRole(string role) => $"DROP ROLE IF EXISTS {SqlIdentifier.Quoted(role)}";
@@ -88,6 +92,10 @@ public static partial class AppSqlBuilder
 
         return statements;
     }
+
+    private static string OwnedWithPrefix(string prefix, string role) =>
+        "SELECT datname FROM pg_catalog.pg_database WHERE pg_catalog.pg_get_userbyid(datdba) = " + Literal(role)
+        + $" AND left(datname, {prefix.Length}) = {Literal(prefix)}";
 
     private static string Literal(string name) =>
         PlainName().IsMatch(name) ? $"'{name}'" : throw new ArgumentException($"'{name}' is not a plain lower case name.", nameof(name));

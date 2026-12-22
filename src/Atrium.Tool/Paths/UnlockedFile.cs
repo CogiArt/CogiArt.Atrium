@@ -48,7 +48,11 @@ public static class UnlockedFile
         return content.ToArray();
     }
 
-    /// <summary>Copies over an existing destination and keeps the source's write time where the target allows it (some network targets refuse file times), like <see cref="File.Copy(string, string, bool)"/>.</summary>
+    /// <summary>
+    /// Copies over an existing destination and keeps the source's write time, like <see cref="File.Copy(string, string, bool)"/>. On Linux
+    /// an existing destination is deleted and created again (never written into, so a lock on it does not matter), private while it is
+    /// filled and readable afterwards; some network targets refuse file modes or times, which is ignored.
+    /// </summary>
     public static void Copy(string source, string destination)
     {
         if (!OperatingSystem.IsLinux())
@@ -57,17 +61,24 @@ public static class UnlockedFile
             return;
         }
 
+        File.Delete(destination);
         using (var input = OpenRead(source))
-        using (var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None))
+        using (var output = PrivateFile.CreateNew(destination))
         {
             input.CopyTo(output);
         }
 
+        WhereAllowed(() => PrivateFile.AllowEveryoneToRead(destination));
+        WhereAllowed(() => File.SetLastWriteTimeUtc(destination, File.GetLastWriteTimeUtc(source)));
+    }
+
+    private static void WhereAllowed(Action change)
+    {
         try
         {
-            File.SetLastWriteTimeUtc(destination, File.GetLastWriteTimeUtc(source));
+            change();
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception refused) when (refused is UnauthorizedAccessException or IOException)
         {
         }
     }

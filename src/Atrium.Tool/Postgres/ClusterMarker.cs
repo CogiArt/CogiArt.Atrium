@@ -10,7 +10,8 @@ namespace Atrium.Tool.Postgres;
 
 /// <summary>
 /// The atrium-cluster.json marker in a data folder: proof that Atrium created this cluster for this installation. A cluster folder
-/// without it, or with another installation's id, is never touched (exit 1), which keeps Atrium away from foreign clusters.
+/// without it, or with another installation's id, is never touched (exit 1), which keeps Atrium away from foreign clusters. The data
+/// folder may lie behind a link (a PostgreSQL folder on another disk), so writing does not refuse linked parents.
 /// </summary>
 /// <param name="InstallId">Installation that created the cluster.</param>
 /// <param name="Major">PostgreSQL major of the cluster.</param>
@@ -47,6 +48,18 @@ public sealed record ClusterMarker(Guid InstallId, int Major, DateTimeOffset Cre
         return marker;
     }
 
-    public void Write(string dataDir) =>
-        File.WriteAllText(Path.Combine(dataDir, AtriumNames.ClusterMarkerFile), JsonSerializer.Serialize(this, ClusterMarkerJson.Default.ClusterMarker), Utf8WithoutBom);
+    public void Write(string dataDir)
+    {
+        var path = Path.Combine(dataDir, AtriumNames.ClusterMarkerFile);
+        var partial = path + AtriumNames.PartialSuffix;
+        File.Delete(partial);
+        using (var stream = PrivateFile.CreateNew(partial))
+        {
+            stream.Write(Utf8WithoutBom.GetBytes(JsonSerializer.Serialize(this, ClusterMarkerJson.Default.ClusterMarker)));
+            stream.Flush(flushToDisk: true);
+        }
+
+        PrivateFile.AllowEveryoneToRead(partial);
+        File.Move(partial, path, overwrite: true);
+    }
 }
