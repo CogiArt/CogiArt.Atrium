@@ -9,7 +9,7 @@
 #   chmod 0400 secrets/atrium-speech-admin && chown 1654:1654 secrets/atrium-speech-admin
 # Inside the compose network the speech service listens on http://atrium-speech:8000 (the image default), not on 5575.
 # One-shot job: docker compose --profile provision run --rm atrium-provision   (build the image first: docker build -t atrium:local -f docker/Dockerfile .)
-# State: the services start and `ensure` runs; `register-app` is written (CI proof pending); backup, restore and unregister-app are not.
+# State: the services start and `ensure` runs; `register-app` runs (CI job `docker`); backup, restore and unregister-app are not written.
 # An app gets its database from the same job, after `ensure`, on every `compose up` (an init service of the app, or by hand):
 #   docker compose --profile provision run --rm -v <app>-secrets:/atrium/secrets/<app> atrium-provision \
 #     register-app --app <app> --service-account <uid[:gid]> --service-name <service> --secrets-out /atrium/secrets/<app>
