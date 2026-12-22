@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
@@ -21,17 +22,20 @@ public sealed record UnixAccount(uint Uid, uint Gid)
 
     public static UnixAccount Root { get; } = new(RootId, RootId);
 
-    public static UnixAccount Parse(string text)
+    public static UnixAccount Parse(string text) =>
+        TryParse(text, out var account)
+            ? account
+            : throw new AtriumToolException(
+                AtriumExitCode.Usage,
+                "In Docker the service account is the numeric uid[:gid] of the app container, never uid 0. Nothing was changed.");
+
+    public static bool TryParse(string text, [NotNullWhen(true)] out UnixAccount? account)
     {
         var parts = text.Split(Separator);
-        if (parts.Length <= MaxParts && TryId(parts[0], out var uid) && uid != RootId && TryId(parts[^1], out var gid))
-        {
-            return new UnixAccount(uid, gid);
-        }
-
-        throw new AtriumToolException(
-            AtriumExitCode.Usage,
-            "In Docker the service account is the numeric uid[:gid] of the app container, never uid 0. Nothing was changed.");
+        account = parts.Length <= MaxParts && TryId(parts[0], out var uid) && uid != RootId && TryId(parts[^1], out var gid)
+            ? new UnixAccount(uid, gid)
+            : null;
+        return account is not null;
     }
 
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Uid}{Separator}{Gid}");

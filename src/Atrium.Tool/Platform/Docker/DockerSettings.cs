@@ -24,6 +24,9 @@ public static class DockerSettings
     public const string ScramOnly = "ScramSHA256";
     public const string ServerVersionSql = "SHOW server_version";
 
+    public static readonly TimeSpan HealthTimeout = TimeSpan.FromMinutes(2);
+    public static readonly TimeSpan HealthInterval = TimeSpan.FromSeconds(1);
+
     public static bool IsActive => string.Equals(Environment.GetEnvironmentVariable(ModeVariable), ModeOn, StringComparison.Ordinal);
 
     public static string AdminPasswordFile => Environment.GetEnvironmentVariable(AdminPasswordFileVariable) is { Length: > 0 } path ? path : DefaultAdminPasswordFile;

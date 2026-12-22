@@ -38,8 +38,6 @@ public sealed class DockerEnsureService(
     ILogger<DockerEnsureService> logger)
 {
     private const int MinimumPasswordLength = 32;
-    private static readonly TimeSpan HealthTimeout = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan HealthInterval = TimeSpan.FromSeconds(1);
 
     public async Task<EnsureOutcome> RunAsync(CancellationToken cancellationToken)
     {
@@ -50,7 +48,7 @@ public sealed class DockerEnsureService(
         Directory.CreateDirectory(layout.Admin);
 
         var admin = adminFactory();
-        await PostgresHealth.WaitUntilHealthyAsync(admin, HealthTimeout, HealthInterval, cancellationToken).ConfigureAwait(false);
+        await PostgresHealth.WaitUntilHealthyAsync(admin, DockerSettings.HealthTimeout, DockerSettings.HealthInterval, cancellationToken).ConfigureAwait(false);
         var version = await ServerVersionAsync(admin, cancellationToken).ConfigureAwait(false);
         if (!version.StartsWith(AtriumDefaults.PostgresMajor.ToString(CultureInfo.InvariantCulture) + ".", StringComparison.Ordinal))
         {

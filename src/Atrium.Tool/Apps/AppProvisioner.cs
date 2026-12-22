@@ -24,7 +24,10 @@ public sealed class AppProvisioner(IPostgresAdmin admin, SecretRedactor redactor
     private const string ReloadSql = "SELECT pg_catalog.pg_reload_conf()";
     private const string HbaErrorsSql = "SELECT count(*) FROM pg_catalog.pg_hba_file_rules WHERE error IS NOT NULL";
 
-    public async Task<AppCredentials> EnsureAsync(AppId app, DatabaseName database, bool newPassword, CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads whether the app's database and role exist and throws the refusals of this class; changes nothing.
+    /// </summary>
+    public async Task<(bool DatabaseExists, bool RoleExists)> InspectAsync(AppId app, DatabaseName database, CancellationToken cancellationToken)
     {
         var role = app.Value;
         var owner = await admin.ScalarAsync(AppSqlBuilder.DatabaseOwner(database.Value), cancellationToken).ConfigureAwait(false) as string;
@@ -41,10 +44,17 @@ public sealed class AppProvisioner(IPostgresAdmin admin, SecretRedactor redactor
                 AtriumExitCode.Error, $"The role {role} already exists and is a member of other roles; nothing was changed for the app {app}.");
         }
 
+        return (owner is not null, roleExists);
+    }
+
+    public async Task<AppCredentials> EnsureAsync(AppId app, DatabaseName database, bool newPassword, CancellationToken cancellationToken)
+    {
+        var role = app.Value;
+        var (databaseExists, roleExists) = await InspectAsync(app, database, cancellationToken).ConfigureAwait(false);
         var password = roleExists
             ? await RestrictExistingRoleAsync(role, newPassword, cancellationToken).ConfigureAwait(false)
             : await CreateRoleAsync(role, cancellationToken).ConfigureAwait(false);
-        if (owner is null)
+        if (!databaseExists)
         {
             await admin.ExecuteAsync(AppSqlBuilder.CreateDatabase(database.Value, role), cancellationToken).ConfigureAwait(false);
         }

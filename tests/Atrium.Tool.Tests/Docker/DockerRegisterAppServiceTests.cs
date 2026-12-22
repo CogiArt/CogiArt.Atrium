@@ -442,6 +442,56 @@ public class DockerRegisterAppServiceTests
         _permissions.State[_secrets].ShouldBe(original);
     }
 
+    [Test]
+    public async Task Failed_registry_write_restores_the_folder_and_the_next_run_repairs()
+    {
+        var original = new UnixOwnership(UnixAccount.Parse("10002"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        _permissions.State[_secrets] = original;
+
+        await Should.ThrowAsync<IOException>(() => Service(new FailingRegistryStore(_store)).RunAsync(Options(), CancellationToken.None));
+
+        _permissions.State[_secrets].ShouldBe(original);
+        File.Exists(ConnectionFile).ShouldBeTrue();
+        _store.Read()!.Apps.ShouldBeEmpty();
+
+        var credentials = await Service().RunAsync(Options(), CancellationToken.None);
+
+        Connection().Password.ShouldBe(credentials.NewPassword);
+        _store.Read()!.Apps.ShouldHaveSingleItem();
+        _permissions.State[_secrets].Owner.ShouldBe(UnixAccount.Parse("10001"));
+    }
+
+    [Test]
+    public async Task Lockout_that_fails_after_it_took_effect_is_restored()
+    {
+        var original = new UnixOwnership(UnixAccount.Parse("10001"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        _permissions.State[_secrets] = original;
+        _permissions.OnSetOwner = _ =>
+        {
+            _permissions.OnSetOwner = null;
+            throw new TimeoutException("chown");
+        };
+
+        await Should.ThrowAsync<TimeoutException>(() => Service().RunAsync(Options(), CancellationToken.None));
+
+        _permissions.State[_secrets].ShouldBe(original);
+    }
+
+    [Test]
+    public async Task Bad_service_account_of_another_registry_entry_is_reported_as_an_error()
+    {
+        await Service().RunAsync(Options(), CancellationToken.None);
+        var registry = _store.Read()!;
+        _store.Write(registry with { Apps = [registry.Apps.Single() with { ServiceAccount = "somebody" }] });
+        _admin.Statements.Clear();
+        _permissions.Calls.Clear();
+
+        var failure = await RefusedUntouched(Options("appb", Folder("appb")) with { ServiceAccount = "10002" }, AtriumExitCode.Error);
+
+        failure.Message.ShouldContain("appa");
+        failure.Message.ShouldContain("somebody");
+    }
+
     private string ConnectionFile => Path.Combine(_secrets, SecretNames.ConnectionString);
 
     private NpgsqlConnectionStringBuilder Connection() => new(File.ReadAllText(ConnectionFile));
@@ -461,7 +511,7 @@ public class DockerRegisterAppServiceTests
         junction.ExitCode.ShouldBe(0);
     }
 
-    private async Task RefusedUntouched(RegisterAppOptions options, AtriumExitCode expected)
+    private async Task<AtriumToolException> RefusedUntouched(RegisterAppOptions options, AtriumExitCode expected)
     {
         var registry = File.Exists(_layout.RegistryFile) ? File.ReadAllText(_layout.RegistryFile) : null;
         _admin.Statements.Clear();
@@ -473,15 +523,16 @@ public class DockerRegisterAppServiceTests
         _admin.Statements.ShouldNotContain(sql => Regex.IsMatch(sql, "^(CREATE|ALTER|GRANT|REVOKE|DROP)"));
         _permissions.Calls.ShouldBeEmpty();
         (File.Exists(_layout.RegistryFile) ? File.ReadAllText(_layout.RegistryFile) : null).ShouldBe(registry);
+        return failure;
     }
 
     private RegisterAppOptions Options(string app = "appa", string? secrets = null) =>
         new(AppId.Parse(app), "10001", app, secrets ?? _secrets, null);
 
-    private DockerRegisterAppService Service() => new(
+    private DockerRegisterAppService Service(IRegistryStore? store = null) => new(
         _layout,
         new RecordingLock(_layout.LockFile),
-        _store,
+        store ?? _store,
         _ => _admin,
         new DockerSecretsWriter(_layout, _permissions, _mounts, _adminSecret),
         PostgresHost,

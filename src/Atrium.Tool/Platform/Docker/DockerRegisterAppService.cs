@@ -1,6 +1,5 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using System.Globalization;
 using System.Text.RegularExpressions;
 using Atrium.Tool.Apps;
 using Atrium.Tool.Cli;
@@ -21,6 +20,7 @@ namespace Atrium.Tool.Platform.Docker;
 /// The secrets file is the truth: a registered app keeps the password found there and it is set on the role again, so the two cannot
 /// drift apart. A new password is set when the app is not registered, its role is missing, the file holds no usable password or a
 /// rotation is asked for; the old file is deleted first, so a crash leaves "missing" and the next run repairs it.
+/// When the registry write fails, the folder goes back to its original owner and mode while the new secrets files stay, and the next run repairs it.
 /// </summary>
 /// <param name="layout">Docker layout.</param>
 /// <param name="provisioningLock">Serialises provisioning runs.</param>
@@ -42,9 +42,6 @@ public sealed partial class DockerRegisterAppService(
     TimeProvider time,
     ILogger<DockerRegisterAppService> logger)
 {
-    private static readonly TimeSpan HealthTimeout = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan HealthInterval = TimeSpan.FromSeconds(1);
-
     public async Task<AppCredentials> RunAsync(RegisterAppOptions options, CancellationToken cancellationToken)
     {
         var account = CheckArguments(options);
@@ -64,34 +61,24 @@ public sealed partial class DockerRegisterAppService(
         secrets.Validate(options.SecretsOut, app, registry.Apps);
         var target = Path.GetFullPath(options.SecretsOut);
         var admin = adminFactory(registry.Postgres.Port);
-        await PostgresHealth.WaitUntilHealthyAsync(admin, HealthTimeout, HealthInterval, cancellationToken).ConfigureAwait(false);
-        var databaseOwner = await admin.ScalarAsync(AppSqlBuilder.DatabaseOwner(database.Value), cancellationToken).ConfigureAwait(false) as string;
-        if (databaseOwner is not null && !string.Equals(databaseOwner, role, StringComparison.Ordinal))
-        {
-            throw new AtriumToolException(AtriumExitCode.Error, $"The database {database} already exists and belongs to {databaseOwner}; nothing was changed.");
-        }
-
-        var roleExists = Convert.ToInt64(
-            await admin.ScalarAsync(AppSqlBuilder.RoleExists(role), cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture) > 0;
-        if (roleExists && Convert.ToInt64(
-            await admin.ScalarAsync(AppSqlBuilder.RoleMemberships(role), cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture) > 0)
-        {
-            throw new AtriumToolException(AtriumExitCode.Error, $"The role {role} already exists and is a member of other roles; nothing was changed for the app {app}.");
-        }
+        await PostgresHealth.WaitUntilHealthyAsync(admin, DockerSettings.HealthTimeout, DockerSettings.HealthInterval, cancellationToken).ConfigureAwait(false);
+        var provisioner = new AppProvisioner(admin, redactor);
+        var (_, roleExists) = await provisioner.InspectAsync(app, database, cancellationToken).ConfigureAwait(false);
 
         using var claim = secrets.Claim(target, account);
-        if (secrets.ReadConnection(target)?.Username is { Length: > 0 } owner && !string.Equals(owner, role, StringComparison.Ordinal))
+        var connection = secrets.ReadConnection(target);
+        if (connection?.Username is { Length: > 0 } owner && !string.Equals(owner, role, StringComparison.Ordinal))
         {
             throw new AtriumToolException(AtriumExitCode.Error, $"'{target}' holds the secrets of another app; give every app its own volume. Nothing was changed.");
         }
 
-        var kept = existing is not null && roleExists && !options.RotatePassword ? KeptPassword(target) : null;
+        var kept = existing is not null && roleExists && !options.RotatePassword ? KeptPassword(connection) : null;
         if (kept is null)
         {
             secrets.DeleteConnectionString(target);
         }
 
-        var credentials = await new AppProvisioner(admin, redactor).EnsureAsync(app, database, kept is null, cancellationToken).ConfigureAwait(false);
+        var credentials = await provisioner.EnsureAsync(app, database, kept is null, cancellationToken).ConfigureAwait(false);
         var password = credentials.NewPassword ?? kept!;
         if (credentials.NewPassword is null)
         {
@@ -130,15 +117,22 @@ public sealed partial class DockerRegisterAppService(
                 $"'{existing.Id}' is registered with the database '{existing.Database}'; its database cannot change. Nothing was changed.");
         }
 
-        if (registry.Apps.Any(other => other != existing && UnixAccount.Parse(other.ServiceAccount).Uid == account.Uid))
+        if (registry.Apps.Any(other => other != existing && RegisteredAccount(other).Uid == account.Uid))
         {
             throw new AtriumToolException(AtriumExitCode.Error, $"The uid {account.Uid} belongs to another app; nothing was changed.");
         }
     }
 
-    private string? KeptPassword(string target)
+    private static UnixAccount RegisteredAccount(AppEntry entry) =>
+        UnixAccount.TryParse(entry.ServiceAccount, out var account)
+            ? account
+            : throw new AtriumToolException(
+                AtriumExitCode.Error,
+                $"The registry entry of '{entry.Id}' has the service account '{entry.ServiceAccount}', which is no numeric non-root uid[:gid]. Nothing was changed.");
+
+    private string? KeptPassword(NpgsqlConnectionStringBuilder? connection)
     {
-        if (secrets.ReadConnection(target)?.Password is not { } password || !GeneratedPassword().IsMatch(password))
+        if (connection?.Password is not { } password || !GeneratedPassword().IsMatch(password))
         {
             return null;
         }

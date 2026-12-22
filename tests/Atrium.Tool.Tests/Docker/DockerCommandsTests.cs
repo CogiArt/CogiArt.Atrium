@@ -1,5 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Linq.Expressions;
+using System.Reflection;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Platform.Docker;
@@ -10,6 +12,8 @@ namespace Atrium.Tool.Tests.Docker;
 [TestFixture]
 public class DockerCommandsTests
 {
+    private static readonly string[] Allowed = [nameof(AtriumCommands.Ensure), nameof(AtriumCommands.RegisterApp)];
+
     private List<string> _ran = null!;
 
     [SetUp]
@@ -41,6 +45,48 @@ public class DockerCommandsTests
         _ran.ShouldBe([expected]);
     }
 
+    [Test]
+    public void Every_command_is_either_listed_as_allowed_or_refused()
+    {
+        var constructor = typeof(AtriumCommands).GetConstructors().Single();
+        var commands = (AtriumCommands)constructor.Invoke(constructor.GetParameters().Select(parameter => Recording(parameter.ParameterType, parameter.Name!)).ToArray());
+
+        var restricted = DockerCommands.Restrict(commands);
+
+        foreach (var property in typeof(AtriumCommands).GetProperties())
+        {
+            _ran.Clear();
+            var command = property.GetValue(restricted).ShouldBeAssignableTo<Delegate>(property.Name)!;
+            var arguments = property.PropertyType.GetMethod(nameof(Action.Invoke))!.GetParameters()
+                .Select(parameter => parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType) : null)
+                .ToArray();
+            if (Allowed.Contains(property.Name))
+            {
+                command.DynamicInvoke(arguments);
+                _ran.ShouldBe([property.Name]);
+                continue;
+            }
+
+            var failure = Should.Throw<TargetInvocationException>(() => command.DynamicInvoke(arguments), property.Name)
+                .InnerException.ShouldBeOfType<AtriumToolException>();
+            failure.Code.ShouldBe(AtriumExitCode.Usage);
+            _ran.ShouldBeEmpty(property.Name);
+        }
+    }
+
+    [Test]
+    public void A_command_that_is_left_out_stays_left_out()
+    {
+        DockerCommands.Restrict(new AtriumCommands(_ => 0, _ => 0)).DevProvision.ShouldBeNull();
+    }
+
+    private Delegate Recording(Type type, string name)
+    {
+        var signature = type.GetMethod(nameof(Action.Invoke))!;
+        var record = Expression.Call(Expression.Constant(this), nameof(Record), Type.EmptyTypes, Expression.Constant(name));
+        return Expression.Lambda(Nullable.GetUnderlyingType(type) ?? type, record, signature.GetParameters().Select(parameter => Expression.Parameter(parameter.ParameterType))).Compile();
+    }
+
     private int Invoke(string line)
     {
         var commands = new AtriumCommands(
@@ -57,7 +103,7 @@ public class DockerCommandsTests
         return AtriumCommandLine.Invoke(line.Split(' '), DockerCommands.Restrict(commands), TextWriter.Null);
     }
 
-    private int Record(string command)
+    public int Record(string command)
     {
         _ran.Add(command);
         return 0;

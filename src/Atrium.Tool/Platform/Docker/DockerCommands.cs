@@ -21,6 +21,8 @@ public static class DockerCommands
         Restore = _ => Refuse("restore"),
         RotateRecoveryKey = () => Refuse("rotate-recovery-key"),
         BackupTarget = _ => Refuse("backup-target"),
+        DevProvision = commands.DevProvision is null ? null : _ => Refuse("dev-provision"),
+        LockProbe = commands.LockProbe is null ? null : (_, _) => Refuse("dev-lock-probe"),
     };
 
     private static int Refuse(string command) =>

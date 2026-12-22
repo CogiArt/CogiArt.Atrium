@@ -32,9 +32,9 @@ public sealed class DockerSecretsWriter(DockerAtriumLayout layout, IUnixPermissi
     public DockerSecretsClaim Claim(string target, UnixAccount account)
     {
         var original = permissions.Read(target);
-        permissions.SetOwner(target, UnixAccount.Root);
         try
         {
+            permissions.SetOwner(target, UnixAccount.Root);
             PathGuard.EnsureNoReparsePoint(target);
         }
         catch
