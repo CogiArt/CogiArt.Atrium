@@ -377,6 +377,45 @@ jobs:
             [ "${#password}" -ge 32 ]
             if grep -qF -- "$password" registry.json register.log; then echo "the password of $name is in the registry or the job output"; exit 1; fi
           done
+      - name: Probe - can a non-root app uid block the tool with flock on the read-only registry (report only)
+        run: |
+          set -euo pipefail
+          compose="docker compose -f docker/compose.atrium.yaml --profile provision"
+          holder=atrium-lock-holder
+          mount=atrium_atrium-registry:/r:ro
+          trap 'docker rm -f "$holder" >/dev/null 2>&1 || true' EXIT
+          docker run --rm --entrypoint sh postgres:19 -c 'command -v flock'
+          second_lock() {
+            code=0
+            docker run --rm --user 10003:10003 -v "$mount" --entrypoint flock postgres:19 -n -E 42 -x /r/atrium.json true || code=$?
+          }
+          hold() {
+            docker rm -f "$holder" >/dev/null 2>&1 || true
+            docker run -d --name "$holder" --user 10003:10003 -v "$mount" --entrypoint flock postgres:19 -x /r/atrium.json sleep 600
+            for i in $(seq 1 15); do
+              second_lock
+              [ "$code" -eq 42 ] && return 0
+              sleep 1
+            done
+            docker logs "$holder"
+            echo "invalid probe: the second flock exited $code, not 42 (refused)"
+            exit 1
+          }
+          probe() {
+            name=$1
+            shift
+            hold
+            status=0
+            start=$SECONDS
+            timeout 180 $compose run --rm -T "$@" > "probe-$name.log" 2>&1 || status=$?
+            cat "probe-$name.log"
+            echo "PROBE $name exit=$status"
+            echo "$name took $((SECONDS - start)) s (exit 124 means it hung)"
+            second_lock
+            echo "$name: second flock on the current atrium.json afterwards exited $code (42 = still locked); holder running: $(docker inspect --format '{{.State.Running}}' "$holder")"
+          }
+          probe ensure atrium-provision
+          probe register-app -v appa-secrets:/atrium/secrets/appa atrium-provision register-app --app appa --service-account 10001 --service-name appa --secrets-out /atrium/secrets/appa
       - name: Speech service container is running
         run: |
           sleep 10
