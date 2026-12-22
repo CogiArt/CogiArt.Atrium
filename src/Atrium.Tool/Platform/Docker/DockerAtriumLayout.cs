@@ -7,8 +7,8 @@ using Atrium.Tool.Paths;
 namespace Atrium.Tool.Platform.Docker;
 
 /// <summary>
-/// Docker layout: the registry and the lock in the registry volume (apps mount it read-only), the admin files in their own volume
-/// that only the provisioning job mounts, backups and speech data below the data volume. The cluster and the program are not ours here
+/// Docker layout: the registry in the registry volume (apps mount it read-only), the admin files and the lock files in their own
+/// volume that only the provisioning job mounts (an app that can open a lock file can hold it, even read-only), backups and speech data below the data volume. The cluster and the program are not ours here
 /// (the PostgreSQL container owns its data).
 /// </summary>
 /// <param name="registryRoot">Registry volume mount.</param>
@@ -26,6 +26,8 @@ public sealed class DockerAtriumLayout(string registryRoot, string adminRoot, st
 
     public override string Admin => adminRoot;
 
+    public string Data => dataRoot;
+
     public override string Logs => Path.Combine(dataRoot, AtriumPaths.LogsFolder);
 
     public override string SttModels => Path.Combine(dataRoot, AtriumPaths.SttModelsFolder);
@@ -34,11 +36,11 @@ public sealed class DockerAtriumLayout(string registryRoot, string adminRoot, st
 
     public override string RegistryFile => Path.Combine(registryRoot, AtriumNames.RegistryFile);
 
-    public override string LockFile => Path.Combine(registryRoot, DockerSettings.LockFileName);
+    public override string LockFile => Path.Combine(adminRoot, DockerSettings.LockFileName);
 
-    public override string ModelsLockFile => Path.Combine(registryRoot, ModelsLockName);
+    public override string ModelsLockFile => Path.Combine(adminRoot, ModelsLockName);
 
-    public override string BackupLockFile => Path.Combine(registryRoot, BackupLockName);
+    public override string BackupLockFile => Path.Combine(adminRoot, BackupLockName);
 
     public override string BackupsRoot => Path.Combine(dataRoot, AtriumPaths.BackupsFolder);
 

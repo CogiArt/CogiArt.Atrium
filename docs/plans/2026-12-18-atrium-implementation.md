@@ -798,7 +798,7 @@ first and the finished file is header + body (two passes, extra disk only while 
 
 ## P6 Docker (W9; size M) — tier D only
 
-**Status 2026-12-20: 6.1a (image + compose fragment) and 6.1b (services start in CI job `docker`) built; everything else designed, not built.** The tool has no Docker platform composition yet: a TCP admin connection with the password file, `flock` on a file in the registry volume, no systemd, and one-shot provision/backup/restore jobs on top. That is several slices (6.1b composition and provision, 6.1c backup job, 6.2 restore path unit, 6.3 CI job that starts the services); start with 6.1b.
+**Status 2026-12-22:** 6.1a (image + compose fragment), 6.1b (services start in CI job `docker`) and 6.1c (`atrium ensure` as the job `atrium-provision`) are built and proven in CI. 6.1d (`register-app` in Docker: password roles, key-per-file secrets in the app's volume, CI step with two apps) is **built, CI proof pending**. The app's connection string carries `Require Auth=ScramSHA256`: the app must use Npgsql 10.0 or newer (the keyword is absent in the 9.0.0 connection string builder and present in 10.0.0; an older Npgsql rejects the string). Not built: speech client key, key ring and backup key in Docker, `unregister-app` in Docker, the backup job, the restore path unit (6.2) and the app compose CI run (6.3).
 
 - **6.1** (M, D, **[SEC]**: secrets, mounts) `docker/Dockerfile` image `atrium` (tool + PG 19 client tools; speech runs from the Klacks.Stt image pinned by
   `pins/stt-version`, not from this image); `docker/compose.atrium.yaml` fragment: `atrium-postgres` (`POSTGRES_PASSWORD_FILE`), `atrium-speech`, one-shot

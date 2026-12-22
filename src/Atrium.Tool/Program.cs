@@ -50,23 +50,24 @@ public static class Program
         }
     }
 
-    private static int Dispatch(string[] args, AtriumLog log) =>
-        AtriumCommandLine.Invoke(
-            args,
-            new AtriumCommands(
-                options => Ensure(options, log),
-                options => Status(options, log),
-                LockProbe,
-                options => RegisterApp(options, log),
-                (app, deleteData) => UnregisterApp(app, deleteData, log),
-                deleteData => Remove(deleteData, log),
-                DevProvision(log),
-                options => Models(options, log),
-                options => Backup(options, log),
-                options => Restore(options, log),
-                () => RotateRecoveryKey(log),
-                target => BackupTarget(target, log)),
-            Console.Error);
+    private static int Dispatch(string[] args, AtriumLog log)
+    {
+        var commands = new AtriumCommands(
+            options => Ensure(options, log),
+            options => Status(options, log),
+            LockProbe,
+            options => RegisterApp(options, log),
+            (app, deleteData) => UnregisterApp(app, deleteData, log),
+            deleteData => Remove(deleteData, log),
+            DevProvision(log),
+            options => Models(options, log),
+            options => Backup(options, log),
+            options => Restore(options, log),
+            () => RotateRecoveryKey(log),
+            target => BackupTarget(target, log));
+        var docker = !OperatingSystem.IsWindows() && Platform.Docker.DockerSettings.IsActive;
+        return AtriumCommandLine.Invoke(args, docker ? Platform.Docker.DockerCommands.Restrict(commands) : commands, Console.Error);
+    }
 
 #if DEBUG
     private static Func<DevProvisionOptions, int>? DevProvision(AtriumLog log) => options => DevProvisionComposition.Run(options, log);
@@ -77,7 +78,9 @@ public static class Program
     private static int RegisterApp(RegisterAppOptions options, AtriumLog log) =>
         OperatingSystem.IsWindows()
             ? WindowsRegisterAppComposition.Run(options, log.Redactor, Console.Error)
-            : Platform.Linux.LinuxRegisterAppComposition.Run(options, log.Redactor, Console.Error);
+            : Platform.Docker.DockerSettings.IsActive
+                ? Platform.Docker.DockerRegisterAppComposition.Run(options, log.Redactor, Console.Error)
+                : Platform.Linux.LinuxRegisterAppComposition.Run(options, log.Redactor, Console.Error);
 
     private static int UnregisterApp(AppId app, bool deleteData, AtriumLog log) =>
         OperatingSystem.IsWindows()

@@ -12,7 +12,7 @@ namespace Atrium.Tool.Cli;
 public static class RegisterAppCommand
 {
     public const string Usage =
-        "atrium register-app --app <id> --service-account <sid|account> --service-name <name> --secrets-out <folder> [--models a,b] "
+        "atrium register-app --app <id> --service-account <sid|account|uid[:gid]> --service-name <name> --secrets-out <folder> [--models a,b] "
         + "[--database <name>] [--keyring-dir <folder>] [--keyring-cert <file>] [--keyring-cert-password-file <file>] [--app-version <v>] "
         + "[--no-model-download] [--rotate-password]";
 
@@ -23,7 +23,7 @@ public static class RegisterAppCommand
     public static Command Create(Func<RegisterAppOptions, int> run)
     {
         var app = new Option<string>("--app") { Required = true, Description = "App id." };
-        var account = new Option<string>("--service-account") { Required = true, Description = "SID or account of the app's service." };
+        var account = new Option<string>("--service-account") { Required = true, Description = "SID or account of the app's service; in Docker the numeric uid[:gid] of the app container." };
         var service = new Option<string>("--service-name") { Required = true, Description = "Name of the app's service." };
         var secretsOut = new Option<string>("--secrets-out") { Required = true, Description = "Folder for the app's own credentials." };
         var models = new Option<string?>("--models") { Description = "Speech models the app needs, comma separated; downloaded when given; omitted keeps the registered ones." };

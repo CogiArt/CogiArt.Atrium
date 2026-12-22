@@ -289,6 +289,12 @@ jobs:
           code=$?
           set -e
           [ "$code" -eq 2 ] || { echo "expected exit 2, got $code"; exit 1; }
+          set +e
+          docker run --rm atrium:ci unregister-app --app appa > refused.log 2>&1
+          code=$?
+          set -e
+          [ "$code" -eq 2 ] || { cat refused.log; echo "expected exit 2, got $code"; exit 1; }
+          grep -q 'not supported in the Docker flavour' refused.log
           docker run --rm --entrypoint pg_dump atrium:ci --version | grep -q "(PostgreSQL) 19"
       - name: Compose fragment parses
         run: |
@@ -323,6 +329,54 @@ jobs:
           docker compose -f docker/compose.atrium.yaml exec -T atrium-postgres psql -U postgres -At -c "select rolcanlogin from pg_roles where rolname = 'atrium_backup'" | grep -qx t
           docker run --rm -v atrium_atrium-admin-files:/a:ro --entrypoint ls atrium:local /a | grep -qx pg-backup
           ! grep -q "$(docker run --rm -v atrium_atrium-admin-files:/a:ro --entrypoint cat atrium:local /a/pg-backup)" registry.json
+      - name: Register two apps with their own secrets volumes
+        run: |
+          set -euo pipefail
+          compose="docker compose -f docker/compose.atrium.yaml --profile provision"
+          register() {
+            $compose run --rm -T -v "$1-secrets:/atrium/secrets/$1" atrium-provision register-app --app "$1" --service-account "$2" --service-name "$1" --secrets-out "/atrium/secrets/$1"
+          }
+          secret() { docker run --rm -v "$1-secrets:/s:ro" --entrypoint cat atrium:local /s/ConnectionStrings__Default; }
+          connect() {
+            docker run --rm --network atrium --user "$2:$2" -v "$1-secrets:/s:ro" -e APP="$1" -e TARGET="$3" postgres:19 sh -c '
+              value() { sed -n "s/.*$1=\([^;]*\).*/\1/p" /s/ConnectionStrings__Default; }
+              PGPASSWORD=$(value Password)
+              export PGPASSWORD
+              psql "host=$(value Host) port=$(value Port) user=$(value Username) dbname=$TARGET require_auth=scram-sha-256" -v ON_ERROR_STOP=1 -Atc "select current_user, current_database()"'
+          }
+          docker volume create appa-secrets
+          docker volume create appb-secrets
+          register appa 10001 > register.log 2>&1 || { cat register.log; exit 1; }
+          first=$(secret appa)
+          case "$first" in *"Require Auth=ScramSHA256"*) ;; *) echo "the connection string does not require SCRAM"; exit 1 ;; esac
+          register appa 10001 >> register.log 2>&1 || { cat register.log; exit 1; }
+          register appb 10002:10002 >> register.log 2>&1 || { cat register.log; exit 1; }
+          cat register.log
+          if [ "$(secret appa)" != "$first" ]; then echo "the second run changed the connection file"; exit 1; fi
+          for app in appa:10001 appb:10002; do
+            name=${app%:*}
+            uid=${app#*:}
+            modes=$(docker run --rm -v "$name-secrets:/s:ro" --entrypoint stat atrium:local -c '%a %u %g' /s/ConnectionStrings__Default /s)
+            if [ "$modes" != "$(printf '400 %s %s\n500 %s %s' "$uid" "$uid" "$uid" "$uid")" ]; then echo "$name: unexpected owner or mode: $modes"; exit 1; fi
+            connect "$name" "$uid" "$name" | grep -qx "$name|$name"
+          done
+          if $compose run --rm -T atrium-provision register-app --app appa --service-account 10001 --service-name appa --secrets-out /tmp > unmounted.log 2>&1; then
+            echo "a secrets folder that is not mounted was accepted"; exit 1
+          fi
+          grep -q 'is not a mount point' unmounted.log || { cat unmounted.log; exit 1; }
+          if docker run --rm --user 10002:10002 -v appa-secrets:/s:ro --entrypoint cat atrium:local /s/ConnectionStrings__Default > /dev/null 2>&1; then
+            echo "another uid can read the secrets of appa"; exit 1
+          fi
+          if connect appa 10001 appb > refused.log 2>&1; then echo "appa reached the database of appb"; exit 1; fi
+          grep -q 'permission denied for database' refused.log || { cat refused.log; exit 1; }
+          docker run --rm -v atrium_atrium-registry:/r:ro --entrypoint cat atrium:local /r/atrium.json > registry.json
+          grep -q '"appa"' registry.json
+          grep -q '"appb"' registry.json
+          for name in appa appb; do
+            password=$(secret "$name" | sed -n 's/.*Password=\([^;]*\).*/\1/p')
+            [ "${#password}" -ge 32 ]
+            if grep -qF -- "$password" registry.json register.log; then echo "the password of $name is in the registry or the job output"; exit 1; fi
+          done
       - name: Speech service container is running
         run: |
           sleep 10
@@ -331,7 +385,9 @@ jobs:
           docker compose -f docker/compose.atrium.yaml ps --status running --services | grep -qx atrium-speech
       - name: Tear down
         if: always()
-        run: docker compose -f docker/compose.atrium.yaml down -v
+        run: |
+          docker compose -f docker/compose.atrium.yaml down -v
+          docker volume rm -f appa-secrets appb-secrets
 
   windows-elevated:
     name: windows-elevated (${{ matrix.rid }})

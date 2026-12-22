@@ -17,7 +17,6 @@ public sealed class TcpPostgresAdmin(string host, int port, string password, str
 {
     private const string ApplicationName = "atrium";
     private const int ConnectTimeoutSeconds = 5;
-    private const string ScramOnly = "ScramSHA256";
 
     private readonly ConnectionStringPostgresAdmin _inner = new(ConnectionString(host, port, password, database));
 
@@ -38,6 +37,6 @@ public sealed class TcpPostgresAdmin(string host, int port, string password, str
             ApplicationName = ApplicationName,
             Timeout = ConnectTimeoutSeconds,
             Pooling = false,
-            RequireAuth = ScramOnly,
+            RequireAuth = DockerSettings.ScramOnly,
         }.ConnectionString;
 }

@@ -20,6 +20,8 @@ public static class DockerSettings
     public const string DataRoot = "/atrium/data";
     public const string PostgresDataFolder = "/var/lib/postgresql";
     public const string LockFileName = "atrium.lock";
+    public const string MountInfoFile = "/proc/self/mountinfo";
+    public const string ScramOnly = "ScramSHA256";
     public const string ServerVersionSql = "SHOW server_version";
 
     public static bool IsActive => string.Equals(Environment.GetEnvironmentVariable(ModeVariable), ModeOn, StringComparison.Ordinal);

@@ -1,6 +1,5 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using System.Text.RegularExpressions;
 using Atrium.Tool.Cli;
 using Atrium.Tool.Constants;
 using Atrium.Tool.Locking;
@@ -33,7 +32,7 @@ namespace Atrium.Tool.Apps;
 /// <param name="redactor">Receives every secret before it can reach a log.</param>
 /// <param name="time">Clock for the registration time.</param>
 /// <param name="logger">Progress log.</param>
-public sealed partial class RegisterAppService(
+public sealed class RegisterAppService(
     AtriumLayout layout,
     IProvisioningLock provisioningLock,
     IRegistryStore store,
@@ -47,7 +46,6 @@ public sealed partial class RegisterAppService(
     ILogger<RegisterAppService> logger)
 {
     private const string DefaultAppVersion = "0.0.0";
-    private const int MaxTextLength = 256;
 
     public async Task<AppCredentials> RunAsync(RegisterAppOptions options, CancellationToken cancellationToken)
     {
@@ -157,17 +155,7 @@ public sealed partial class RegisterAppService(
                 $"'{options.App.Value}' is registered with the database '{existing.Database}'; its database cannot change. Nothing was changed.");
         }
 
-        var badModel = options.Models?.FirstOrDefault(model => !SpeechModelCatalog.IsKnown(model));
-        var badText = new[] { options.ServiceAccount, options.ServiceName }.FirstOrDefault(text => text.Length > MaxTextLength || text.Any(char.IsControl));
-        var badPath = new[] { options.KeyringDir, options.KeyringCertFile, options.KeyringCertPasswordFile, options.SecretsOut }
-            .OfType<string>()
-            .FirstOrDefault(path => !PathGuard.IsLocalAbsolute(path));
-        var problem = badModel is not null ? $"'{badModel}' is not a model of the speech service."
-            : badText is not null ? "The service account and service name must be plain text of at most 256 characters."
-            : options.AppVersion is { } version && !AppVersion().IsMatch(version) ? $"'{version}' is not a version (major.minor.patch)."
-            : !ServiceName().IsMatch(options.ServiceName) ? $"'{options.ServiceName}' is not a service name."
-            : badPath is not null ? $"'{badPath}' is not an absolute local path."
-            : null;
+        var problem = RegisterAppArguments.Problem(options);
         if (problem is not null)
         {
             throw new AtriumToolException(AtriumExitCode.Usage, problem);
@@ -236,10 +224,4 @@ public sealed partial class RegisterAppService(
         KeyringCertFile: options.KeyringCertFile,
         KeyringCertPasswordFile: options.KeyringCertPasswordFile,
         CredentialsDir: target);
-
-    [GeneratedRegex(@"^[0-9]+\.[0-9]+\.[0-9]+\z", RegexOptions.CultureInvariant)]
-    private static partial Regex AppVersion();
-
-    [GeneratedRegex(@"^[A-Za-z0-9_.-]{1,80}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex ServiceName();
 }
