@@ -9,7 +9,7 @@ Status 2026-12-20, written by the Atrium session on PC 2. No tag is set; tags ar
 | ensure, status, register-app, unregister-app, remove | yes (`windows-elevated`) | yes (`linux-elevated`, `linux-install`) |
 | Speech service, client key per app, models | yes | yes (no real model download in CI) |
 | backup, restore, recovery key, backup-target | yes | yes |
-| Payload build | `Save-AtriumPayload.ps1` | `scripts/save-atrium-payload-linux.sh` (arm64 only built, not run) |
+| Payload build | `Save-AtriumPayload.ps1` | `scripts/save-atrium-payload-linux.sh` |
 | Installed CLI end to end | `windows-elevated` | `linux-install` |
 
 ## Missing before a first tag
@@ -19,7 +19,7 @@ Blocking for a release that apps can consume:
 1. **Task 2.7 versioning**: done in code. `register-app --atrium-min-version` (exit 13); `payload.json` carries `channel` (`dev` default, `release` for tag runs of the release workflow); a release payload refuses an intact installed copy of the same version with other files ("two different builds") and repairs a damaged one. The tag-order check lives in `release.yml` and has not run on a real tag. The release-channel rule is covered by unit tests only, not by a real elevated `ensure` with a release payload.
 2. **Release workflow** `release.yml` exists: tag `vX.Y.Z` (refused unless newer than every earlier tag) builds the four payloads (win-x64, win-arm64, linux-x64, linux-arm64) and opens a DRAFT pre-release; `workflow_dispatch` with a version is a dry run (run 50578992402 green on all four payloads). The draft-release job itself has never run (needs a tag).
 3. **P10.1/P10.2**: `installer/windows/Atrium.iss.inc` is proven by CI job `inno-silent` (windows-latest, elevated): a sample setup built from the real win-x64 payload installs with /VERYSILENT, registers the app, creates no recovery key, and its silent uninstaller unregisters it and keeps the data (retained entry). Found and fixed by it: the include ran before the payload was unpacked (now ssPostInstall), looked for the tool at an invented path (now read from the ARP entry), and register-app needs the parent of the secrets folder (created). Not proven: the interactive recovery-key prompt, the delete-data Yes path, models download, arm64 Windows; the owner steps for these are in `docs/owner-manual-tests.md`.
-4. **Linux arm64 run proof**: the linux-arm64 payload builds on a real arm64 runner, but `linux-install` runs x64 only. Windows arm64 has its elevated CI leg.
+4. **Linux arm64 run proof**: done, `linux-install` runs on x64 and arm64 (CI run 51209409109). The elevated Linux tests (`linux-elevated`) run on x64 only.
 5. **Owner-gated** (nothing here is mine to do): Hostinger manual Linux run (via PC 1); key helper window glance and the Uninstall click (PC 1, elevated); NuGet publish go; P7 push go (CogiArt.Common main untouched until then); the v0.1.0 tag go; second backup copy on PC 2.
 6. **Signing** is outside this repo (shared signing package with Auditus). Unsigned Windows payloads must not be called a release.
 
