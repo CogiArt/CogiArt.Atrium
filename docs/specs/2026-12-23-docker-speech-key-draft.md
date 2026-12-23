@@ -36,8 +36,9 @@ volumes:
 
 ## Tool change
 
-- `ensure` (Docker) writes the registry speech section: URL `http://atrium-speech:8000/`, version from `pins/stt.json`. The registry
-  schema allows port 8000 (1024 to 65535); whether the tool's validator also does is to be checked (native installations use 5575 to 5579).
+- `ensure` (Docker) writes the registry speech section: URL `http://atrium-speech:8000/`, version from `pins/stt.json`. This needs a schema change: the
+  registry schema accepts only `http://127.0.0.1:<port>/` as speech URL, so the pattern has to allow the Docker service name, and
+  the tool's validator and apps that check the schema must follow.
 - `register-app` sets the client line and writes `Speech__ApiKey` and `Speech__LocalSttUrl` into the app's secrets volume, keeping
   a key that still matches (same rule as on Windows and Linux). App ids with `_` are refused.
 - `unregister-app` removes the line and the two files.

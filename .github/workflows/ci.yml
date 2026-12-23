@@ -163,8 +163,18 @@ jobs:
         run: sudo env "PATH=$PATH" "DOTNET_ROOT=$DOTNET_ROOT" "HOME=$HOME" "ATRIUM_STT_PUBLISH=$ATRIUM_STT_PUBLISH" "ATRIUM_STT_VERSION=$ATRIUM_STT_VERSION" ATRIUM_IT=1 GITHUB_ACTIONS=true DOTNET_NOLOGO=true dotnet test Atrium.slnx -c Debug --no-build --filter "TestCategory=LinuxElevated" --logger "console;verbosity=normal"
 
   linux-install:
-    name: linux-install (installed CLI end to end)
-    runs-on: ubuntu-latest
+    name: linux-install (${{ matrix.rid }}, installed CLI end to end)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: linux-x64
+            os: ubuntu-latest
+          - rid: linux-arm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    env:
+      RID: ${{ matrix.rid }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -173,10 +183,12 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - name: Payload linux-arm64 builds (not run)
-        run: sh scripts/save-atrium-payload-linux.sh linux-arm64 0.0.0 "$RUNNER_TEMP/payload-arm64"
-      - name: Payload linux-x64
-        run: sh scripts/save-atrium-payload-linux.sh linux-x64 0.0.0 "$RUNNER_TEMP/payload"
+      - name: Payload for this architecture
+        run: sh scripts/save-atrium-payload-linux.sh "$RID" 0.0.0 "$RUNNER_TEMP/payload"
+      - name: Remember the clusters the runner already has
+        run: |
+          if command -v pg_lsclusters >/dev/null; then pg_lsclusters --no-header | awk '{print $1" "$2}'; fi > "$RUNNER_TEMP/clusters-before"
+          cat "$RUNNER_TEMP/clusters-before"
       - name: Install with install.sh
         run: sudo sh "$RUNNER_TEMP/payload/install.sh"
       - name: Status, app, backup, restore, unregister, remove through the installed CLI
@@ -202,7 +214,10 @@ jobs:
           sudo atrium unregister-app --app appa --delete-data
           sudo atrium remove --delete-data
           ! pg_lsclusters --no-header | grep -q atrium
-          pg_lsclusters --no-header | grep -q main
+          pg_lsclusters --no-header | awk '{print $1" "$2}' > "$RUNNER_TEMP/clusters-after"
+          while read -r cluster; do
+            grep -qxF "$cluster" "$RUNNER_TEMP/clusters-after" || { echo "cluster $cluster is gone"; exit 1; }
+          done < "$RUNNER_TEMP/clusters-before"
           sudo atrium --version || true
 
   inno-include:
